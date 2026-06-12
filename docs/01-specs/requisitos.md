@@ -108,9 +108,9 @@
 ## 10. Criterios de aceptación por módulo
 
 ### M0 Autenticación
-- [ ] Puedo registrarme con email, contraseña, nombre y username; quedo autenticada.
-- [ ] Puedo iniciar sesión y la sesión persiste tras cerrar y abrir la app.
-- [ ] No puedo ver datos de otro usuario en ninguna circunstancia (verificado con dos cuentas de prueba).
+- [x] Puedo registrarme con email, contraseña, nombre y username (It-1: registro 201 con perfil y rol verificado; con confirmación de email activada —ADR-003— la autenticación llega tras confirmar, mostrando la pantalla "Revisa tu correo").
+- [~] Puedo iniciar sesión y la sesión persiste tras cerrar y abrir la app. *Parcial (It-1): login y navegación verificados en APK por el propietario; la persistencia tras cerrar/reabrir queda como verificación V-01 en It-2.*
+- [ ] No puedo ver datos de otro usuario en ninguna circunstancia (verificado con dos cuentas de prueba). *Se verificará en It-2 cuando exista el primer CRUD de datos (peso).*
 
 ### M1 Dashboard
 - [ ] Con datos, veo peso actual, último sueño, actividad de la semana y días de hábito principal.

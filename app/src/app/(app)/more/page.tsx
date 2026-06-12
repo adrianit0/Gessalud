@@ -1,0 +1,27 @@
+import { Bike, ChevronRight, CircleUserRound, MoonStar, Utensils } from "lucide-react";
+import Link from "next/link";
+
+const sections = [
+  { href: "/food", label: "Alimentación", icon: Utensils },
+  { href: "/activity", label: "Deporte", icon: Bike },
+  { href: "/sleep", label: "Sueño", icon: MoonStar },
+  { href: "/profile", label: "Perfil", icon: CircleUserRound },
+];
+
+export default function MorePage() {
+  return (
+    <nav aria-label="Más secciones" className="flex flex-col gap-2 p-4">
+      {sections.map(({ href, label, icon: Icon }) => (
+        <Link
+          key={href}
+          href={href}
+          className="flex min-h-14 items-center gap-3 rounded-xl border border-border bg-surface px-4"
+        >
+          <Icon aria-hidden className="size-5 text-accent" />
+          <span className="flex-1 text-sm font-medium">{label}</span>
+          <ChevronRight aria-hidden className="size-4 text-muted" />
+        </Link>
+      ))}
+    </nav>
+  );
+}

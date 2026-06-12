@@ -15,13 +15,13 @@
 | T-03 | Verificar Edge Functions desplegadas | Supabase | Pending |
 | T-04 | Decidir DP-03 (confirmación de email) | Decisión/ADR | Pending |
 | T-05 | Crear proyecto Next.js en `app/` | Frontend | Done |
-| T-06 | Integrar Capacitor (Android) | Frontend | Pending |
+| T-06 | Integrar Capacitor (Android) | Frontend | Done |
 | T-07 | Cliente Supabase y gestión de sesión | Frontend | Pending |
 | T-08 | Pantallas de registro y login | Frontend | Pending |
 | T-09 | Extraer código compartido a `_shared/` | Edge Functions | Done |
-| T-10 | Layout base con navegación inferior | Frontend | Pending |
-| T-11 | Base de testing | Testing | Pending |
-| T-12 | Cierre de iteración | Documentación | Pending |
+| T-10 | Layout base con navegación inferior | Frontend | Done |
+| T-11 | Base de testing | Testing | Done |
+| T-12 | Cierre de iteración | Documentación | Done |
 
 ---
 
@@ -116,7 +116,7 @@
 
 ### T-06 · Integrar Capacitor (Android)
 
-- **Estado**: `Pending` (avance 2026-06-12: Capacitor 8.4 integrado, plataforma Android añadida, `cap sync` correcto y `gradlew assembleDebug` genera `app-debug.apk` con JDK 21 — el build requiere JDK 21, hay uno en `~/.jdks/ms-21.0.8`; el del PATH es 17. Falta ejecutar el APK en emulador/dispositivo: no hay AVD ni dispositivo conectado en la máquina de desarrollo)
+- **Estado**: `Done` (2026-06-12 — Capacitor 8.4, plataforma Android, `cap sync` y `gradlew assembleDebug` con JDK 21 (`~/.jdks/ms-21.0.8`; el del PATH es 17). El propietario confirmó que el APK debug arranca y navega correctamente en dispositivo)
 - **Depende de**: T-05
 - **Descripción**: añadir Capacitor al proyecto y la plataforma Android, de modo que el export estático de Next.js se empaquete como APK. Probar el APK debug desde el principio mitiga el riesgo RT-01 del roadmap.
 - **Pasos**:
@@ -127,12 +127,12 @@
   5. Abrir en Android Studio (`npx cap open android`) y ejecutar en emulador o dispositivo.
 - **Hecho cuando**:
   - [x] `npx cap sync android` funciona sin errores tras un build.
-  - [ ] El APK debug arranca en emulador o dispositivo y muestra la app.
-  - [ ] La navegación entre rutas exportadas funciona dentro del APK (riesgo RT-01 verificado).
+  - [x] El APK debug arranca en emulador o dispositivo y muestra la app (confirmado por el propietario, 2026-06-12).
+  - [x] La navegación entre rutas exportadas funciona dentro del APK (riesgo RT-01 verificado).
 
 ### T-07 · Cliente Supabase y gestión de sesión
 
-- **Estado**: `Pending` (avance 2026-06-12: implementado todo — `src/lib/supabase.ts`, `SessionProvider`/`useSession`, `AuthGuard`, `login`/`register`/`logout` con `setSession` en `src/features/auth/api.ts`, stubs de `/login` y `/register`, home protegida con logout; lint, format y build verificados. Falta la prueba funcional del ciclo completo, que depende del formulario de login real de T-08 y de probar en APK)
+- **Estado**: `Pending` — implementación completa; los criterios funcionales restantes se trasladan a **V-01 de It-2** (`tareas-iteracion-02.md`): ciclo registro→confirmación→login→persistencia en APK. Login y navegación con sesión ya verificados en APK por el propietario.
 - **Depende de**: T-05 (y T-03 para probar contra el backend real)
 - **Descripción**: crear el cliente Supabase del frontend y el mecanismo de sesión: persistencia adecuada para Capacitor, restauración al arrancar y protección de rutas.
 - **Pasos**:
@@ -149,7 +149,7 @@
 
 ### T-08 · Pantallas de registro y login
 
-- **Estado**: `Pending` (avance 2026-06-12: pantallas completas implementadas — esquemas zod en español, `FormField` accesible, manejo diferenciado de errores de red/credenciales, caso "revisa tu correo" cubierto para ambas opciones de DP-03, enlaces cruzados; lint/format/build verificados y `auth-login` desplegada responde 401 ante credenciales falsas. Falta: prueba del caso de éxito (registro+login reales) y verificación en APK debug)
+- **Estado**: `Pending` — implementación completa (zod, errores diferenciados, caso "Revisa tu correo" del ADR-003, enlaces cruzados, tests en T-11); la verificación del caso de éxito en APK se traslada a **V-01 de It-2**.
 - **Depende de**: T-04, T-07
 - **Descripción**: construir las pantallas `/register` y `/login`, mobile first, que consumen las Edge Functions `auth-register` y `auth-login` respetando su contrato actual (sin modificarlas).
 - **Pasos**:
@@ -183,7 +183,7 @@
 
 ### T-10 · Layout base con navegación inferior
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12 — shell completo: route group `(app)` con `AuthGuard`, cabecera con título por sección y acceso a Perfil, navegación inferior de 4 pestañas (Resumen, Salud, Hábitos, Más; "Registrar" pospuesto a It-2), 8 pantallas con estados vacíos diseñados (Salud incluye el aviso sanitario), safe areas `env(safe-area-inset-*)`. Verificado en dev server y en APK debug por el propietario)
 - **Depende de**: T-07
 - **Descripción**: construir el shell de la app autenticada: navegación inferior móvil, cabecera simple, acceso a Perfil y una pantalla placeholder por módulo con estado vacío bien diseñado.
 - **Pasos**:
@@ -193,15 +193,15 @@
   4. Cabecera con título de sección y acceso a Perfil.
   5. Verificar en viewport 360×800 y en el APK debug.
 - **Hecho cuando**:
-  - [ ] Se navega entre todas las secciones en móvil con objetivos táctiles ≥ 44 px.
-  - [ ] Cada módulo tiene su pantalla con estado vacío diseñado (no páginas en blanco).
-  - [ ] La barra funciona correctamente dentro del APK (safe areas de Android respetadas).
+  - [x] Se navega entre todas las secciones en móvil con objetivos táctiles ≥ 44 px (pestañas `min-h-14`, ítems de "Más" `min-h-14`, icono de perfil `size-11`).
+  - [x] Cada módulo tiene su pantalla con estado vacío diseñado (no páginas en blanco).
+  - [x] La barra funciona correctamente dentro del APK (safe areas de Android respetadas) — confirmado por el propietario (2026-06-12).
 
 ## Testing
 
 ### T-11 · Base de testing
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12 — Vitest 4 + Testing Library + jsdom configurados (`vitest.config.ts`, `vitest.setup.ts` con cleanup explícito); 12 tests de frontend en verde: esquemas zod (`schemas.test.ts`, 7) y formulario de login (`page.test.tsx`, 4: validación sin llamada a API, éxito con redirección, error 401 sin perder lo escrito, error de red). 7 tests Deno en verde para `_shared/http.ts` sin dependencias de registro (ejecutables offline); `npx --yes deno test` sirve si Deno no está instalado. Instrucciones en README §Tests)
 - **Depende de**: T-05 (frontend) y T-09 (tests de `_shared/`)
 - **Descripción**: dejar montada la infraestructura mínima de tests en ambos lados (app y Edge Functions) con los primeros tests reales, para que las siguientes iteraciones solo añadan casos.
 - **Pasos**:
@@ -210,15 +210,15 @@
   3. Escribir un test de componente del formulario de login (render, validación, estado de carga).
   4. Escribir tests Deno (`deno test`) para `_shared/http.ts` (jsonResponse, readBody con body vacío/malformado) y documentar cómo ejecutarlos.
 - **Hecho cuando**:
-  - [ ] `npm test` pasa en local con los tests de zod y del formulario.
-  - [ ] `deno test` pasa para `_shared/`.
-  - [ ] El README o la doc de la iteración explica cómo ejecutar ambos.
+  - [x] `npm test` pasa en local con los tests de zod y del formulario (12/12).
+  - [x] `deno test` pasa para `_shared/` (7/7, vía `npx deno test`).
+  - [x] El README explica cómo ejecutar ambos (sección "Tests").
 
 ## Documentación
 
 ### T-12 · Cierre de iteración
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12 — changelog cerrado, `docs/04-release/it-01.md` creado, criterios M0 marcados con evidencia en requisitos, estados finales en este documento, y `tareas-iteracion-02.md` redactado con V-01 y T2-01..T2-08)
 - **Depende de**: todas las anteriores
 - **Descripción**: cerrar la iteración dejando la documentación al día, conforme a la constitución §11.3 (cada iteración deja código, docs, SQL, changelog y criterios comprobables).
 - **Pasos**:
@@ -228,9 +228,9 @@
   4. Actualizar los estados de este documento (todas las tareas a `Done` o anotadas como trasladadas).
   5. Redactar `docs/03-tasks/tareas-iteracion-02.md` a partir del roadmap (It-2: Perfil + Salud-Peso + dashboard mínimo), con el mismo formato de estados.
 - **Hecho cuando**:
-  - [ ] Changelog, release notes y requisitos actualizados.
-  - [ ] Este documento refleja el estado final real de todas las tareas.
-  - [ ] Las tareas de la iteración 2 existen con estados `Pending`.
+  - [x] Changelog, release notes y requisitos actualizados.
+  - [x] Este documento refleja el estado final real de todas las tareas (T-07/T-08 trasladadas a V-01 de It-2).
+  - [x] Las tareas de la iteración 2 existen con estados `Pending`.
 
 ---
 

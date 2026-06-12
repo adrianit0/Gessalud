@@ -69,10 +69,9 @@ El proyecto sigue **Spec Driven Development**: ninguna funcionalidad importante 
 
 ## Estado actual
 
-- ✅ Edge Functions `auth-login` y `auth-register` creadas.
-- ✅ Documentación inicial (constitución, requisitos, roadmap, tareas).
-- ✅ Propuesta de modelo de datos y scripts SQL iniciales.
-- ⬜ Aplicación Next.js (pendiente — ver `docs/03-tasks/tareas-iteracion-01.md`).
+- ✅ It-0: documentación SDD inicial, modelo de datos y scripts SQL.
+- ✅ It-1: base técnica y autenticación — app Next.js 16 + Capacitor (APK verificado), login/registro contra las Edge Functions, shell con navegación inferior y tema oscuro verde (ADR-002), `_shared/` en Edge Functions, base de testing. Notas: `docs/04-release/it-01.md`.
+- 🔄 It-2 (en curso): Perfil + Peso/IMC + dashboard mínimo — `docs/03-tasks/tareas-iteracion-02.md`.
 
 ## Primeros pasos (desarrollo)
 
@@ -86,5 +85,22 @@ El proyecto sigue **Spec Driven Development**: ninguna funcionalidad importante 
 # Servir Edge Functions en local
 supabase functions serve
 
-# La app Next.js se creará en /app según las tareas de la iteración 1
+# Aplicación Next.js (en /app)
+cd app
+npm install
+npm run dev          # desarrollo en http://localhost:3000
+npm run build        # export estático en out/
+npx cap sync android # sincronizar con el proyecto Android
+```
+
+## Tests
+
+```bash
+# Frontend (Vitest + Testing Library), desde /app
+npm test             # una pasada
+npm run test:watch   # modo watch
+
+# Edge Functions (Deno), desde la raíz del repo
+deno test supabase/functions/_shared/
+# (sin Deno instalado: npx --yes deno test supabase/functions/_shared/)
 ```

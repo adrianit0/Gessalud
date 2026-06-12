@@ -2,7 +2,9 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
-## Iteración 1 — en curso (2026-06-12)
+## Iteración 1 — Base técnica + Autenticación (cerrada 2026-06-12)
+
+> Notas completas en `docs/04-release/it-01.md`. T-07/T-08 quedan con la verificación V-01 trasladada a It-2.
 
 ### Añadido
 - ADR-002: identidad visual — tema oscuro permanente con paleta verde de salud; tokens Tailwind en `app/src/app/globals.css` y migración de las pantallas de auth.
@@ -12,6 +14,8 @@ Formato: una entrada por iteración, la más reciente arriba.
 - Skill de proyecto `.claude/skills/modern-front`.
 - `supabase/functions/_shared/` (`http.ts`, `supabase.ts`) y refactor de `auth-login`/`auth-register` para usarlo, redesplegadas y verificadas (T-09). Mejora de contrato acordada: body JSON malformado ahora devuelve 400 (antes 500).
 - ADR-003: confirmación de email activada (cierra DP-03 y T-04).
+- Shell de la app (T-10): navegación inferior de 4 pestañas, cabecera, 8 pantallas con estados vacíos; verificado en APK debug por el propietario (cierra también T-06).
+- Base de testing (T-11): Vitest + Testing Library (12 tests) y tests Deno de `_shared/http.ts` (7); instrucciones en README.
 
 ### Cambiado
 - Constitución §2 y arquitectura §2: de "modo claro inicialmente" a tema oscuro permanente (ADR-002); el modo oscuro deja de ser funcionalidad futura en el roadmap.
