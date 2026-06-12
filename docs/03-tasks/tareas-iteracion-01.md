@@ -168,7 +168,7 @@
 
 ### T-09 · Extraer código compartido a `_shared/`
 
-- **Estado**: `Done` (2026-06-12 — `_shared/http.ts` y `_shared/supabase.ts` creados, ambas funciones refactorizadas y redesplegadas con `supabase functions deploy --use-api`. Pruebas tras el refactor: registro nuevo 201 con perfil y rol creados (sesión null por confirmación de email, ADR-003), login sin confirmar 401 "Email not confirmed", contraseña errónea 401, campos vacíos 400, GET 405 y — mejora acordada — body malformado ahora 400 en vez de 500. Nota: queda un usuario de prueba `adriangarciagon+t09test@hotmail.com` / username `prueba_t09` por eliminar desde el dashboard)
+- **Estado**: `Done` (2026-06-12 — `_shared/http.ts` y `_shared/supabase.ts` creados, ambas funciones refactorizadas y redesplegadas con `supabase functions deploy --use-api`. Pruebas tras el refactor: registro nuevo 201 con perfil y rol creados (sesión null por confirmación de email, ADR-003), login sin confirmar 401 "Email not confirmed", contraseña errónea 401, campos vacíos 400, GET 405 y — mejora acordada — body malformado ahora 400 en vez de 500. Nota: queda un usuario de prueba (`usuario-prueba-t09`) por eliminar desde el dashboard)
 - **Depende de**: T-03 (las pruebas de contrato sirven de red de seguridad para el refactor)
 - **Descripción**: eliminar la duplicación detectada en la revisión (`docs/01-specs/revision-edge-functions.md`) extrayendo utilidades comunes, **sin cambiar el contrato externo** de las funciones. Motivo ya documentado conforme a la constitución §9.4.
 - **Pasos**:

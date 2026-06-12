@@ -39,7 +39,7 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 | **It-4** | Sueño y Deporte: formularios completos, medias de 7 días, frecuencia semanal |
 | **It-5** | Alimentación: comidas, bebidas, azúcar líquido diario, grupos configurables, patrones |
 | **It-6** | Dashboard completo: todas las tarjetas, progreso semanal/mensual, alertas configurables, síntomas (catálogo + registro) y avisos sanitarios |
-| **It-7** | Exportación JSON, borrado de cuenta (Edge Function), endurecimiento CORS, accesibilidad, estados vacíos finales, APK firmado |
+| **It-7** | Exportación JSON, borrado de cuenta (Edge Function), accesibilidad, estados vacíos finales, APK firmado. (El endurecimiento de CORS queda descartado por decisión del propietario, 2026-06-13: las funciones de auth se comparten entre sus 3 proyectos personales — ver RS-04) |
 
 ## Funcionalidades posteriores (sin iteración asignada)
 

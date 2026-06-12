@@ -73,7 +73,7 @@
 - RS-01: RLS habilitado en todas las tablas de datos de usuario; políticas `auth.uid() = user_id` por operación.
 - RS-02: La service role key nunca se expone al cliente.
 - RS-03: Validación de entrada en cliente (zod) y en Edge Functions.
-- RS-04: CORS restringido al origen de la app antes de producción.
+- RS-04: ~~CORS restringido al origen de la app antes de producción.~~ **Decisión del propietario (2026-06-13)**: las Edge Functions `auth-login`/`auth-register` se comparten entre 3 proyectos personales del propietario, por lo que el CORS `*` se mantiene a propósito. Uso exclusivamente personal; se reevaluará solo si la app se distribuye a terceros.
 - RS-05: Sin registro (logs) de datos de salud en Edge Functions.
 
 ## 6. Requisitos de privacidad
