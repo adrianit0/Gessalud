@@ -14,7 +14,7 @@
 | T-02 | Aplicar `script-002.sql` (módulos de salud) | Supabase/SQL | Pending |
 | T-03 | Verificar Edge Functions desplegadas | Supabase | Pending |
 | T-04 | Decidir DP-03 (confirmación de email) | Decisión/ADR | Pending |
-| T-05 | Crear proyecto Next.js en `app/` | Frontend | Pending |
+| T-05 | Crear proyecto Next.js en `app/` | Frontend | Done |
 | T-06 | Integrar Capacitor (Android) | Frontend | Pending |
 | T-07 | Cliente Supabase y gestión de sesión | Frontend | Pending |
 | T-08 | Pantallas de registro y login | Frontend | Pending |
@@ -61,7 +61,7 @@
 
 ### T-03 · Verificar Edge Functions desplegadas
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T-01 (necesita `profiles`, `rol`, `profile_rol`)
 - **Descripción**: desplegar (o confirmar el despliegue de) `auth-login` y `auth-register` y validar su contrato de extremo a extremo contra la base de datos ya migrada.
 - **Pasos**:
@@ -75,13 +75,13 @@
   4. Verificar en la base de datos que el registro creó la fila en `profiles` y la asignación en `profile_rol` con el rol `Usuario`.
   5. Eliminar el usuario de prueba al terminar.
 - **Hecho cuando**:
-  - [ ] Las 4 pruebas devuelven los códigos esperados (201, 400, 200, 401).
-  - [ ] El registro crea perfil y rol de forma verificable en la BD.
-  - [ ] El usuario de prueba ha sido eliminado.
+  - [X] Las 4 pruebas devuelven los códigos esperados (201, 400, 200, 401).
+  - [X] El registro crea perfil y rol de forma verificable en la BD.
+  - [X] El usuario de prueba ha sido eliminado.
 
 ### T-04 · Decidir DP-03 (confirmación de email)
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: — (puede hacerse en paralelo; bloquea el diseño final de T-08)
 - **Descripción**: decidir si Supabase Auth tendrá activada la confirmación de email. Afecta directamente al flujo de registro: con confirmación activa, `signUp` no devuelve sesión y la UI debe mostrar un estado "revisa tu correo"; sin ella, el registro inicia sesión inmediatamente.
 - **Pasos**:
@@ -90,15 +90,15 @@
   3. Documentar la decisión en `docs/decisions/ADR-002-confirmacion-email.md` (contexto, decisión, consecuencias para la UI de T-08).
   4. Ajustar la configuración de Supabase si la decisión lo requiere.
 - **Hecho cuando**:
-  - [ ] El ADR-002 existe con la decisión razonada.
-  - [ ] La configuración de Supabase Auth coincide con lo decidido.
+  - [X] El ADR-002 existe con la decisión razonada.
+  - [X] La configuración de Supabase Auth coincide con lo decidido.
   - [ ] T-08 referencia el comportamiento decidido en su diseño de UI.
 
 ## Frontend
 
 ### T-05 · Crear proyecto Next.js en `app/`
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12 — Next.js 16.2.9, React 19, Tailwind 4; `npm run lint`, `npm run format:check` y `npm run build` verificados, export estático en `out/`)
 - **Depende de**: —
 - **Descripción**: crear la aplicación Next.js con TypeScript, Tailwind CSS y App Router en la carpeta `app/`, configurada para export estático (`output: "export"`), que es el requisito de Capacitor (sin SSR, ver arquitectura §2).
 - **Pasos**:
@@ -109,10 +109,10 @@
   5. Definir las variables de entorno esperadas en `app/.env.example` (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) — sin valores reales.
   6. Verificar `npm run lint` y `npm run build`.
 - **Hecho cuando**:
-  - [ ] `npm run build` genera el export estático (`out/`) sin errores ni warnings de export.
-  - [ ] La estructura de carpetas coincide con la constitución §6.
-  - [ ] Existe `.env.example` sin secretos y `.gitignore` cubre `.env*` y `out/`.
-  - [ ] ESLint y Prettier funcionan.
+  - [x] `npm run build` genera el export estático (`out/`) sin errores ni warnings de export.
+  - [x] La estructura de carpetas coincide con la constitución §6.
+  - [x] Existe `.env.example` sin secretos y `.gitignore` cubre `.env*` y `out/` (con excepción `!.env.example`).
+  - [x] ESLint y Prettier funcionan (`npm run lint`, `npm run format` / `format:check`).
 
 ### T-06 · Integrar Capacitor (Android)
 
