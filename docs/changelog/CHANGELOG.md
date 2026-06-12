@@ -2,6 +2,21 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 3 — Hábitos e hitos (código cerrado 2026-06-12)
+
+> Notas completas en `docs/04-release/it-03.md`. Con It-3, el MVP (It-0..It-3) queda completo en código a falta de las verificaciones del propietario (V-03 en `tareas-iteracion-04.md`). Las verificaciones de It-1/It-2 (V-01, T2-06 y criterios de T2-02..T2-05) fueron confirmadas por el propietario al inicio de esta iteración: It-1 e It-2 cerradas al completo.
+
+### Añadido
+- Feature Hábitos (T3-01/T3-02): `src/features/habits/` (CRUD sobre `gessalud_habit_trackers`, eventos sobre `gessalud_habit_events`, `habitDays` como función pura) y `/habits` real: días acumulados por hábito, recaída/riesgo/nota con la motivación visible (riesgo en ≤ 2 toques, CU-03), historial por hábito, archivado/reactivación y borrado solo sin eventos.
+- Feature Hitos (T3-03): `src/features/milestones/` y página propia `/milestones` (decisión del propietario: entrada en "Más" justo encima de Perfil) con línea temporal, edición/borrado y hito destacado único (al destacar uno se des-destaca el anterior).
+- Dashboard (T3-04): tarjetas "Hábito" (el activo con más días acumulados) e "Hito destacado" (contador de días), navegación en un toque, conservando las tarjetas de peso de It-2.
+- `src/lib/dates.ts`: utilidades de fecha compartidas (`todayIsoDate`, `daysBetween`, `isoDateOfTimestamp`).
+- Tests (T3-05): 21 tests nuevos (56 en total) — racha con recaídas, esquemas de hábitos/eventos/hitos y componente `HabitForm`.
+
+### Cambiado
+- `/habits` deja el estado vacío provisional de It-1; "Más" añade la entrada "Hitos"; el resaltado de pestaña y los títulos de cabecera incluyen `/milestones`.
+- Cierre retroactivo: T-07/T-08 (It-1) y todas las tareas de It-2 pasan a `Done` tras las verificaciones del propietario (V-01, V-02, T2-06); criterios M0 completos y M5 (peso/IMC) marcados en `requisitos.md`.
+
 ## Iteración 2 — Perfil + Peso/IMC + Dashboard mínimo (código cerrado 2026-06-12)
 
 > Notas completas en `docs/04-release/it-02.md`. Quedan abiertas las verificaciones del propietario contra el backend real (V-01, T2-06 y los criterios marcados en T2-02..T2-05), arrastradas como V-02 a It-3.

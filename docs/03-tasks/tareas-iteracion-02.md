@@ -10,17 +10,17 @@
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-01 | Verificación pendiente de It-1 (ciclo de sesión en APK) | Verificación | Pending |
+| V-01 | Verificación pendiente de It-1 (ciclo de sesión en APK) | Verificación | Done |
 | T2-01 | Decidir DP-04: librería de gráficas (ADR-004) | Decisión/ADR | Done |
-| T2-02 | Feature Perfil: configuración sobre `gessalud_profile_settings` | Frontend | Pending |
-| T2-03 | Feature Peso: registro e historial (`gessalud_weight_logs`) con IMC | Frontend | Pending¹ |
-| T2-04 | Gráfica de evolución de peso (7/30 días) | Frontend | Pending¹ |
-| T2-05 | Dashboard mínimo con datos reales + acceso rápido "Registrar" | Frontend | Pending¹ |
-| T2-06 | Verificación RLS con dos cuentas (criterio M0 pendiente) | Verificación | Pending |
+| T2-02 | Feature Perfil: configuración sobre `gessalud_profile_settings` | Frontend | Done |
+| T2-03 | Feature Peso: registro e historial (`gessalud_weight_logs`) con IMC | Frontend | Done |
+| T2-04 | Gráfica de evolución de peso (7/30 días) | Frontend | Done |
+| T2-05 | Dashboard mínimo con datos reales + acceso rápido "Registrar" | Frontend | Done |
+| T2-06 | Verificación RLS con dos cuentas (criterio M0 pendiente) | Verificación | Done |
 | T2-07 | Tests de perfil y peso | Testing | Done |
 | T2-08 | Cierre de iteración | Documentación | Done |
 
-¹ Implementación completa (2026-06-12) con checks de calidad limpios; `Pending` solo por los criterios de verificación del propietario contra el backend real (§8.7). T2-02 está en la misma situación.
+> Verificaciones del propietario contra el backend real completadas el 2026-06-12 (confirmación al inicio de It-3): V-01, T2-02..T2-05 y T2-06. Iteración cerrada al completo.
 
 ---
 
@@ -28,7 +28,7 @@
 
 ### V-01 · Ciclo de sesión completo en APK (cierra T-07/T-08 de It-1)
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: —
 - **Descripción**: verificación funcional trasladada de It-1: el ciclo registro → confirmación de email → login → persistencia de sesión, en el APK debug.
 - **Pasos** (propietario):
@@ -37,7 +37,7 @@
   3. Cerrar la app por completo, reabrirla y comprobar que sigue autenticada sin pedir credenciales.
   4. Cerrar sesión desde Perfil y comprobar la redirección a login.
 - **Hecho cuando**:
-  - [ ] Los 4 pasos funcionan; anotar resultado aquí y marcar los criterios restantes de T-07/T-08 en `tareas-iteracion-01.md` y el criterio M0 de `requisitos.md`.
+  - [x] Los 4 pasos funcionan (verificado por el propietario, 2026-06-12); criterios de T-07/T-08 marcados en `tareas-iteracion-01.md` y criterio M0 en `requisitos.md`.
 
 ## Decisiones
 
@@ -56,7 +56,7 @@
 
 ### T2-02 · Feature Perfil: configuración sobre `gessalud_profile_settings`
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: —
 - **Descripción**: crear `src/features/profile/` con lectura/edición de la fila 1:1 de `gessalud_profile_settings` vía `supabase-js` (RLS, sin Edge Functions). Formulario en `/profile`: altura (cm), peso inicial (kg), objetivos (texto) y unidades (`metric`/`imperial`; la conversión de unidades de UI puede quedar para más adelante si se documenta).
 - **Pasos**:
@@ -65,14 +65,14 @@
   3. Formulario en `/profile` reutilizando `FormField` (inputs numéricos con `inputMode="decimal"`), estado de carga y errores según los patrones de auth.
   4. Mantener cuenta y logout existentes en la página.
 - **Hecho cuando**:
-  - [ ] Puedo guardar y reeditar altura, peso inicial, objetivos y unidades, y persisten tras recargar (verificación del propietario contra el backend real).
+  - [x] Puedo guardar y reeditar altura, peso inicial, objetivos y unidades, y persisten tras recargar (verificado por el propietario contra el backend real, 2026-06-12).
   - [x] Validación y accesibilidad al nivel de las pantallas de auth (RAC-01..05, RM-03): zod con rangos del SQL y mensajes en español, labels visibles, `aria-invalid`/`aria-describedby`, `role="alert"`/`role="status"`, targets ≥ 44 px, `inputMode="decimal"`.
   - [x] `lint`, `format:check`, `test` y `build` limpios (2026-06-12).
 - **Notas de implementación** (2026-06-12): código completo — `features/profile/api.ts` (`getProfileSettings`/`upsertProfileSettings` con `ProfileApiError` red/negocio), `features/profile/schemas.ts` (acepta coma decimal; campos vacíos → null) y formulario en `/profile` con carga/reintento, estado de guardado y cuenta+logout conservados. La conversión imperial en la UI queda pospuesta y avisada bajo el selector (la preferencia sí se guarda).
 
 ### T2-03 · Feature Peso: registro e historial con IMC
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: T2-02 (el IMC necesita la altura del perfil)
 - **Descripción**: crear `src/features/weight/` sobre `gessalud_weight_logs`: alta rápida (peso, fecha por defecto hoy, nota opcional), historial descendente con edición/borrado, e IMC calculado en cliente (`peso / (altura/100)²`, un decimal) mostrado como dato informativo con sus rangos OMS **sin interpretación clínica** (constitución §4).
 - **Pasos**:
@@ -81,28 +81,28 @@
   3. Historial con IMC por registro (si hay altura; si no, aviso con enlace al perfil).
   4. Estado vacío existente sustituido por el real cuando haya registros.
 - **Hecho cuando**:
-  - [ ] Alta, edición, borrado e historial funcionan contra el backend real (verificación del propietario).
+  - [x] Alta, edición, borrado e historial funcionan contra el backend real (verificado por el propietario, 2026-06-12).
   - [x] El IMC aparece con la altura configurada y desaparece con perfil sin altura (aviso con CTA "Ir al perfil"); cubierto por tests de `calculateBmi` y lógica condicional en `/health` y dashboard.
   - [x] Ningún texto interpreta clínicamente el IMC (solo "rango OMS: …" + aviso "dato orientativo, no diagnóstico"); checks de calidad limpios (2026-06-12).
 - **Notas de implementación** (2026-06-12): `features/weight/` con `api.ts` (CRUD que devuelve filas mapeadas), `schemas.ts` (coma decimal, fecha no futura en zona local), `bmi.ts` y `stats.ts` (funciones puras), `weight-form.tsx` (alta y edición con el mismo componente). Borrado con confirmación nativa; edición reutiliza el formulario superior con botón cancelar.
 
 ### T2-04 · Gráfica de evolución de peso
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: T2-01, T2-03
 - **Descripción**: gráfica de línea simple (7/30 días) en `/health`, con la librería del ADR-004, colores por tokens (ADR-002) y apoyo textual (RAC-04: además de la línea, delta numérico del período).
 - **Hecho cuando**:
   - [x] Con ≥ 2 registros se ve la evolución y el delta del período ("Variación en los últimos N días: ±x kg"); con < 2, mensaje claro en su lugar. Selector 7/30 días con `aria-pressed`.
-  - [ ] Legible en 360×800 y en el APK (verificación del propietario).
+  - [x] Legible en 360×800 y en el APK (verificado por el propietario, 2026-06-12).
 - **Notas de implementación** (2026-06-12): Recharts (ADR-004) encapsulada en `components/charts/weight-line-chart.tsx`; colores vía variables CSS de los tokens (ADR-002), `role="img"` con `aria-label`, sin animaciones.
 
 ### T2-05 · Dashboard mínimo con datos reales
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: T2-03
 - **Descripción**: sustituir el estado vacío del Resumen cuando haya datos: tarjeta de peso actual (último registro + IMC + delta vs. anterior), tarjeta de último registro, y acceso rápido "Registrar peso". Valorar aquí la pestaña/botón "Registrar" pospuesta en It-1 (T-10).
 - **Hecho cuando**:
-  - [ ] Con datos: tarjetas con peso actual, IMC y último registro; cada tarjeta navega a su módulo en un toque (criterio M1). *Implementado; verificación del propietario con datos reales pendiente.*
+  - [x] Con datos: tarjetas con peso actual, IMC y último registro; cada tarjeta navega a su módulo en un toque (criterio M1). Verificado por el propietario con datos reales (2026-06-12).
   - [x] Sin datos: se conserva el estado vacío actual (con CTA "Registrar peso" añadido como children del `EmptyState`).
   - [x] Registrar un peso desde el dashboard cuesta ≤ 2 toques (CU-01): 1 toque al CTA → `/health` con el formulario de alta en cabecera.
 - **Notas de implementación** (2026-06-12): tarjeta "Peso actual" (peso + IMC con rango OMS + delta vs. registro anterior) y tarjeta "Último registro" (fecha + nota), ambas `Link` a `/health`; botón primario "Registrar peso". La pestaña "Registrar" de la navegación (T-10 de It-1) se resuelve con este CTA en el dashboard: no se añade quinta pestaña.
@@ -111,11 +111,11 @@
 
 ### T2-06 · Verificación RLS con dos cuentas
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: T2-03
 - **Descripción**: criterio M0 pendiente: con dos cuentas de prueba, comprobar que ninguna ve los registros de peso ni la configuración de perfil de la otra (RLS de `gessalud_weight_logs` y `gessalud_profile_settings`).
 - **Hecho cuando**:
-  - [ ] Verificado con dos cuentas por el propietario; resultado anotado aquí y criterio M0 marcado en `requisitos.md`.
+  - [x] Verificado con dos cuentas por el propietario (2026-06-12): ninguna cuenta ve los pesos ni el perfil de la otra; criterio M0 marcado en `requisitos.md`.
 
 ## Testing
 

@@ -12,6 +12,7 @@ const titles: Record<string, string> = {
   "/health": "Salud",
   "/habits": "Hábitos",
   "/more": "Más",
+  "/milestones": "Hitos",
   "/profile": "Perfil",
 };
 

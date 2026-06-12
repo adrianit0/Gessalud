@@ -1,10 +1,12 @@
-import { Bike, ChevronRight, CircleUserRound, MoonStar, Utensils } from "lucide-react";
+import { Bike, ChevronRight, CircleUserRound, Flag, MoonStar, Utensils } from "lucide-react";
 import Link from "next/link";
 
+// "Hitos" lives right above "Perfil" (owner's decision, It-3).
 const sections = [
   { href: "/food", label: "Alimentación", icon: Utensils },
   { href: "/activity", label: "Deporte", icon: Bike },
   { href: "/sleep", label: "Sueño", icon: MoonStar },
+  { href: "/milestones", label: "Hitos", icon: Flag },
   { href: "/profile", label: "Perfil", icon: CircleUserRound },
 ];
 

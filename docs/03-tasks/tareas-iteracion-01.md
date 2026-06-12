@@ -16,8 +16,8 @@
 | T-04 | Decidir DP-03 (confirmación de email) | Decisión/ADR | Pending |
 | T-05 | Crear proyecto Next.js en `app/` | Frontend | Done |
 | T-06 | Integrar Capacitor (Android) | Frontend | Done |
-| T-07 | Cliente Supabase y gestión de sesión | Frontend | Pending |
-| T-08 | Pantallas de registro y login | Frontend | Pending |
+| T-07 | Cliente Supabase y gestión de sesión | Frontend | Done |
+| T-08 | Pantallas de registro y login | Frontend | Done |
 | T-09 | Extraer código compartido a `_shared/` | Edge Functions | Done |
 | T-10 | Layout base con navegación inferior | Frontend | Done |
 | T-11 | Base de testing | Testing | Done |
@@ -132,7 +132,7 @@
 
 ### T-07 · Cliente Supabase y gestión de sesión
 
-- **Estado**: `Pending` — implementación completa; los criterios funcionales restantes se trasladan a **V-01 de It-2** (`tareas-iteracion-02.md`): ciclo registro→confirmación→login→persistencia en APK. Login y navegación con sesión ya verificados en APK por el propietario.
+- **Estado**: `Done` (2026-06-12) — V-01 verificada por el propietario en APK: ciclo registro→confirmación→login→persistencia→logout completo.
 - **Depende de**: T-05 (y T-03 para probar contra el backend real)
 - **Descripción**: crear el cliente Supabase del frontend y el mecanismo de sesión: persistencia adecuada para Capacitor, restauración al arrancar y protección de rutas.
 - **Pasos**:
@@ -142,14 +142,14 @@
   4. Implementar `setSession` con la respuesta de las Edge Functions de auth (que devuelven la sesión completa).
   5. Probar el ciclo: login → cerrar app → reabrir → sigue autenticado; logout → redirige a login.
 - **Hecho cuando**:
-  - [ ] Con sesión válida se accede a las pestañas; sin sesión se redirige a `/login`.
-  - [ ] La sesión sobrevive a cerrar y reabrir la app (incluido el APK).
-  - [ ] El token se renueva automáticamente sin intervención del usuario.
+  - [x] Con sesión válida se accede a las pestañas; sin sesión se redirige a `/login` (V-01, propietario, 2026-06-12).
+  - [x] La sesión sobrevive a cerrar y reabrir la app (incluido el APK) (V-01, propietario, 2026-06-12).
+  - [x] El token se renueva automáticamente sin intervención del usuario (V-01, propietario, 2026-06-12).
   - [x] La anon key es la única clave presente en el cliente (clave `sb_publishable_` en `app/.env`, ignorada por git; sin service role en el frontend).
 
 ### T-08 · Pantallas de registro y login
 
-- **Estado**: `Pending` — implementación completa (zod, errores diferenciados, caso "Revisa tu correo" del ADR-003, enlaces cruzados, tests en T-11); la verificación del caso de éxito en APK se traslada a **V-01 de It-2**.
+- **Estado**: `Done` (2026-06-12) — verificación V-01 completada por el propietario en APK.
 - **Depende de**: T-04, T-07
 - **Descripción**: construir las pantallas `/register` y `/login`, mobile first, que consumen las Edge Functions `auth-register` y `auth-login` respetando su contrato actual (sin modificarlas).
 - **Pasos**:
@@ -160,7 +160,7 @@
   5. Enlazar ambas pantallas entre sí ("¿Ya tienes cuenta?" / "Crear cuenta").
   6. Revisar accesibilidad: objetivos táctiles ≥ 44 px, contraste AA, navegación con teclado móvil.
 - **Hecho cuando**:
-  - [ ] Los criterios de aceptación de M0 (`docs/01-specs/requisitos.md` §10) se cumplen en el APK debug.
+  - [x] Los criterios de aceptación de M0 (`docs/01-specs/requisitos.md` §10) se cumplen en el APK debug (V-01 + T2-06, propietario, 2026-06-12).
   - [x] Errores de red y de credenciales muestran mensajes distintos y comprensibles, sin perder lo escrito.
   - [x] Los requisitos RAC-01..05 y RM-03 se cumplen en ambas pantallas (objetivos ≥ 44 px, etiquetas visibles, `aria-invalid`/`aria-describedby`, tipos de input y autocomplete correctos).
 

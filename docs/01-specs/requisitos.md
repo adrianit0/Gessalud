@@ -109,13 +109,13 @@
 
 ### M0 Autenticación
 - [x] Puedo registrarme con email, contraseña, nombre y username (It-1: registro 201 con perfil y rol verificado; con confirmación de email activada —ADR-003— la autenticación llega tras confirmar, mostrando la pantalla "Revisa tu correo").
-- [~] Puedo iniciar sesión y la sesión persiste tras cerrar y abrir la app. *Parcial (It-1): login y navegación verificados en APK por el propietario; la persistencia tras cerrar/reabrir queda como verificación V-01 en It-2.*
-- [ ] No puedo ver datos de otro usuario en ninguna circunstancia (verificado con dos cuentas de prueba). *Se verificará en It-2 cuando exista el primer CRUD de datos (peso).*
+- [x] Puedo iniciar sesión y la sesión persiste tras cerrar y abrir la app (V-01 verificada en APK por el propietario, 2026-06-12).
+- [x] No puedo ver datos de otro usuario en ninguna circunstancia (T2-06: verificado con dos cuentas de prueba sobre `gessalud_weight_logs` y `gessalud_profile_settings`, propietario, 2026-06-12; se repite en cada iteración con las tablas nuevas — RT-03).
 
 ### M1 Dashboard
-- [~] Con datos, veo peso actual, último sueño, actividad de la semana y días de hábito principal. *Parcial (It-2): tarjetas de peso actual (con IMC y delta) y último registro implementadas; sueño/actividad/hábitos llegan en It-3/It-4; verificación del propietario con datos reales pendiente.*
+- [~] Con datos, veo peso actual, último sueño, actividad de la semana y días de hábito principal. *Parcial: peso verificado (It-2); tarjetas de hábito principal e hito destacado implementadas en It-3 (verificación V-03 pendiente); sueño/actividad llegan en It-4.*
 - [x] Sin datos, veo estados vacíos con llamadas a la acción claras (It-1: estados vacíos verificados en APK; It-2: CTA "Registrar peso" añadida al vacío del dashboard).
-- [~] Cada tarjeta lleva a su módulo en un toque. *Parcial (It-2): las dos tarjetas existentes son `Link` a `/health`; se ampliará con cada módulo nuevo.*
+- [~] Cada tarjeta lleva a su módulo en un toque. *Parcial: tarjetas de peso → `/health` (verificadas, It-2); hábito → `/habits` e hito → `/milestones` (It-3, verificación V-03 pendiente).*
 
 ### M2 Alimentación
 - [ ] Puedo crear, ver, editar y borrar registros de comidas y bebidas.
@@ -132,17 +132,17 @@
 - [ ] Veo la media de duración y calidad de los últimos 7 días.
 
 ### M5 Salud
-- [~] Puedo registrar peso y el IMC se calcula con la altura del perfil. *Parcial (It-2): CRUD de peso, IMC en cliente (rangos OMS sin interpretación clínica) y gráfica 7/30 días implementados con tests; verificación del propietario contra el backend real pendiente (T2-03).*
+- [x] Puedo registrar peso y el IMC se calcula con la altura del perfil (It-2: CRUD de peso, IMC en cliente con rangos OMS sin interpretación clínica y gráfica 7/30 días; verificado por el propietario contra el backend real, 2026-06-12).
 - [ ] Puedo registrar síntomas de un catálogo ampliable, con intensidad y nota. *(It-6)*
 - [ ] Toda pantalla de síntomas muestra el aviso sanitario obligatorio. *(It-6; `/health` ya muestra el aviso de IMC orientativo.)*
 - [~] No existe ningún texto que afirme o sugiera un diagnóstico. *Revisado en It-2 (textos de IMC/rangos OMS); requisito vivo: se revisa en cada iteración (RF-02).*
 
 ### M6 Hábitos
-- [ ] Puedo crear un hábito con fecha de inicio y ver los días acumulados en tiempo real.
-- [ ] Puedo registrar una recaída (reinicia o anota según configuración del hábito) y un riesgo de recaída con nota.
-- [ ] Puedo registrar hitos con fecha y descripción y verlos en una línea temporal.
+- [~] Puedo crear un hábito con fecha de inicio y ver los días acumulados en tiempo real. *Implementado en It-3 (`/habits`, `habitDays` con tests); verificación del propietario pendiente (V-03).*
+- [~] Puedo registrar una recaída (reinicia o anota según configuración del hábito) y un riesgo de recaída con nota. *Implementado en It-3 (riesgo en ≤ 2 toques con la motivación visible, CU-03); verificación del propietario pendiente (V-03).*
+- [~] Puedo registrar hitos con fecha y descripción y verlos en una línea temporal. *Implementado en It-3 (`/milestones` desde "Más", destacado único con contador en el Resumen); verificación del propietario pendiente (V-03).*
 
 ### M7 Perfil
-- [~] Puedo configurar altura, peso inicial, objetivos y unidades, y se reflejan en el resto de la app. *Parcial (It-2): formulario en `/profile` sobre `gessalud_profile_settings` implementado con tests; la altura se refleja en el IMC de `/health` y dashboard; la conversión imperial de la UI queda pospuesta y avisada; verificación del propietario pendiente (T2-02).*
+- [~] Puedo configurar altura, peso inicial, objetivos y unidades, y se reflejan en el resto de la app. *Parcial (It-2): formulario en `/profile` verificado por el propietario (2026-06-12); la altura se refleja en el IMC de `/health` y dashboard; la conversión imperial de la UI queda pospuesta y avisada.*
 - [ ] Puedo exportar mis datos en JSON. *(It-7)*
 - [ ] Puedo eliminar mi cuenta y todos mis datos tras una confirmación explícita. *(It-7)*

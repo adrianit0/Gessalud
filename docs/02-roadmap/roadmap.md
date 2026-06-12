@@ -26,9 +26,11 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 | Iteración | Contenido | Entregable comprobable |
 |---|---|---|
 | **It-0** ✅ | Documentación SDD inicial | Esta documentación + scripts SQL propuestos |
-| **It-1** | Proyecto Next.js + Tailwind + Capacitor; aplicar `script-001/002`; pantallas de registro/login contra las Edge Functions; sesión persistente; layout con navegación inferior | Me registro, inicio sesión y navego entre pestañas vacías en un APK debug |
-| **It-2** | Perfil (altura, peso inicial, objetivos, unidades) + módulo Salud-Peso (registro de peso, IMC, gráfica simple) + dashboard mínimo (peso actual + último registro) | Registro mi peso, veo IMC y evolución |
-| **It-3** | Hábitos e hitos: crear hábito, días acumulados, recaídas, riesgos, hitos, contador en dashboard | Sigo un hábito con racha visible y registro recaídas/riesgos |
+| **It-1** ✅ | Proyecto Next.js + Tailwind + Capacitor; aplicar `script-001/002`; pantallas de registro/login contra las Edge Functions; sesión persistente; layout con navegación inferior | Me registro, inicio sesión y navego entre pestañas vacías en un APK debug |
+| **It-2** ✅ | Perfil (altura, peso inicial, objetivos, unidades) + módulo Salud-Peso (registro de peso, IMC, gráfica simple) + dashboard mínimo (peso actual + último registro) | Registro mi peso, veo IMC y evolución |
+| **It-3** ☑ | Hábitos e hitos: crear hábito, días acumulados, recaídas, riesgos, hitos (página propia en "Más"), contador en dashboard | Sigo un hábito con racha visible y registro recaídas/riesgos |
+
+> Estado (2026-06-12): It-1 e It-2 cerradas al completo (verificaciones del propietario incluidas). It-3 ☑ = código cerrado con checks limpios; el MVP queda completo en código a falta de la verificación V-03 (`tareas-iteracion-04.md`).
 
 ## Post-MVP (iteraciones 4–7)
 
