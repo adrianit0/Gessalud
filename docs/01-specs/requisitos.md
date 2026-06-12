@@ -1,0 +1,148 @@
+# Requisitos iniciales de Gessalud
+
+> Documento de Fase 2 — Especificación. Versión 0.1 (2026-06-12).
+
+## 1. Módulos principales
+
+| # | Módulo | Resumen |
+|---|---|---|
+| M1 | Dashboard | Resumen de estado, últimos registros, progreso, alertas |
+| M2 | Alimentación | Comidas, bebidas, azúcar líquido, patrones, notas |
+| M3 | Deporte y actividad | Actividades, duración, intensidad, fatiga, progreso |
+| M4 | Sueño | Horarios, despertares, siestas, calidad, somnolencia |
+| M5 | Salud | Peso, IMC, síntomas, antecedentes opcionales |
+| M6 | Hábitos e hitos | Rachas, recaídas, motivaciones, eventos importantes |
+| M7 | Perfil | Altura, objetivos, unidades, privacidad, exportar/borrar datos |
+| M0 | Autenticación | Registro, login, sesión (Edge Functions existentes) |
+
+## 2. Historias de usuario (selección inicial)
+
+### Autenticación (M0)
+- **HU-001**: Como persona nueva, quiero registrarme con email y contraseña para tener un espacio privado de datos.
+- **HU-002**: Como usuaria registrada, quiero iniciar sesión y que la sesión se mantenga para no autenticarme cada vez.
+
+### Dashboard (M1)
+- **HU-010**: Como usuaria, quiero ver en una sola pantalla mi peso actual, resumen de sueño, actividad y alimentación recientes para conocer mi estado general.
+- **HU-011**: Como usuaria, quiero ver los días acumulados desde un hito configurable (p. ej. "sin bebidas energéticas") para mantener la motivación.
+- **HU-012**: Como usuaria, quiero ver mis últimos registros y mi progreso semanal/mensual.
+
+### Alimentación (M2)
+- **HU-020**: Como usuaria, quiero registrar comidas con horario, tipo y notas (hambre, saciedad, ansiedad, comer frente a pantalla).
+- **HU-021**: Como usuaria, quiero registrar bebidas marcando si contienen azúcar para vigilar el azúcar líquido.
+- **HU-022**: Como usuaria, quiero registrar el consumo de grupos configurables (pan, pasta, arroz...) para detectar patrones.
+
+### Deporte (M3)
+- **HU-030**: Como usuaria, quiero registrar una actividad (pádel, senderismo, gimnasio u otra) con duración, intensidad percibida, fatiga y notas.
+- **HU-031**: Como usuaria, quiero ver mi frecuencia semanal de actividad y mi progreso cardiovascular percibido.
+
+### Sueño (M4)
+- **HU-040**: Como usuaria, quiero registrar hora de acostarme, hora estimada de dormir, hora de despertar, despertares nocturnos, siestas, ronquidos y calidad subjetiva.
+- **HU-041**: Como usuaria, quiero registrar somnolencia diurna para relacionarla con mi descanso.
+
+### Salud (M5)
+- **HU-050**: Como usuaria, quiero registrar mi peso y ver mi IMC calculado automáticamente con mi altura del perfil.
+- **HU-051**: Como usuaria, quiero registrar síntomas (sed, orina frecuente, fatiga, somnolencia postprandial, dolor de cabeza, sudoración nocturna u otros configurables) con intensidad y notas.
+- **HU-052**: Como usuaria, quiero registrar opcionalmente antecedentes familiares y condiciones personales para tener mi contexto centralizado.
+- **HU-053**: Como usuaria, quiero ver avisos claros de que la app no diagnostica y de cuándo consultar a un profesional.
+
+### Hábitos (M6)
+- **HU-060**: Como usuaria, quiero crear un hábito con fecha de inicio y ver los días acumulados.
+- **HU-061**: Como usuaria, quiero registrar recaídas y riesgos de recaída con notas contextuales para prevenir futuras recaídas.
+- **HU-062**: Como usuaria, quiero registrar hitos importantes y motivaciones.
+
+### Perfil (M7)
+- **HU-070**: Como usuaria, quiero configurar altura, peso inicial, objetivos, unidades y preferencias.
+- **HU-071**: Como usuaria, quiero exportar todos mis datos en un formato legible (JSON).
+- **HU-072**: Como usuaria, quiero eliminar todos mis datos y mi cuenta de forma definitiva.
+
+## 3. Casos de uso transversales
+
+- **CU-01 Registro rápido diario**: desde el dashboard, llegar a cualquier formulario de registro en ≤ 2 toques y completarlo en < 30 segundos.
+- **CU-02 Revisión semanal**: consultar la evolución de peso, sueño y actividad de los últimos 7/30 días con gráficas sencillas.
+- **CU-03 Prevención de recaída**: ante un momento de riesgo, registrar el evento de riesgo y consultar motivaciones e historial del hábito.
+
+## 4. Requisitos de autenticación
+
+- RA-01: Registro y login mediante las Edge Functions existentes (`auth-register`, `auth-login`).
+- RA-02: Sesión persistente en el dispositivo con renovación automática de token.
+- RA-03: Logout disponible desde Perfil.
+- RA-04: Sin acceso a ninguna pantalla de datos sin sesión válida.
+
+## 5. Requisitos de seguridad
+
+- RS-01: RLS habilitado en todas las tablas de datos de usuario; políticas `auth.uid() = user_id` por operación.
+- RS-02: La service role key nunca se expone al cliente.
+- RS-03: Validación de entrada en cliente (zod) y en Edge Functions.
+- RS-04: CORS restringido al origen de la app antes de producción.
+- RS-05: Sin registro (logs) de datos de salud en Edge Functions.
+
+## 6. Requisitos de privacidad
+
+- RP-01: Sin datos personales reales en código, seeds, fixtures ni documentación.
+- RP-02: Exportación completa de datos del usuario (HU-071).
+- RP-03: Borrado completo de datos y cuenta (HU-072).
+- RP-04: Antecedentes y condiciones médicas siempre opcionales.
+- RP-05: Sin analítica de comportamiento sobre datos de salud ni terceros.
+
+## 7. Requisitos de accesibilidad
+
+- RAC-01: Objetivos táctiles ≥ 44×44 px.
+- RAC-02: Contraste AA (WCAG 2.1) en texto e indicadores.
+- RAC-03: Etiquetas en todos los campos de formulario; errores descriptivos.
+- RAC-04: La información transmitida por color tiene apoyo textual o de icono.
+- RAC-05: Tipografía legible y escalable (respetar ajustes de tamaño del sistema).
+
+## 8. Requisitos mobile first
+
+- RM-01: Diseño base para viewport ~360×800 (Android común); el resto son mejoras progresivas.
+- RM-02: Navegación inferior con los módulos principales.
+- RM-03: Formularios optimizados para teclado móvil (tipos de input correctos: numérico, hora, fecha).
+- RM-04: Funciona como APK Android mediante Capacitor; tiempo de arranque y peso contenidos.
+
+## 9. Tolerancia a conexión débil
+
+- RC-01: Los últimos datos consultados se muestran desde caché si falla la red, con indicación de "datos no actualizados".
+- RC-02: Los envíos fallidos por red muestran error claro y permiten reintentar sin perder lo escrito.
+- RC-03: Offline completo con cola de sincronización: fuera del MVP (decisión pendiente DP-02 en el roadmap).
+
+## 10. Criterios de aceptación por módulo
+
+### M0 Autenticación
+- [ ] Puedo registrarme con email, contraseña, nombre y username; quedo autenticada.
+- [ ] Puedo iniciar sesión y la sesión persiste tras cerrar y abrir la app.
+- [ ] No puedo ver datos de otro usuario en ninguna circunstancia (verificado con dos cuentas de prueba).
+
+### M1 Dashboard
+- [ ] Con datos, veo peso actual, último sueño, actividad de la semana y días de hábito principal.
+- [ ] Sin datos, veo estados vacíos con llamadas a la acción claras.
+- [ ] Cada tarjeta lleva a su módulo en un toque.
+
+### M2 Alimentación
+- [ ] Puedo crear, ver, editar y borrar registros de comidas y bebidas.
+- [ ] Las bebidas permiten marcar contenido de azúcar y se totaliza el azúcar líquido del día.
+- [ ] Puedo consultar el historial por día.
+
+### M3 Deporte
+- [ ] Puedo registrar actividad con tipo, duración, intensidad (1–10), fatiga y notas.
+- [ ] Veo frecuencia semanal (sesiones y minutos) de las últimas 4 semanas.
+
+### M4 Sueño
+- [ ] Puedo registrar un sueño con todos los campos de HU-040.
+- [ ] La duración estimada se calcula automáticamente a partir de las horas introducidas.
+- [ ] Veo la media de duración y calidad de los últimos 7 días.
+
+### M5 Salud
+- [ ] Puedo registrar peso y el IMC se calcula con la altura del perfil.
+- [ ] Puedo registrar síntomas de un catálogo ampliable, con intensidad y nota.
+- [ ] Toda pantalla de síntomas muestra el aviso sanitario obligatorio.
+- [ ] No existe ningún texto que afirme o sugiera un diagnóstico.
+
+### M6 Hábitos
+- [ ] Puedo crear un hábito con fecha de inicio y ver los días acumulados en tiempo real.
+- [ ] Puedo registrar una recaída (reinicia o anota según configuración del hábito) y un riesgo de recaída con nota.
+- [ ] Puedo registrar hitos con fecha y descripción y verlos en una línea temporal.
+
+### M7 Perfil
+- [ ] Puedo configurar altura, peso inicial, objetivos y unidades, y se reflejan en el resto de la app.
+- [ ] Puedo exportar mis datos en JSON.
+- [ ] Puedo eliminar mi cuenta y todos mis datos tras una confirmación explícita.

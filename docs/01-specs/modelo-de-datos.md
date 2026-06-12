@@ -1,0 +1,90 @@
+# Modelo de datos inicial (Supabase / Postgres)
+
+> Documento de Fase 2. Versión 0.2 (2026-06-12).
+> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto.
+
+## Principios
+
+- **Toda tabla nueva del proyecto lleva el prefijo `gessalud_`** (p. ej. `gessalud_food_logs`). Las tablas preexistentes (`profiles`, `rol`, `profile_rol`) conservan su nombre y **no se modifican**.
+- Todas las tablas de datos de usuario llevan `user_id uuid not null references auth.users(id) on delete cascade`.
+- Todas tienen `id uuid primary key default gen_random_uuid()` y `created_at timestamptz default now()` (salvo las 1:1 o N:M, que usan su clave natural).
+- **RLS habilitado en todas las tablas nuevas**, con políticas por operación limitadas a `auth.uid() = user_id`.
+- Los catálogos configurables combinan valores globales (`user_id is null`, solo lectura) con valores propios del usuario.
+- Sin datos personales reales en seeds; solo catálogos genéricos.
+
+## Diagrama lógico (resumen)
+
+```txt
+auth.users 1──1 profiles ──< profile_rol >── rol          (preexistente)
+auth.users 1──1 gessalud_profile_settings                 (config del perfil)
+auth.users 1──< gessalud_weight_logs / gessalud_sleep_logs /
+                gessalud_activity_logs / gessalud_food_logs /
+                gessalud_drink_logs / gessalud_symptom_logs /
+                gessalud_health_notes / gessalud_milestones /
+                gessalud_health_conditions
+auth.users 1──< gessalud_habit_trackers 1──< gessalud_habit_events
+gessalud_symptom_logs  >── gessalud_symptom_types  (catálogo global + propio)
+gessalud_activity_logs >── gessalud_activity_types (catálogo global + propio)
+gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_groups)
+```
+
+## Tablas preexistentes (no se modifican) — `script-001.sql` como referencia
+
+| Tabla | Propósito | Campos clave |
+|---|---|---|
+| `profiles` | Perfil del usuario (1:1 con `auth.users`) | `id` (= auth.users.id), `name varchar`, `username text`, `avatar_url`, `created_at`, `updated_at` (trigger `touch_updated_at`) |
+| `rol` | Catálogo de roles | `id` **integer**, `name`; debe existir la fila `'Usuario'` (la usa `auth-register`) |
+| `profile_rol` | Asignación rol–usuario con vigencia | `rol_id integer`, `user_id`, `date_start`, `date_end`; PK `(rol_id, user_id, date_start)`; check `date_end >= date_start` |
+
+> `auth-register` hace upsert en `profiles` y asigna el rol `Usuario` en `profile_rol`. Cualquier cambio sobre estas tablas requeriría un script nuevo y un ADR previo.
+
+## Tablas nuevas (`gessalud_*`) — `script-002.sql`
+
+| Tabla | Propósito | Campos clave |
+|---|---|---|
+| `gessalud_profile_settings` | Configuración del perfil (M7), 1:1 con el usuario. Existe porque `profiles` es preexistente y no se altera | `user_id` (PK), `height_cm`, `initial_weight_kg`, `goals`, `unit_system` (`metric`/`imperial`), `updated_at` (trigger `touch_updated_at`) |
+| `gessalud_weight_logs` | Registros de peso | `weight_kg numeric(5,2)`, `recorded_at date`, `note` |
+| `gessalud_sleep_logs` | Registros de sueño | `sleep_date`, `bedtime`, `estimated_sleep_time`, `wake_time`, `night_awakenings`, `nap_minutes`, `quality (1-5)`, `daytime_sleepiness (1-5)`, `snoring`, `note` |
+| `gessalud_activity_types` | Catálogo de actividades (global + propio) | `user_id nullable`, `name` (seed global: pádel, senderismo, gimnasio, caminar, otro) |
+| `gessalud_activity_logs` | Registros de actividad | `activity_type_id`, `performed_at`, `duration_minutes`, `perceived_intensity (1-10)`, `fatigue (1-5)`, `recovery (1-5)`, `cardio_progress (1-5)`, `note` |
+| `gessalud_food_groups` | Catálogo de grupos (global + propio) | `user_id nullable`, `name` (seed global: pan, pasta, arroz, dulces, fruta, verdura, otro) |
+| `gessalud_food_logs` | Registros de comidas | `eaten_at`, `meal_type` (breakfast/lunch/dinner/snack/other), `description`, `hunger (1-5)`, `satiety (1-5)`, `anxiety (1-5)`, `screen_time bool`, `note` |
+| `gessalud_food_log_groups` | N:M comida–grupos | `food_log_id`, `food_group_id` |
+| `gessalud_drink_logs` | Registros de bebidas | `drunk_at`, `drink_type` (water/coffee/soda/energy_drink/alcohol/juice/other), `contains_sugar`, `sugar_grams`, `quantity_ml`, `note` |
+| `gessalud_symptom_types` | Catálogo de síntomas (global + propio) | `user_id nullable`, `name` (seed global: sed excesiva, orina frecuente, fatiga, somnolencia postprandial, dolor de cabeza, sudoración nocturna, otro) |
+| `gessalud_symptom_logs` | Registros de síntomas | `symptom_type_id`, `occurred_at`, `intensity (1-5)`, `note` |
+| `gessalud_health_conditions` | Antecedentes y condiciones (opcional) | `kind` (`personal`/`family`), `description`, `diagnosed_at`, `note` |
+| `gessalud_habit_trackers` | Hábitos en seguimiento | `name`, `description`, `started_at`, `motivation`, `reset_on_relapse`, `is_active` |
+| `gessalud_habit_events` | Eventos del hábito | `habit_tracker_id`, `event_type` (`relapse`/`risk`/`note`/`milestone`), `occurred_at`, `note` |
+| `gessalud_health_notes` | Notas personales libres | `noted_at`, `title`, `content` |
+| `gessalud_milestones` | Hitos importantes | `occurred_at`, `title`, `description`, `is_featured` (destacado en dashboard para el contador de días) |
+
+## Cálculos derivados (no se almacenan)
+
+- **IMC** = `weight_kg / (height_cm/100)²` — se calcula en cliente con la altura de `gessalud_profile_settings`.
+- **Días de hábito** = días desde `started_at` o desde la última recaída si `reset_on_relapse`.
+- **Días desde hito destacado** = hoy − `gessalud_milestones.occurred_at` donde `is_featured`.
+- Agregados semanales/mensuales (sueño medio, minutos de actividad, azúcar líquido diario) se calculan con consultas en cliente; si crecen en complejidad, se moverán a vistas SQL en un script futuro.
+
+## Row Level Security
+
+Patrón estándar para cada tabla de usuario (4 políticas):
+
+```sql
+alter table public.gessalud_weight_logs enable row level security;
+
+create policy "gessalud_weight_logs_select_own" on public.gessalud_weight_logs
+  for select using (auth.uid() = user_id);
+create policy "gessalud_weight_logs_insert_own" on public.gessalud_weight_logs
+  for insert with check (auth.uid() = user_id);
+create policy "gessalud_weight_logs_update_own" on public.gessalud_weight_logs
+  for update using (auth.uid() = user_id);
+create policy "gessalud_weight_logs_delete_own" on public.gessalud_weight_logs
+  for delete using (auth.uid() = user_id);
+```
+
+Casos especiales:
+- `gessalud_profile_settings`: sin política de delete (el borrado llega por cascada al eliminar la cuenta).
+- Catálogos (`gessalud_activity_types`, `gessalud_food_groups`, `gessalud_symptom_types`): select de filas globales (`user_id is null`) **o** propias; insert/update/delete solo de propias.
+- `gessalud_food_log_groups`: políticas vía pertenencia del `food_log_id` al usuario.
+- Tablas preexistentes (`profiles`, `rol`, `profile_rol`): se asume su configuración RLS actual en la base de datos; si hubiera que ajustarla, se haría en un script nuevo con ADR previo.
