@@ -11,14 +11,16 @@
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
 | V-01 | Verificación pendiente de It-1 (ciclo de sesión en APK) | Verificación | Pending |
-| T2-01 | Decidir DP-04: librería de gráficas (ADR-004) | Decisión/ADR | Pending |
+| T2-01 | Decidir DP-04: librería de gráficas (ADR-004) | Decisión/ADR | Done |
 | T2-02 | Feature Perfil: configuración sobre `gessalud_profile_settings` | Frontend | Pending |
-| T2-03 | Feature Peso: registro e historial (`gessalud_weight_logs`) con IMC | Frontend | Pending |
-| T2-04 | Gráfica de evolución de peso (7/30 días) | Frontend | Pending |
-| T2-05 | Dashboard mínimo con datos reales + acceso rápido "Registrar" | Frontend | Pending |
+| T2-03 | Feature Peso: registro e historial (`gessalud_weight_logs`) con IMC | Frontend | Pending¹ |
+| T2-04 | Gráfica de evolución de peso (7/30 días) | Frontend | Pending¹ |
+| T2-05 | Dashboard mínimo con datos reales + acceso rápido "Registrar" | Frontend | Pending¹ |
 | T2-06 | Verificación RLS con dos cuentas (criterio M0 pendiente) | Verificación | Pending |
-| T2-07 | Tests de perfil y peso | Testing | Pending |
-| T2-08 | Cierre de iteración | Documentación | Pending |
+| T2-07 | Tests de perfil y peso | Testing | Done |
+| T2-08 | Cierre de iteración | Documentación | Done |
+
+¹ Implementación completa (2026-06-12) con checks de calidad limpios; `Pending` solo por los criterios de verificación del propietario contra el backend real (§8.7). T2-02 está en la misma situación.
 
 ---
 
@@ -41,14 +43,14 @@
 
 ### T2-01 · Decidir DP-04: librería de gráficas (ADR-004)
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: — (bloquea T2-04)
 - **Descripción**: elegir la librería para la gráfica de evolución de peso (y las futuras de sueño/actividad). Candidatas: Recharts (popular, pesada) vs. una ligera (p. ej. uPlot) vs. SVG propio (cero dependencias, suficiente para una línea simple). Criterios: peso del bundle (APK), compatibilidad con export estático/WebView, estética acorde al tema oscuro (tokens ADR-002).
 - **Pasos**:
   1. Comparar tamaño de bundle y compatibilidad de 2-3 candidatas.
   2. Documentar en `docs/decisions/ADR-004-libreria-graficas.md`.
 - **Hecho cuando**:
-  - [ ] ADR-004 existe con la elección razonada y el roadmap (DP-04) queda marcado como decidido.
+  - [x] ADR-004 existe con la elección razonada y el roadmap (DP-04) queda marcado como decidido. **Decisión del propietario: Recharts** (`docs/decisions/ADR-004-libreria-graficas.md`), priorizando velocidad de desarrollo y capacidad futura sobre el tamaño del bundle; colores vía tokens y envoltorio propio en `components/charts/`.
 
 ## Frontend
 
@@ -64,8 +66,9 @@
   4. Mantener cuenta y logout existentes en la página.
 - **Hecho cuando**:
   - [ ] Puedo guardar y reeditar altura, peso inicial, objetivos y unidades, y persisten tras recargar (verificación del propietario contra el backend real).
-  - [ ] Validación y accesibilidad al nivel de las pantallas de auth (RAC-01..05, RM-03).
-  - [ ] `lint`, `format:check`, `test` y `build` limpios.
+  - [x] Validación y accesibilidad al nivel de las pantallas de auth (RAC-01..05, RM-03): zod con rangos del SQL y mensajes en español, labels visibles, `aria-invalid`/`aria-describedby`, `role="alert"`/`role="status"`, targets ≥ 44 px, `inputMode="decimal"`.
+  - [x] `lint`, `format:check`, `test` y `build` limpios (2026-06-12).
+- **Notas de implementación** (2026-06-12): código completo — `features/profile/api.ts` (`getProfileSettings`/`upsertProfileSettings` con `ProfileApiError` red/negocio), `features/profile/schemas.ts` (acepta coma decimal; campos vacíos → null) y formulario en `/profile` con carga/reintento, estado de guardado y cuenta+logout conservados. La conversión imperial en la UI queda pospuesta y avisada bajo el selector (la preferencia sí se guarda).
 
 ### T2-03 · Feature Peso: registro e historial con IMC
 
@@ -79,8 +82,9 @@
   4. Estado vacío existente sustituido por el real cuando haya registros.
 - **Hecho cuando**:
   - [ ] Alta, edición, borrado e historial funcionan contra el backend real (verificación del propietario).
-  - [ ] El IMC aparece con la altura configurada y desaparece con perfil sin altura (aviso con CTA).
-  - [ ] Ningún texto interpreta clínicamente el IMC; checks de calidad limpios.
+  - [x] El IMC aparece con la altura configurada y desaparece con perfil sin altura (aviso con CTA "Ir al perfil"); cubierto por tests de `calculateBmi` y lógica condicional en `/health` y dashboard.
+  - [x] Ningún texto interpreta clínicamente el IMC (solo "rango OMS: …" + aviso "dato orientativo, no diagnóstico"); checks de calidad limpios (2026-06-12).
+- **Notas de implementación** (2026-06-12): `features/weight/` con `api.ts` (CRUD que devuelve filas mapeadas), `schemas.ts` (coma decimal, fecha no futura en zona local), `bmi.ts` y `stats.ts` (funciones puras), `weight-form.tsx` (alta y edición con el mismo componente). Borrado con confirmación nativa; edición reutiliza el formulario superior con botón cancelar.
 
 ### T2-04 · Gráfica de evolución de peso
 
@@ -88,8 +92,9 @@
 - **Depende de**: T2-01, T2-03
 - **Descripción**: gráfica de línea simple (7/30 días) en `/health`, con la librería del ADR-004, colores por tokens (ADR-002) y apoyo textual (RAC-04: además de la línea, delta numérico del período).
 - **Hecho cuando**:
-  - [ ] Con ≥ 2 registros se ve la evolución y el delta del período; con < 2, mensaje claro en su lugar.
+  - [x] Con ≥ 2 registros se ve la evolución y el delta del período ("Variación en los últimos N días: ±x kg"); con < 2, mensaje claro en su lugar. Selector 7/30 días con `aria-pressed`.
   - [ ] Legible en 360×800 y en el APK (verificación del propietario).
+- **Notas de implementación** (2026-06-12): Recharts (ADR-004) encapsulada en `components/charts/weight-line-chart.tsx`; colores vía variables CSS de los tokens (ADR-002), `role="img"` con `aria-label`, sin animaciones.
 
 ### T2-05 · Dashboard mínimo con datos reales
 
@@ -97,9 +102,10 @@
 - **Depende de**: T2-03
 - **Descripción**: sustituir el estado vacío del Resumen cuando haya datos: tarjeta de peso actual (último registro + IMC + delta vs. anterior), tarjeta de último registro, y acceso rápido "Registrar peso". Valorar aquí la pestaña/botón "Registrar" pospuesta en It-1 (T-10).
 - **Hecho cuando**:
-  - [ ] Con datos: tarjetas con peso actual, IMC y último registro; cada tarjeta navega a su módulo en un toque (criterio M1).
-  - [ ] Sin datos: se conserva el estado vacío actual.
-  - [ ] Registrar un peso desde el dashboard cuesta ≤ 2 toques (CU-01).
+  - [ ] Con datos: tarjetas con peso actual, IMC y último registro; cada tarjeta navega a su módulo en un toque (criterio M1). *Implementado; verificación del propietario con datos reales pendiente.*
+  - [x] Sin datos: se conserva el estado vacío actual (con CTA "Registrar peso" añadido como children del `EmptyState`).
+  - [x] Registrar un peso desde el dashboard cuesta ≤ 2 toques (CU-01): 1 toque al CTA → `/health` con el formulario de alta en cabecera.
+- **Notas de implementación** (2026-06-12): tarjeta "Peso actual" (peso + IMC con rango OMS + delta vs. registro anterior) y tarjeta "Último registro" (fecha + nota), ambas `Link` a `/health`; botón primario "Registrar peso". La pestaña "Registrar" de la navegación (T-10 de It-1) se resuelve con este CTA en el dashboard: no se añade quinta pestaña.
 
 ## Verificación (propietario)
 
@@ -115,21 +121,21 @@
 
 ### T2-07 · Tests de perfil y peso
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: T2-02, T2-03
 - **Descripción**: ampliar la base de T-11: tests de los esquemas zod nuevos, del cálculo de IMC (función pura con casos límite) y de componente del formulario de peso (validación, envío, error sin perder datos), con la API mockeada.
 - **Hecho cuando**:
-  - [ ] `npm test` pasa con los casos nuevos (IMC: sin altura, valores límite, redondeo).
+  - [x] `npm test` pasa con los casos nuevos (IMC: sin altura, valores límite, redondeo): 35 tests en 6 archivos — `weight/bmi.test.ts`, `weight/schemas.test.ts`, `profile/schemas.test.ts`, `weight/weight-form.test.tsx` (validación, envío parseado, reset tras alta, error de red sin perder datos, edición/cancelar) más los 12 de It-1.
 
 ## Documentación
 
 ### T2-08 · Cierre de iteración
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12)
 - **Depende de**: todas las anteriores
 - **Descripción**: changelog, `docs/04-release/it-02.md`, criterios M1/M5/M7 parciales marcados con evidencia en `requisitos.md`, estados finales aquí, y redacción de `tareas-iteracion-03.md` (hábitos e hitos) según el roadmap.
 - **Hecho cuando**:
-  - [ ] Los cinco documentos actualizados y los criterios marcados con evidencia.
+  - [x] Los cinco documentos actualizados y los criterios marcados con evidencia (2026-06-12). Nota: los criterios que exigen verificación del propietario (V-01, T2-06 y los marcados en T2-02..T2-05) quedan abiertos y se arrastran como V-02 en `tareas-iteracion-03.md`.
 
 ---
 

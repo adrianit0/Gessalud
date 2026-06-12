@@ -2,6 +2,23 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 2 — Perfil + Peso/IMC + Dashboard mínimo (código cerrado 2026-06-12)
+
+> Notas completas en `docs/04-release/it-02.md`. Quedan abiertas las verificaciones del propietario contra el backend real (V-01, T2-06 y los criterios marcados en T2-02..T2-05), arrastradas como V-02 a It-3.
+
+### Añadido
+- ADR-004: gráficas con **Recharts** (cierra DP-04 y T2-01); las pantallas la usan solo a través de envoltorios en `components/charts/` y con colores por tokens.
+- Feature Perfil (T2-02): `src/features/profile/` (API con upsert sobre `gessalud_profile_settings`, esquema zod con rangos del SQL) y formulario en `/profile` (altura, peso inicial, objetivos, unidades) con carga/reintento y estado de guardado.
+- Feature Peso (T2-03): `src/features/weight/` (CRUD sobre `gessalud_weight_logs`, IMC como función pura con rangos OMS sin interpretación clínica, stats de período) y `/health` real: alta rápida, historial con edición/borrado e IMC por registro (o aviso con CTA al perfil si falta la altura).
+- Gráfica de evolución de peso (T2-04): `components/charts/weight-line-chart.tsx` con selector 7/30 días y delta textual del período (RAC-04).
+- Dashboard mínimo (T2-05): tarjetas "Peso actual" (peso + IMC + delta) y "Último registro" enlazadas a `/health`, CTA "Registrar peso" (≤ 2 toques, CU-01) también en el estado vacío.
+- Tests (T2-07): 23 tests nuevos (35 en total) — IMC con casos límite, esquemas de perfil y peso, y componente `WeightForm` con envío mockeado.
+
+### Cambiado
+- `/health`, `/` (Resumen) y `/profile` dejan los estados/avisos provisionales de It-1 y muestran datos reales.
+- La pestaña "Registrar" pospuesta en It-1 (T-10) se resuelve como CTA en el dashboard; no se añade quinta pestaña.
+- Dependencia nueva: `recharts` (única librería añadida en la iteración).
+
 ## Iteración 1 — Base técnica + Autenticación (cerrada 2026-06-12)
 
 > Notas completas en `docs/04-release/it-01.md`. T-07/T-08 quedan con la verificación V-01 trasladada a It-2.
