@@ -41,7 +41,6 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 
 ## Funcionalidades posteriores (sin iteración asignada)
 
-- Modo oscuro.
 - Offline completo con cola de sincronización.
 - Recordatorios/notificaciones locales (Capacitor Local Notifications).
 - Vistas SQL agregadas para estadísticas pesadas.
@@ -78,6 +77,6 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 |---|---|---|
 | DP-01 | ¿Mover creación de perfil/rol a trigger de BD en vez de en `auth-register`? | Antes de It-7 (robustez) |
 | DP-02 | ¿Offline completo con cola de sincronización? | Post-MVP, según uso real |
-| DP-03 | ¿Confirmación de email activada en Supabase Auth? | It-1 (afecta al flujo de registro) |
+| DP-03 | ~~¿Confirmación de email activada en Supabase Auth?~~ **Decidida: activada** (ADR-003, 2026-06-12) | — |
 | DP-04 | Librería de gráficas (Recharts vs. ligera tipo uPlot) | It-2 (primera gráfica) |
 | DP-05 | ¿Exportación desde cliente o vía Edge Function? | It-7 |

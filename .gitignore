@@ -1,6 +1,8 @@
 .idea
+.claude
 *.iml
 app/.env
+app/.next
 
 # Supabase CLI temp files
 supabase/.temp/

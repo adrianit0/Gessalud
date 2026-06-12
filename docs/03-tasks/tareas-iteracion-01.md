@@ -18,7 +18,7 @@
 | T-06 | Integrar Capacitor (Android) | Frontend | Pending |
 | T-07 | Cliente Supabase y gestión de sesión | Frontend | Pending |
 | T-08 | Pantallas de registro y login | Frontend | Pending |
-| T-09 | Extraer código compartido a `_shared/` | Edge Functions | Pending |
+| T-09 | Extraer código compartido a `_shared/` | Edge Functions | Done |
 | T-10 | Layout base con navegación inferior | Frontend | Pending |
 | T-11 | Base de testing | Testing | Pending |
 | T-12 | Cierre de iteración | Documentación | Pending |
@@ -87,12 +87,12 @@
 - **Pasos**:
   1. Revisar la configuración actual en *Authentication → Providers → Email* del proyecto Supabase.
   2. Valorar pros y contras para una app personal y privada (fricción vs. verificación de propiedad del email).
-  3. Documentar la decisión en `docs/decisions/ADR-002-confirmacion-email.md` (contexto, decisión, consecuencias para la UI de T-08).
+  3. Documentar la decisión en `docs/decisions/ADR-003-confirmacion-email.md` (contexto, decisión, consecuencias para la UI de T-08).
   4. Ajustar la configuración de Supabase si la decisión lo requiere.
 - **Hecho cuando**:
-  - [X] El ADR-002 existe con la decisión razonada.
+  - [X] El ADR-003 existe con la decisión razonada.
   - [X] La configuración de Supabase Auth coincide con lo decidido.
-  - [ ] T-08 referencia el comportamiento decidido en su diseño de UI.
+  - [X] T-08 referencia el comportamiento decidido en su diseño de UI (pantalla "Revisa tu correo" implementada en `/register`).
 
 ## Frontend
 
@@ -132,7 +132,7 @@
 
 ### T-07 · Cliente Supabase y gestión de sesión
 
-- **Estado**: `Pending`
+- **Estado**: `Pending` (avance 2026-06-12: implementado todo — `src/lib/supabase.ts`, `SessionProvider`/`useSession`, `AuthGuard`, `login`/`register`/`logout` con `setSession` en `src/features/auth/api.ts`, stubs de `/login` y `/register`, home protegida con logout; lint, format y build verificados. Falta la prueba funcional del ciclo completo, que depende del formulario de login real de T-08 y de probar en APK)
 - **Depende de**: T-05 (y T-03 para probar contra el backend real)
 - **Descripción**: crear el cliente Supabase del frontend y el mecanismo de sesión: persistencia adecuada para Capacitor, restauración al arrancar y protección de rutas.
 - **Pasos**:
@@ -145,11 +145,11 @@
   - [ ] Con sesión válida se accede a las pestañas; sin sesión se redirige a `/login`.
   - [ ] La sesión sobrevive a cerrar y reabrir la app (incluido el APK).
   - [ ] El token se renueva automáticamente sin intervención del usuario.
-  - [ ] La anon key es la única clave presente en el cliente.
+  - [x] La anon key es la única clave presente en el cliente (clave `sb_publishable_` en `app/.env`, ignorada por git; sin service role en el frontend).
 
 ### T-08 · Pantallas de registro y login
 
-- **Estado**: `Pending`
+- **Estado**: `Pending` (avance 2026-06-12: pantallas completas implementadas — esquemas zod en español, `FormField` accesible, manejo diferenciado de errores de red/credenciales, caso "revisa tu correo" cubierto para ambas opciones de DP-03, enlaces cruzados; lint/format/build verificados y `auth-login` desplegada responde 401 ante credenciales falsas. Falta: prueba del caso de éxito (registro+login reales) y verificación en APK debug)
 - **Depende de**: T-04, T-07
 - **Descripción**: construir las pantallas `/register` y `/login`, mobile first, que consumen las Edge Functions `auth-register` y `auth-login` respetando su contrato actual (sin modificarlas).
 - **Pasos**:
@@ -161,14 +161,14 @@
   6. Revisar accesibilidad: objetivos táctiles ≥ 44 px, contraste AA, navegación con teclado móvil.
 - **Hecho cuando**:
   - [ ] Los criterios de aceptación de M0 (`docs/01-specs/requisitos.md` §10) se cumplen en el APK debug.
-  - [ ] Errores de red y de credenciales muestran mensajes distintos y comprensibles, sin perder lo escrito.
-  - [ ] Los requisitos RAC-01..05 y RM-03 se cumplen en ambas pantallas.
+  - [x] Errores de red y de credenciales muestran mensajes distintos y comprensibles, sin perder lo escrito.
+  - [x] Los requisitos RAC-01..05 y RM-03 se cumplen en ambas pantallas (objetivos ≥ 44 px, etiquetas visibles, `aria-invalid`/`aria-describedby`, tipos de input y autocomplete correctos).
 
 ## Edge Functions
 
 ### T-09 · Extraer código compartido a `_shared/`
 
-- **Estado**: `Pending`
+- **Estado**: `Done` (2026-06-12 — `_shared/http.ts` y `_shared/supabase.ts` creados, ambas funciones refactorizadas y redesplegadas con `supabase functions deploy --use-api`. Pruebas tras el refactor: registro nuevo 201 con perfil y rol creados (sesión null por confirmación de email, ADR-003), login sin confirmar 401 "Email not confirmed", contraseña errónea 401, campos vacíos 400, GET 405 y — mejora acordada — body malformado ahora 400 en vez de 500. Nota: queda un usuario de prueba `adriangarciagon+t09test@hotmail.com` / username `prueba_t09` por eliminar desde el dashboard)
 - **Depende de**: T-03 (las pruebas de contrato sirven de red de seguridad para el refactor)
 - **Descripción**: eliminar la duplicación detectada en la revisión (`docs/01-specs/revision-edge-functions.md`) extrayendo utilidades comunes, **sin cambiar el contrato externo** de las funciones. Motivo ya documentado conforme a la constitución §9.4.
 - **Pasos**:
@@ -177,9 +177,9 @@
   3. Refactorizar `auth-login` y `auth-register` para importar de `_shared/` sin alterar rutas, métodos, cuerpos ni códigos de respuesta (única excepción permitida: body malformado pasa de 500 a 400).
   4. Redesplegar ambas funciones y repetir las 4 pruebas de T-03.
 - **Hecho cuando**:
-  - [ ] No queda código duplicado de CORS/respuestas/clientes en las dos funciones.
-  - [ ] Las 4 pruebas de T-03 dan los mismos resultados tras el refactor.
-  - [ ] `_shared/` no se despliega como función (prefijo `_` respetado por el CLI).
+  - [x] No queda código duplicado de CORS/respuestas/clientes en las dos funciones.
+  - [x] Las pruebas de T-03 dan los resultados esperados tras el refactor (el "login correcto → 200" pasa a "login sin confirmar → 401" por la confirmación de email activada en ADR-003).
+  - [x] `_shared/` no se despliega como función (el CLI lo sube solo como asset de cada función).
 
 ### T-10 · Layout base con navegación inferior
 

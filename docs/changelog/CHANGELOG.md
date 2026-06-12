@@ -2,6 +2,21 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 1 — en curso (2026-06-12)
+
+### Añadido
+- ADR-002: identidad visual — tema oscuro permanente con paleta verde de salud; tokens Tailwind en `app/src/app/globals.css` y migración de las pantallas de auth.
+- App Next.js 16 en `app/` (T-05) con Capacitor 8 + proyecto Android (T-06, APK debug compilado).
+- Cliente Supabase, `SessionProvider`/`useSession`, `AuthGuard` y API de auth contra las Edge Functions (T-07).
+- Pantallas reales de login y registro con zod y manejo de errores (T-08).
+- Skill de proyecto `.claude/skills/modern-front`.
+- `supabase/functions/_shared/` (`http.ts`, `supabase.ts`) y refactor de `auth-login`/`auth-register` para usarlo, redesplegadas y verificadas (T-09). Mejora de contrato acordada: body JSON malformado ahora devuelve 400 (antes 500).
+- ADR-003: confirmación de email activada (cierra DP-03 y T-04).
+
+### Cambiado
+- Constitución §2 y arquitectura §2: de "modo claro inicialmente" a tema oscuro permanente (ADR-002); el modo oscuro deja de ser funcionalidad futura en el roadmap.
+- El ADR de confirmación de email (T-04/DP-03) pasa a numerarse ADR-003.
+
 ## Iteración 0 — Documentación inicial SDD (2026-06-12)
 
 ### Añadido

@@ -29,7 +29,7 @@
   - Sin SSR ni API routes de Next.js: toda la lógica de servidor vive en Supabase (Edge Functions y Postgres).
   - Navegación y datos 100 % en cliente contra la API de Supabase.
 - **Capacitor** envuelve el export estático (`app/android/` generado, `capacitor.config.ts` en `app/`).
-- **Estilos**: Tailwind CSS (mobile first nativo, bajo peso). Modo claro inicial; tokens preparados para modo oscuro futuro.
+- **Estilos**: Tailwind CSS (mobile first nativo, bajo peso). Tema oscuro permanente con paleta verde de salud, materializada como tokens `@theme` en `globals.css` (ADR-002); ningún componente usa colores fuera de los tokens.
 - **Estado y datos**: cliente `@supabase/supabase-js` en `src/lib/supabase.ts` + TanStack Query para caché, reintentos y tolerancia a conexión débil.
 - **Estructura por features**: cada módulo de dominio (dashboard, food, activity, sleep, health, habits, profile) es autocontenido en `src/features/<modulo>/` con sus componentes, hooks y tipos.
 

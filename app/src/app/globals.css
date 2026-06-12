@@ -1,26 +1,35 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+/*
+ * Gessalud design tokens — ADR-002 (docs/decisions/ADR-002-identidad-visual.md).
+ * Permanent dark theme with a dark-green health palette. No light mode and no
+ * prefers-color-scheme switching: the app is always dark. Components must use
+ * these tokens only (bg-background, bg-surface, text-foreground, text-muted,
+ * bg-primary, text-accent, text-danger, border-border, ...).
+ */
+@theme {
+  --color-background: #0b1210;
+  --color-surface: #121b17;
+  --color-surface-raised: #18241f;
+  --color-border: #24332c;
+  --color-foreground: #e6f0eb;
+  --color-muted: #94aaa0;
+  --color-primary: #047857;
+  --color-primary-strong: #065f46;
+  --color-accent: #34d399;
+  --color-success: #4ade80;
+  --color-warning: #fbbf24;
+  --color-danger: #f87171;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  color-scheme: dark;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-background);
+  color: var(--color-foreground);
+  font-family: var(--font-sans), system-ui, sans-serif;
 }

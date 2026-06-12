@@ -15,7 +15,7 @@ Casos de uso principales: pérdida o control de peso, eliminación de bebidas en
 2. **Registro rápido**: introducir un dato diario debe costar menos de 30 segundos.
 3. **Minimalismo**: tarjetas de resumen, formularios simples, gráficas sencillas, sin sobrecarga visual.
 4. **Estados vacíos cuidados**: la app debe ser útil y comprensible desde el primer día sin datos.
-5. **Navegación inferior** en móvil; modo claro inicialmente, modo oscuro como evolución futura.
+5. **Navegación inferior** en móvil; **tema oscuro permanente** (modo nocturno) con verde oscuro como color predominante y estética de app de salud (paleta en ADR-002).
 6. **Crecimiento por módulos**: cada sección (alimentación, sueño, etc.) es un módulo independiente en `features/`.
 
 ## 3. Principios de privacidad y reglas sobre datos personales
@@ -74,7 +74,8 @@ supabase/
 | Tablas SQL nuevas | prefijo `gessalud_` + `snake_case` plural | `gessalud_weight_logs` |
 | Tablas preexistentes | conservan su nombre, no se modifican | `profiles`, `rol`, `profile_rol` |
 | Columnas SQL | `snake_case` | `recorded_at` |
-| Edge Functions | `kebab-case` con prefijo de dominio | `auth-login` |
+| Edge Functions nuevas | prefijo `gessalud-` + `kebab-case` | `gessalud-export-data` |
+| Edge Functions preexistentes | conservan su nombre | `auth-login`, `auth-register` |
 | Scripts SQL | `script-NNN.sql` incremental | `script-003.sql` |
 | Ramas git | `feature/`, `fix/`, `docs/` + descripción | `feature/sleep-log` |
 
@@ -86,14 +87,17 @@ supabase/
 4. Las tablas incluyen `id uuid primary key default gen_random_uuid()`, `created_at` y, si aplica, `updated_at`.
 5. El cliente de la app usa solo la **anon key**; la **service role key** solo se usa dentro de Edge Functions y nunca llega al cliente.
 6. No se accede a tablas saltándose RLS salvo en Edge Functions con justificación documentada.
+7. **Prohibición de conexión durante el desarrollo**: las herramientas de desarrollo y asistentes de IA (Claude, Codex u otros) **no pueden conectarse a Supabase de ninguna manera**: ni desplegar Edge Functions, ni leer o escribir en la base de datos, ni ejecutar SQL contra el proyecto. Todo se entrega como artefactos en el repositorio (scripts en `supabase/sql/`, código en `supabase/functions/`) y **el propietario del proyecto los aplica y despliega manualmente**. Las pruebas contra el backend real las ejecuta también el propietario.
 
 ## 9. Reglas para Edge Functions
 
 1. Viven en `supabase/functions/<nombre>/index.ts`, escritas en TypeScript para Deno.
-2. El código compartido (CORS, respuestas JSON, clientes Supabase, validación) va en `supabase/functions/_shared/`.
-3. Cada función: maneja `OPTIONS` (CORS), valida método y body, devuelve JSON con códigos HTTP correctos, y captura errores sin filtrar información sensible.
-4. No se duplican funciones existentes; si hay que modificarlas, primero se documenta el motivo (ADR o nota en specs) y se propone el cambio.
-5. Variables de entorno obligatorias se validan al inicio con error explícito.
+2. **Toda Edge Function nueva lleva el prefijo `gessalud-`** (p. ej. `gessalud-export-data`), igual que las tablas llevan `gessalud_`. Las preexistentes (`auth-login`, `auth-register`) conservan su nombre: renombrarlas rompería a los clientes ya desplegados.
+3. **El despliegue es siempre manual por el propietario** (`supabase functions deploy`); las herramientas de desarrollo y asistentes de IA no despliegan ni invocan el proyecto real (regla §8.7).
+4. El código compartido (CORS, respuestas JSON, clientes Supabase, validación) va en `supabase/functions/_shared/`.
+5. Cada función: maneja `OPTIONS` (CORS), valida método y body, devuelve JSON con códigos HTTP correctos, y captura errores sin filtrar información sensible.
+6. No se duplican funciones existentes; si hay que modificarlas, primero se documenta el motivo (ADR o nota en specs) y se propone el cambio.
+7. Variables de entorno obligatorias se validan al inicio con error explícito.
 
 ## 10. Reglas para scripts SQL
 
