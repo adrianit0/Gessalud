@@ -1,6 +1,6 @@
 .idea
 *.iml
-.env
+app/.env
 
 # Supabase CLI temp files
 supabase/.temp/

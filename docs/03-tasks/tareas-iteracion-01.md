@@ -116,7 +116,7 @@
 
 ### T-06 · Integrar Capacitor (Android)
 
-- **Estado**: `Pending`
+- **Estado**: `Pending` (avance 2026-06-12: Capacitor 8.4 integrado, plataforma Android añadida, `cap sync` correcto y `gradlew assembleDebug` genera `app-debug.apk` con JDK 21 — el build requiere JDK 21, hay uno en `~/.jdks/ms-21.0.8`; el del PATH es 17. Falta ejecutar el APK en emulador/dispositivo: no hay AVD ni dispositivo conectado en la máquina de desarrollo)
 - **Depende de**: T-05
 - **Descripción**: añadir Capacitor al proyecto y la plataforma Android, de modo que el export estático de Next.js se empaquete como APK. Probar el APK debug desde el principio mitiga el riesgo RT-01 del roadmap.
 - **Pasos**:
@@ -126,7 +126,7 @@
   4. `npm run build && npx cap sync android`.
   5. Abrir en Android Studio (`npx cap open android`) y ejecutar en emulador o dispositivo.
 - **Hecho cuando**:
-  - [ ] `npx cap sync android` funciona sin errores tras un build.
+  - [x] `npx cap sync android` funciona sin errores tras un build.
   - [ ] El APK debug arranca en emulador o dispositivo y muestra la app.
   - [ ] La navegación entre rutas exportadas funciona dentro del APK (riesgo RT-01 verificado).
 
