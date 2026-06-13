@@ -7,7 +7,7 @@
 | # | Módulo | Resumen |
 |---|---|---|
 | M1 | Dashboard | Resumen de estado, últimos registros, progreso, alertas |
-| M2 | Alimentación | Comidas, bebidas, azúcar líquido, patrones, notas |
+| M2 | Alimentación | Comidas (receta/alimento/calorías), recetario e ingredientes, lista de la compra e hidratación de agua |
 | M3 | Deporte y actividad | Actividades, duración, intensidad, fatiga, progreso |
 | M4 | Sueño | Horarios, despertares, siestas, calidad, somnolencia |
 | M5 | Salud | Peso, IMC, síntomas, antecedentes opcionales |
@@ -27,9 +27,13 @@
 - **HU-012**: Como usuaria, quiero ver mis últimos registros y mi progreso semanal/mensual.
 
 ### Alimentación (M2)
-- **HU-020**: Como usuaria, quiero registrar comidas con horario, tipo y notas (hambre, saciedad, ansiedad, comer frente a pantalla).
-- **HU-021**: Como usuaria, quiero registrar bebidas marcando si contienen azúcar para vigilar el azúcar líquido.
-- **HU-022**: Como usuaria, quiero registrar el consumo de grupos configurables (pan, pasta, arroz...) para detectar patrones.
+> Revisión del propietario (2026-06-13): el dominio M2 se amplía a comidas + recetario + lista de la compra + hidratación, y se reparte en It-5 (alimentos + recetario), It-6 (lista de la compra) e It-7 (alimentación + hidratación). El "alimento" pasa a ser un catálogo reutilizable (`gessalud_foods`).
+- **HU-020** (It-7): Como usuaria, quiero registrar una comida eligiéndola de mis recetas, o seleccionando un alimento, o con una entrada libre y calorías aproximadas, indicando tipo de comida y fecha.
+- **HU-021** *(aparcada)*: ~~registrar bebidas marcando si contienen azúcar para vigilar el azúcar líquido~~. La hidratación de It-7 cubre solo agua; el seguimiento de bebidas con azúcar se reevaluará más adelante.
+- **HU-022** *(aparcada)*: ~~registrar el consumo de grupos configurables (pan, pasta, arroz...) para detectar patrones~~. Sustituida por el catálogo de alimentos (`gessalud_foods`); los patrones por grupo se reevaluarán más adelante (posible reimplementación sobre alimentos).
+- **HU-023** (It-5): Como usuaria, quiero crear recetas con ingredientes reutilizables, donde cada ingrediente es un alimento (elegido o creado) con una cantidad y una unidad (unidad/peso/líquido).
+- **HU-024** (It-6): Como usuaria, quiero enviar los ingredientes de una receta a una lista de la compra, marcar lo comprado y archivar la compra completada conservando lo pendiente.
+- **HU-025** (It-7): Como usuaria, quiero fijar un objetivo de agua diario y un tamaño de vaso, e ir marcando los vasos que bebo, reiniciándose cada día.
 
 ### Deporte (M3)
 - **HU-030**: Como usuaria, quiero registrar una actividad (pádel, senderismo, gimnasio u otra) con duración, intensidad percibida, fatiga y notas.
@@ -117,10 +121,12 @@
 - [x] Sin datos, veo estados vacíos con llamadas a la acción claras (It-1: estados vacíos verificados en APK; It-2: CTA "Registrar peso" añadida al vacío del dashboard).
 - [~] Cada tarjeta lleva a su módulo en un toque. *Parcial: tarjetas de peso → `/health` (verificadas, It-2); hábito → `/habits` e hito → `/milestones` (It-3, verificación V-03 pendiente).*
 
-### M2 Alimentación
-- [ ] Puedo crear, ver, editar y borrar registros de comidas y bebidas.
-- [ ] Las bebidas permiten marcar contenido de azúcar y se totaliza el azúcar líquido del día.
-- [ ] Puedo consultar el historial por día.
+### M2 Alimentación, recetario, compra e hidratación
+- [ ] (It-5) Puedo gestionar un catálogo de alimentos (global + propio) y crear recetas con ingredientes (alimento + cantidad + unidad ud/gr/ml), reutilizando alimentos entre recetas.
+- [ ] (It-6) Puedo enviar los ingredientes de una receta a la lista de la compra, eliminar/editar cantidad/marcar comprado, y archivar la compra completada conservando lo no comprado.
+- [ ] (It-7) Puedo crear, ver, editar y borrar comidas (receta / alimento / libre con calorías) y consultar el historial por día.
+- [ ] (It-7) Puedo fijar objetivo de agua y tamaño de vaso, marcar los vasos bebidos y el contador se reinicia cada día.
+- [ ] *(Aparcado)* ~~Las bebidas permiten marcar contenido de azúcar y se totaliza el azúcar líquido del día~~ (HU-021, reevaluación posterior).
 
 ### M3 Deporte
 - [ ] Puedo registrar actividad con tipo, duración, intensidad (1–10), fatiga y notas.

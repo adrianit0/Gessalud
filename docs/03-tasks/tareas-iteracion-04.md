@@ -119,7 +119,7 @@
 
 - **Estado**: `Pending`
 - **Depende de**: todas las anteriores
-- **Descripción**: changelog, `docs/04-release/it-04.md`, criterios M1/M3/M4 marcados con evidencia en `requisitos.md`, estados finales aquí y redacción de `tareas-iteracion-05.md` (Alimentación) según el roadmap.
+- **Descripción**: changelog, `docs/04-release/it-04.md`, criterios M1/M3/M4 marcados con evidencia en `requisitos.md`, estados finales aquí y redacción de `tareas-iteracion-05.md` (Alimentos + Recetario; el dominio de Alimentación se reparte en It-5..It-7 — ver roadmap) según el roadmap.
 - **Hecho cuando**:
   - [ ] Los documentos actualizados y los criterios marcados con evidencia.
 

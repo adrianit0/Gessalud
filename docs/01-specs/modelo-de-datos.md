@@ -1,7 +1,7 @@
 # Modelo de datos inicial (Supabase / Postgres)
 
-> Documento de Fase 2. Versión 0.3 (2026-06-13).
-> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño.
+> Documento de Fase 2. Versión 0.4 (2026-06-13).
+> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño. Planeados para el dominio de Alimentación: `script-004.sql` (It-5), `script-005.sql` (It-6) y `script-006.sql` (It-7) — ver la sección final.
 
 ## Principios
 
@@ -50,10 +50,10 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_sleep_log_tags` (It-4) | N:M sueño–etiquetas | `sleep_log_id`, `sleep_tag_id` |
 | `gessalud_activity_types` | Catálogo de actividades (global + propio) | `user_id nullable`, `name` (seed global: pádel, senderismo, gimnasio, caminar, otro) |
 | `gessalud_activity_logs` | Registros de actividad | `activity_type_id`, `performed_at` (solo fecha, al mediodía local), `completion` (`partial`/`complete`/`exceeded`, It-4), `quality (1-5)` (It-4), `note`. `duration_minutes` pasa a opcional; `perceived_intensity`/`fatigue`/`recovery`/`cardio_progress` conservadas sin uso |
-| `gessalud_food_groups` | Catálogo de grupos (global + propio) | `user_id nullable`, `name` (seed global: pan, pasta, arroz, dulces, fruta, verdura, otro) |
-| `gessalud_food_logs` | Registros de comidas | `eaten_at`, `meal_type` (breakfast/lunch/dinner/snack/other), `description`, `hunger (1-5)`, `satiety (1-5)`, `anxiety (1-5)`, `screen_time bool`, `note` |
-| `gessalud_food_log_groups` | N:M comida–grupos | `food_log_id`, `food_group_id` |
-| `gessalud_drink_logs` | Registros de bebidas | `drunk_at`, `drink_type` (water/coffee/soda/energy_drink/alcohol/juice/other), `contains_sugar`, `sugar_grams`, `quantity_ml`, `note` |
+| `gessalud_food_groups` *(aparcada)* | Catálogo de grupos (global + propio) | `user_id nullable`, `name`. **Aparcada (2026-06-13)**: HU-022 sustituida por el catálogo de alimentos `gessalud_foods` (It-5). |
+| `gessalud_food_logs` | Registros de comidas | `eaten_at`, `meal_type`, `description`, `note`. **It-7** añadirá `recipe_id`, `food_id` y `calories`; los campos `hunger`/`satiety`/`anxiety`/`screen_time` y la N:M de grupos quedan aparcados. |
+| `gessalud_food_log_groups` *(aparcada)* | N:M comida–grupos | `food_log_id`, `food_group_id` (sin uso tras aparcar HU-022). |
+| `gessalud_drink_logs` *(aparcada)* | Registros de bebidas | `drunk_at`, `drink_type`, `contains_sugar`, `sugar_grams`, `quantity_ml`, `note`. **Aparcada (2026-06-13)**: HU-021; la hidratación de It-7 cubre solo agua. |
 | `gessalud_symptom_types` | Catálogo de síntomas (global + propio) | `user_id nullable`, `name` (seed global: sed excesiva, orina frecuente, fatiga, somnolencia postprandial, dolor de cabeza, sudoración nocturna, otro) |
 | `gessalud_symptom_logs` | Registros de síntomas | `symptom_type_id`, `occurred_at`, `intensity (1-5)`, `note` |
 | `gessalud_health_conditions` | Antecedentes y condiciones (opcional) | `kind` (`personal`/`family`), `description`, `diagnosed_at`, `note` |
@@ -61,6 +61,19 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_habit_events` | Eventos del hábito | `habit_tracker_id`, `event_type` (`relapse`/`risk`/`note`/`milestone`), `occurred_at`, `note` |
 | `gessalud_health_notes` | Notas personales libres | `noted_at`, `title`, `content` |
 | `gessalud_milestones` | Hitos importantes | `occurred_at`, `title`, `description`, `is_featured` (destacado en dashboard para el contador de días) |
+
+## Tablas planeadas para el dominio de Alimentación (It-5..It-7)
+
+> Se crearán con scripts numerados que aplica el propietario: `script-004.sql` (It-5), `script-005.sql` (It-6), `script-006.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
+
+| Tabla | Iteración | Propósito | Campos clave (previsto) |
+|---|---|---|---|
+| `gessalud_foods` | It-5 | Catálogo de alimentos reutilizable (global + propio) | `user_id nullable`, `name`, `unique (user_id, name)` |
+| `gessalud_recipes` | It-5 | Recetas del usuario | `user_id`, `name`, `description?`, `servings?` |
+| `gessalud_recipe_ingredients` | It-5 | Ingredientes de receta | `recipe_id`, `food_id`, `quantity numeric`, `unit` (`ud`/`gr`/`ml`) |
+| `gessalud_shopping_items` | It-6 | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
+| `gessalud_hydration_settings` | It-7 | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
+| `gessalud_hydration_logs` | It-7 | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
 
 ## Cálculos derivados (no se almacenan)
 

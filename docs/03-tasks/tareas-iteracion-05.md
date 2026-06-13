@@ -1,28 +1,29 @@
-# Tareas — Iteración 5: Alimentación
+# Tareas — Iteración 5: Alimentos + Recetario
 
-> Documento de Fase 4 — Ejecución. Versión 0.1 (2026-06-13).
-> Objetivo de la iteración: registrar **comidas** (HU-020) con grupos de alimentos configurables (HU-022), registrar **bebidas** (HU-021) con control del **azúcar líquido diario**, ver el **historial por día** y detectar **patrones** de grupos. Tercer módulo post-MVP (roadmap It-5, módulo M2).
+> Documento de Fase 4 — Ejecución. Versión 0.2 (2026-06-13).
+> Objetivo de la iteración: crear el **catálogo de alimentos reutilizable** (`gessalud_foods`, HU-023 base) y el **Recetario** (HU-023): crear recetas con ingredientes, donde cada ingrediente es un **alimento** (elegido o creado) con una **cantidad** y una **unidad** (Unidad `ud` / Peso `gr` / Líquido `ml`). Primer bloque del dominio de Alimentación (módulo M2), que se reparte en tres iteraciones (It-5 Alimentos + Recetario · It-6 Lista de la compra · It-7 Alimentación + Hidratación).
 >
 > **Estados posibles**: `Pending` · `Done` (todos los criterios comprobados; sin estados intermedios).
 > Recordatorio §8.7: el desarrollo no se conecta a Supabase; toda verificación contra el backend real la ejecuta el propietario.
 >
-> **Base de datos**: las tablas ya existen en `script-002.sql` (`gessalud_food_logs`, `gessalud_food_groups`, `gessalud_food_log_groups`, `gessalud_drink_logs`), con RLS y seed de grupos (pan, pasta, arroz, dulces, fruta, verdura, otro). **No se prevé SQL nuevo.** Si, como en It-4, el propietario decide reducir o cambiar campos, se preparará un `script-004.sql` numerado (lo aplica el propietario) y no se tocará Supabase desde el desarrollo.
+> **Decisiones de alcance (propietario, 2026-06-13)**:
+> - El dominio de Alimentación crece a 4 submódulos (Alimentación, Recetario, Lista de la compra, Hidratación) y se reparte en **3 iteraciones** (It-5..It-7).
+> - El **alimento** es un catálogo nuevo (`gessalud_foods`, global + propio), entidad reutilizable en ingredientes, recetas y (en It-7) comidas. Los "grupos de alimentos" (`gessalud_food_groups`, HU-022) **se aparcan**.
+> - El azúcar líquido / bebidas (HU-021, `gessalud_drink_logs`) **se aparca**: la hidratación de It-7 será solo agua.
 >
-> **Diseño**: formularios mínimos (CU-01 < 30 s, RF-01); campos obligatorios al mínimo y el resto opcional. El conjunto exacto de campos se confirmará con el propietario antes de construir (lección de It-4). Se reutiliza el patrón **catálogo (global + propio) + N:M** ya usado en sueño (`gessalud_sleep_tags`/`gessalud_sleep_log_tags`) y el de tipos de actividad.
+> **SQL**: requiere **`script-004.sql`** (lo aplica el propietario): `gessalud_foods`, `gessalud_recipes`, `gessalud_recipe_ingredients`, con RLS. Se prepara durante la iteración y no se toca Supabase desde el desarrollo.
 
 ## Resumen de estado
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard "Completar noche", RLS de etiquetas/tipos) y V-03 si sigue pendiente | Verificación | Pending |
-| T5-01 | Feature Comidas: catálogo de grupos (global + propio) + CRUD de `gessalud_food_logs` con grupos (N:M) | Frontend | Pending |
-| T5-02 | Feature Bebidas: CRUD de `gessalud_drink_logs` con marca de azúcar | Frontend | Pending |
-| T5-03 | Azúcar líquido diario: total de azúcar de las bebidas del día (función pura) | Frontend | Pending |
-| T5-04 | Historial por día + patrones de grupos (frecuencia, 7 días) | Frontend | Pending |
-| T5-05 | Dashboard: tarjeta de alimentación (azúcar líquido de hoy / última comida) | Frontend | Pending |
-| T5-06 | Tests de alimentación | Testing | Pending |
-| T5-07 | Verificación RLS con dos cuentas (comidas, bebidas, grupos propios, N:M) | Verificación | Pending |
-| T5-08 | Cierre de iteración | Documentación | Pending |
+| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard "Completar noche", RLS) y V-03 si sigue pendiente | Verificación | Pending |
+| T5-01 | `script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` (RLS, índices) | Backend (SQL) | Pending |
+| T5-02 | Catálogo de alimentos: CRUD de `gessalud_foods` (global + propio) y selector reutilizable con alta de alimento nuevo | Frontend | Pending |
+| T5-03 | Recetario: CRUD de recetas con ingredientes (alimento + cantidad + unidad ud/gr/ml), página `/recipes` | Frontend | Pending |
+| T5-04 | Tests (esquemas de alimento/receta/ingrediente, unidades y cantidades, componente de formulario) | Testing | Pending |
+| T5-05 | Verificación RLS con dos cuentas (alimentos propios, recetas, ingredientes) | Verificación | Pending |
+| T5-06 | Cierre de iteración | Documentación | Pending |
 
 ---
 
@@ -32,87 +33,71 @@
 
 - **Estado**: `Pending`
 - **Depende de**: —
-- **Descripción**: verificaciones del propietario contra el backend real del código cerrado en It-4 (`script-003.sql` ya aplicado). Cierran las tareas T4-01/T4-03/T4-05 y T4-07. Si V-03 (cierre del MVP It-0..It-3) sigue pendiente, completarla también.
-- **Pasos** (propietario):
-  1. **T4-01/T4-02**: registrar una noche en `/sleep`; comprobar el flujo de dos fases (registrar al acostarse → aviso "Completar noche" en el dashboard → completar al despertar), la duración estimada y la media de 7 días con la gráfica.
-  2. **T4-03/T4-04**: registrar actividad en `/activity` (tipo, fecha, estado, estrellas), crear un tipo propio y comprobar la frecuencia semanal de sesiones.
-  3. **T4-05**: el Resumen muestra el aviso "Completar noche" (o el último sueño) y la actividad de la semana, navegables en un toque.
-  4. **T4-07**: con dos cuentas, ninguna ve los registros ni las etiquetas/tipos propios de la otra (RLS de `gessalud_sleep_logs`, `gessalud_sleep_tags`, `gessalud_sleep_log_tags`, `gessalud_activity_logs`, `gessalud_activity_types`).
+- **Descripción**: verificaciones del propietario contra el backend real del código cerrado en It-4 (`script-003.sql` ya aplicado): flujo de dos fases de sueño, deporte, aviso "Completar noche" del dashboard y RLS (T4-07). Si V-03 (cierre del MVP It-0..It-3) sigue pendiente, completarla también.
 - **Hecho cuando**:
   - [ ] Todo verificado; resultados anotados en `tareas-iteracion-04.md`, criterios M1/M3/M4 actualizados en `requisitos.md` y, si procede, It-4 cerrada (T4-08) y MVP cerrado (V-03).
 
+## Backend (SQL)
+
+### T5-01 · `script-004.sql`: alimentos, recetas e ingredientes
+
+- **Estado**: `Pending`
+- **Depende de**: —
+- **Descripción**: preparar `supabase/sql/script-004.sql` (numerado; no toca scripts anteriores; idempotente) con:
+  - `gessalud_foods` — catálogo de alimentos (global + propio, patrón de catálogo: `user_id` nullable, `name`, `unique (user_id, name)`); seed global genérico opcional.
+  - `gessalud_recipes` — recetas del usuario (`user_id`, `name`, `description` opcional, `servings` opcional).
+  - `gessalud_recipe_ingredients` — ingredientes de receta: `recipe_id` (FK), `food_id` (FK `gessalud_foods`), `quantity numeric`, `unit text check (unit in ('ud','gr','ml'))`.
+  - RLS: catálogo de alimentos con lectura global o propia y escritura propia; recetas "solo propietario"; ingredientes con acceso derivado de la propiedad de la receta (patrón de `gessalud_food_log_groups`). Índices habituales.
+- **Hecho cuando**:
+  - [ ] `script-004.sql` revisado y **aplicado por el propietario**; tablas y políticas creadas.
+
 ## Frontend
 
-### T5-01 · Feature Comidas: catálogo de grupos + CRUD
+### T5-02 · Catálogo de alimentos
 
 - **Estado**: `Pending`
-- **Depende de**: —
-- **Descripción**: crear `src/features/food/` sobre `gessalud_food_logs` y el catálogo `gessalud_food_groups` (global + propio: lectura de filas `user_id is null` o propias; alta de grupo propio desde el formulario), con la relación N:M `gessalud_food_log_groups`. `/food` real: alta de comida (tipo `meal_type`: desayuno/comida/cena/tentempié/otro; fecha; grupos de alimentos; opcionales: descripción, hambre 1–5, saciedad 1–5, ansiedad 1–5, comer frente a pantalla; nota), historial con edición/borrado (HU-020/HU-022). Reutiliza el patrón catálogo + N:M de sueño/deporte.
+- **Depende de**: T5-01
+- **Descripción**: crear `src/features/foods/` sobre `gessalud_foods` (API CRUD + esquema zod). Selector de alimento reutilizable (global + propio) con **alta de alimento nuevo en línea**, replicando el patrón de los tipos de actividad y las etiquetas de sueño. Se usará en los ingredientes (T5-03) y, más adelante, en Alimentación (It-7).
 - **Hecho cuando**:
-  - [ ] Alta, edición, borrado e historial funcionan contra el backend real, incluido crear un grupo propio y asociar varios grupos a una comida (verificación del propietario).
-  - [ ] El catálogo muestra los grupos globales del seed y los propios; formulario completable en < 30 s con campos mínimos obligatorios (CU-01); checks de calidad limpios (lint, tsc, prettier, build).
+  - [ ] Listado, alta de alimento propio y selección funcionan contra el backend real (verificación del propietario).
+  - [ ] El catálogo muestra los alimentos globales (si hay seed) y los propios; checks de calidad limpios (lint, tsc, prettier, build).
 
-### T5-02 · Feature Bebidas: CRUD con marca de azúcar
-
-- **Estado**: `Pending`
-- **Depende de**: —
-- **Descripción**: crear el registro de bebidas sobre `gessalud_drink_logs` (en `src/features/food/` o `src/features/drink/`, a decidir al construir). `/food` (o sección de bebidas): alta (tipo `drink_type`: agua/café/refresco/bebida energética/alcohol/zumo/otro; fecha; **marca de azúcar** `contains_sugar`; opcionales: `sugar_grams`, `quantity_ml`, nota), historial con edición/borrado (HU-021).
-- **Hecho cuando**:
-  - [ ] Alta, edición, borrado e historial de bebidas funcionan contra el backend real (verificación del propietario).
-  - [ ] La marca de azúcar y los gramos se guardan correctamente; checks de calidad limpios.
-
-### T5-03 · Azúcar líquido diario
-
-- **Estado**: `Pending`
-- **Depende de**: T5-02
-- **Descripción**: total de azúcar líquido del día a partir de las bebidas (criterio M2, HU-021) como función pura (`dailyLiquidSugar`), con apoyo textual (RAC-04). Suma `sugar_grams` de las bebidas del día; define el criterio (todas las bebidas con `contains_sugar`, o todas las que tengan gramos) al construir.
-- **Hecho cuando**:
-  - [ ] Con registros: el total diario es correcto (tests de la función, incluidos días sin bebidas y bebidas sin gramos); visible en `/food`.
-
-### T5-04 · Historial por día + patrones de grupos
+### T5-03 · Recetario: recetas con ingredientes
 
 - **Estado**: `Pending`
 - **Depende de**: T5-01, T5-02
-- **Descripción**: en `/food`, **historial agrupado por día** (comidas y bebidas de cada fecha, criterio M2 "historial por día") y **patrones de grupos**: frecuencia de los grupos de alimentos consumidos en los últimos 7 días (HU-022), como funciones puras con apoyo textual.
+- **Descripción**: crear `src/features/recipes/` sobre `gessalud_recipes` y `gessalud_recipe_ingredients`. Página real `/recipes` (entrada en "Más"): listado de recetas, alta/edición/borrado, y gestión de **ingredientes** por receta — cada ingrediente = alimento (elegido del catálogo o creado al vuelo) + **cantidad** + **unidad** (`ud`/`gr`/`ml`, RM-03 con input numérico). El botón **"Enviar a comprar"** se implementa en It-6 (Lista de la compra); aquí se deja preparado el punto de entrada.
 - **Hecho cuando**:
-  - [ ] Con registros: el historial se agrupa por día correctamente y la frecuencia de grupos de 7 días se calcula bien (tests con días vacíos y cambios de mes); sin registros, mensaje claro.
-
-### T5-05 · Dashboard: tarjeta de alimentación
-
-- **Estado**: `Pending`
-- **Depende de**: T5-01, T5-02
-- **Descripción**: añadir al Resumen una tarjeta de alimentación (azúcar líquido de hoy y/o última comida), navegando a `/food` en un toque y conservando las tarjetas existentes (peso, sueño, actividad, hábito, hito). Con esto, el criterio M1 "alimentación reciente" queda cubierto.
-- **Hecho cuando**:
-  - [ ] Con datos: la tarjeta es correcta y navegable (verificación del propietario).
-  - [ ] Sin datos de alimentación: el dashboard de It-4 se mantiene tal cual.
+  - [ ] Alta, edición, borrado e historial de recetas funcionan contra el backend real, incluido añadir/quitar ingredientes con su cantidad y unidad (verificación del propietario).
+  - [ ] Un mismo alimento es reutilizable en varias recetas; formulario completable con campos mínimos (CU-01); checks de calidad limpios.
 
 ## Testing
 
-### T5-06 · Tests de alimentación
+### T5-04 · Tests de alimentos y recetas
 
 - **Estado**: `Pending`
-- **Depende de**: T5-01..T5-04
-- **Descripción**: tests del azúcar líquido diario (días vacíos, bebidas sin gramos), de la frecuencia de grupos de 7 días, de la agrupación del historial por día, de los esquemas zod nuevos (comida, bebida, grupo) y de componente de un formulario (comida o bebida) con la API mockeada.
+- **Depende de**: T5-02, T5-03
+- **Descripción**: tests de los esquemas zod (alimento, receta, ingrediente con unidad válida y cantidad > 0), de la lógica de cantidades/unidades y de componente de un formulario (alimento o ingrediente) con la API mockeada.
 - **Hecho cuando**:
   - [ ] `npm test` pasa con los casos nuevos.
 
 ## Verificación (propietario)
 
-### T5-07 · Verificación RLS con dos cuentas
+### T5-05 · Verificación RLS con dos cuentas
 
 - **Estado**: `Pending`
-- **Depende de**: T5-01, T5-02
-- **Descripción**: con dos cuentas, ninguna ve las comidas ni bebidas de la otra; los grupos de alimentos propios de una no aparecen en la otra y los globales aparecen en ambas; la N:M `gessalud_food_log_groups` respeta la propiedad del `food_log` (políticas por pertenencia).
+- **Depende de**: T5-02, T5-03
+- **Descripción**: con dos cuentas, ninguna ve las recetas de la otra; los alimentos propios de una no aparecen en la otra y los globales aparecen en ambas; los ingredientes respetan la propiedad de su receta.
 - **Hecho cuando**:
   - [ ] Verificado por el propietario; resultado anotado aquí.
 
 ## Documentación
 
-### T5-08 · Cierre de iteración
+### T5-06 · Cierre de iteración
 
 - **Estado**: `Pending`
 - **Depende de**: todas las anteriores
-- **Descripción**: changelog, `docs/04-release/it-05.md`, criterio M2 marcado con evidencia en `requisitos.md` (y M1 "alimentación reciente"), estados finales aquí y redacción de `tareas-iteracion-06.md` (Dashboard completo + síntomas) según el roadmap.
+- **Descripción**: changelog, `docs/04-release/it-05.md`, HU-023 (recetario) marcada con evidencia en `requisitos.md`, estados finales aquí y confirmación del plan de It-6 (Lista de la compra).
 - **Hecho cuando**:
   - [ ] Los documentos actualizados y los criterios marcados con evidencia.
 
@@ -120,7 +105,7 @@
 
 ## Orden sugerido
 
-1. **V-05** cuanto antes (cierra It-4 y, si procede, el MVP).
-2. **T5-01** y **T5-02** (comidas y bebidas son independientes entre sí).
-3. **T5-03** tras T5-02; **T5-04** tras T5-01 y T5-02; **T5-06** en paralelo con el desarrollo.
-4. **T5-05** tras T5-01 y T5-02; **T5-07** cuando haya CRUD real; **T5-08** al cierre.
+1. **V-05** cuanto antes (cierra It-4).
+2. **T5-01** (script SQL) lo antes posible para que el propietario lo aplique; en paralelo se desarrolla el frontend contra ese esquema.
+3. **T5-02 → T5-03**; **T5-04** en paralelo con el desarrollo.
+4. **T5-05** cuando haya CRUD real; **T5-06** al cierre.
