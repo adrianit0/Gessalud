@@ -11,6 +11,8 @@
 >
 > **Depende de It-5/It-6**: alimentos y recetas ya cerrados (Alimentación los reutiliza).
 > **SQL**: requiere **`script-006.sql`** (lo aplica el propietario): ampliar `gessalud_food_logs` (enlace a receta/alimento + calorías) y crear `gessalud_hydration_settings` + `gessalud_hydration_logs`, con RLS.
+>
+> **Convención de datos (ADR-005)**: comidas e hidratación usan la caché compartida (`useResource` + `useRegisterPageRefresh`); el contador de vasos y el alta de comidas actualizan la caché con `setData`. La tarjeta del dashboard lee de la misma caché.
 
 ## Resumen de estado
 

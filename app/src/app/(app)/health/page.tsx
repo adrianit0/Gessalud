@@ -2,14 +2,14 @@
 
 import { Heart, Pencil, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { WeightLineChart } from "@/components/charts/weight-line-chart";
 import { EmptyState } from "@/components/empty-state";
-import { getProfileSettings } from "@/features/profile/api";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { profileSettingsResource, weightLogsResource } from "@/features/shared/resources";
 import {
   addWeightLog,
   deleteWeightLog,
-  listWeightLogs,
   updateWeightLog,
   WeightApiError,
   type WeightLog,
@@ -30,59 +30,21 @@ function sortLogs(logs: WeightLog[]): WeightLog[] {
 }
 
 export default function HealthPage() {
-  const [logs, setLogs] = useState<WeightLog[]>([]);
-  const [heightCm, setHeightCm] = useState<number | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const weights = useResource(weightLogsResource);
+  const settings = useResource(profileSettingsResource);
+  useRegisterPageRefresh(weights.refresh, settings.refresh);
+
+  const logs = sortLogs(weights.data ?? []);
+  const heightCm = settings.data?.heightCm ?? null;
 
   const [editingLog, setEditingLog] = useState<WeightLog | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [rangeDays, setRangeDays] = useState<7 | 30>(7);
 
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      try {
-        const [weightLogs, settings] = await Promise.all([listWeightLogs(), getProfileSettings()]);
-        if (!active) {
-          return;
-        }
-        setLogs(sortLogs(weightLogs));
-        setHeightCm(settings?.heightCm ?? null);
-      } catch (error) {
-        if (!active) {
-          return;
-        }
-        setLoadError(
-          error instanceof WeightApiError && error.isNetworkError
-            ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-            : "No se pudieron cargar tus registros. Inténtalo de nuevo.",
-        );
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [reloadToken]);
-
-  function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadToken((token) => token + 1);
-  }
-
   async function handleAdd(input: WeightLogInput) {
     const created = await addWeightLog(input);
-    setLogs((current) => sortLogs([created, ...current]));
+    weights.setData(sortLogs([created, ...(weights.data ?? [])]));
   }
 
   async function handleUpdate(input: WeightLogInput) {
@@ -90,7 +52,9 @@ export default function HealthPage() {
       return;
     }
     const updated = await updateWeightLog(editingLog.id, input);
-    setLogs((current) => sortLogs(current.map((log) => (log.id === updated.id ? updated : log))));
+    weights.setData(
+      sortLogs((weights.data ?? []).map((log) => (log.id === updated.id ? updated : log))),
+    );
     setEditingLog(null);
   }
 
@@ -106,7 +70,7 @@ export default function HealthPage() {
     setDeletingId(log.id);
     try {
       await deleteWeightLog(log.id);
-      setLogs((current) => current.filter((item) => item.id !== log.id));
+      weights.setData((weights.data ?? []).filter((item) => item.id !== log.id));
       if (editingLog?.id === log.id) {
         setEditingLog(null);
       }
@@ -124,7 +88,9 @@ export default function HealthPage() {
   const rangeLogs = logsInLastDays(logs, rangeDays);
   const rangeDelta = periodDeltaKg(rangeLogs);
 
-  if (isLoading) {
+  const bothLoaded = weights.loaded && settings.loaded;
+
+  if (!bothLoaded && (weights.isLoading || settings.isLoading)) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando registros…</p>
@@ -132,15 +98,18 @@ export default function HealthPage() {
     );
   }
 
-  if (loadError) {
+  if (!bothLoaded && (weights.error || settings.error)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {loadError}
+          {weights.error ?? settings.error}
         </p>
         <button
           type="button"
-          onClick={handleRetry}
+          onClick={() => {
+            void weights.refresh();
+            void settings.refresh();
+          }}
           className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
         >
           Reintentar

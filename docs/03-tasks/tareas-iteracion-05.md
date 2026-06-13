@@ -12,6 +12,8 @@
 > - El azúcar líquido / bebidas (HU-021, `gessalud_drink_logs`) **se aparca**: la hidratación de It-7 será solo agua.
 >
 > **SQL**: requiere **`script-004.sql`** (lo aplica el propietario): `gessalud_foods`, `gessalud_recipes`, `gessalud_recipe_ingredients`, con RLS. Se prepara durante la iteración y no se toca Supabase desde el desarrollo.
+>
+> **Convención de datos (ADR-005)**: las páginas usan la caché compartida (`useResource` + `useRegisterPageRefresh`); no se hace `fetch` en `useEffect` propio. Cada recurso nuevo se añade como descriptor en `src/features/shared/resources.ts`, las mutaciones actualizan la caché con `setData`, y la página queda cubierta por el botón "Actualizar" de la cabecera.
 
 ## Resumen de estado
 

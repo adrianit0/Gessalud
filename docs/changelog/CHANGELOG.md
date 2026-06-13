@@ -2,6 +2,16 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Mantenimiento — Caché de datos en cliente (2026-06-13)
+
+> Corrección transversal previa a It-5 (ADR-005). No es una iteración de funcionalidad.
+
+### Cambiado
+- Las páginas dejan de recargar datos al navegar (antes 3–6 llamadas por navegación). Nueva caché compartida por recurso en el layout autenticado (`src/features/shared/data-cache.tsx` + `resources.ts`): `useResource` pide cada recurso solo la primera vez; las mutaciones actualizan la caché en memoria y se reflejan entre páginas sin nuevas llamadas.
+- Botón "Actualizar esta página" en la cabecera (a la izquierda del perfil) que refresca solo la página actual (`useRegisterPageRefresh`/`usePageRefresh`).
+- Migradas todas las páginas de It-2..It-4: peso/salud, hábitos, hitos, sueño, deporte, dashboard y perfil. Convención obligatoria para It-5+ (ADR-005).
+- Tests: `data-cache.test.tsx` (carga única, no-refetch al re-montar, `refresh`, `setData`); 101 tests en total.
+
 ## Iteración 4 — Sueño + Deporte (código 2026-06-13; pendiente verificación del propietario)
 
 > `script-003.sql` aplicado por el propietario el 2026-06-13. Quedan abiertas las verificaciones del propietario contra el backend real (criterios de backend de T4-01/T4-03/T4-05 y RLS T4-07) y el cierre formal (T4-08: `docs/04-release/it-04.md`, criterios M1/M3/M4 en `requisitos.md` y redacción de It-5). V-03 (cierre del MVP It-0..It-3) sigue pendiente.

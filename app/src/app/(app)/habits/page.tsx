@@ -1,15 +1,13 @@
 "use client";
 
 import { Plus, Sprout } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import {
   addHabit,
   addHabitEvent,
   deleteHabit,
   HabitApiError,
-  listHabitEvents,
-  listHabits,
   setHabitActive,
   updateHabit,
   type Habit,
@@ -18,6 +16,8 @@ import {
 import { HabitForm } from "@/features/habits/habit-form";
 import type { HabitEventType, HabitInput } from "@/features/habits/schemas";
 import { habitDays } from "@/features/habits/streak";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { habitEventsResource, habitsResource } from "@/features/shared/resources";
 
 const eventTypeLabels: Record<HabitEventType, string> = {
   relapse: "Recaída",
@@ -49,11 +49,11 @@ function formatDateEs(isoDate: string): string {
 }
 
 export default function HabitsPage() {
-  const [habits, setHabits] = useState<Habit[]>([]);
-  const [events, setEvents] = useState<HabitEvent[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const habitsRes = useResource(habitsResource);
+  const eventsRes = useResource(habitEventsResource);
+  useRegisterPageRefresh(habitsRes.refresh, eventsRes.refresh);
+  const habits = habitsRes.data ?? [];
+  const events = eventsRes.data ?? [];
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
@@ -65,45 +65,6 @@ export default function HabitsPage() {
   const [isSavingEvent, setIsSavingEvent] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      try {
-        const [habitList, eventList] = await Promise.all([listHabits(), listHabitEvents()]);
-        if (!active) {
-          return;
-        }
-        setHabits(habitList);
-        setEvents(eventList);
-      } catch (error) {
-        if (!active) {
-          return;
-        }
-        setLoadError(
-          error instanceof HabitApiError && error.isNetworkError
-            ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-            : "No se pudieron cargar tus hábitos. Inténtalo de nuevo.",
-        );
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [reloadToken]);
-
-  function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadToken((token) => token + 1);
-  }
 
   function eventsOf(habitId: string): HabitEvent[] {
     return events.filter((event) => event.habitTrackerId === habitId);
@@ -117,7 +78,7 @@ export default function HabitsPage() {
 
   async function handleCreate(input: HabitInput) {
     const created = await addHabit(input);
-    setHabits((current) => [...current, created]);
+    habitsRes.setData([...(habitsRes.data ?? []), created]);
     setShowCreateForm(false);
   }
 
@@ -126,7 +87,9 @@ export default function HabitsPage() {
       return;
     }
     const updated = await updateHabit(editingHabit.id, input);
-    setHabits((current) => current.map((habit) => (habit.id === updated.id ? updated : habit)));
+    habitsRes.setData(
+      (habitsRes.data ?? []).map((habit) => (habit.id === updated.id ? updated : habit)),
+    );
     setEditingHabit(null);
   }
 
@@ -138,7 +101,9 @@ export default function HabitsPage() {
     setBusyId(habit.id);
     try {
       const updated = await setHabitActive(habit.id, isActive);
-      setHabits((current) => current.map((item) => (item.id === updated.id ? updated : item)));
+      habitsRes.setData(
+        (habitsRes.data ?? []).map((item) => (item.id === updated.id ? updated : item)),
+      );
     } catch (error) {
       setActionError(toErrorMessage(error, "No se pudo actualizar el hábito. Inténtalo de nuevo."));
     } finally {
@@ -154,7 +119,7 @@ export default function HabitsPage() {
     setBusyId(habit.id);
     try {
       await deleteHabit(habit.id);
-      setHabits((current) => current.filter((item) => item.id !== habit.id));
+      habitsRes.setData((habitsRes.data ?? []).filter((item) => item.id !== habit.id));
       if (expandedId === habit.id) {
         setExpandedId(null);
       }
@@ -184,7 +149,7 @@ export default function HabitsPage() {
         eventType: eventDraft.type,
         note: note === "" ? null : note,
       });
-      setEvents((current) => [created, ...current]);
+      eventsRes.setData([created, ...(eventsRes.data ?? [])]);
       setEventDraft(null);
       setEventNote("");
     } catch (error) {
@@ -194,7 +159,9 @@ export default function HabitsPage() {
     }
   }
 
-  if (isLoading) {
+  const bothLoaded = habitsRes.loaded && eventsRes.loaded;
+
+  if (!bothLoaded && (habitsRes.isLoading || eventsRes.isLoading)) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando hábitos…</p>
@@ -202,15 +169,18 @@ export default function HabitsPage() {
     );
   }
 
-  if (loadError) {
+  if (!bothLoaded && (habitsRes.error || eventsRes.error)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {loadError}
+          {habitsRes.error ?? eventsRes.error}
         </p>
         <button
           type="button"
-          onClick={handleRetry}
+          onClick={() => {
+            void habitsRes.refresh();
+            void eventsRes.refresh();
+          }}
           className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
         >
           Reintentar

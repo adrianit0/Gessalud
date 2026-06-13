@@ -1,12 +1,11 @@
 "use client";
 
 import { Flag, Pencil, Plus, Star, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import {
   addMilestone,
   deleteMilestone,
-  listMilestones,
   MilestoneApiError,
   setFeaturedMilestone,
   updateMilestone,
@@ -14,6 +13,8 @@ import {
 } from "@/features/milestones/api";
 import { MilestoneForm } from "@/features/milestones/milestone-form";
 import type { MilestoneInput } from "@/features/milestones/schemas";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { milestonesResource } from "@/features/shared/resources";
 import { daysBetween, todayIsoDate } from "@/lib/dates";
 
 function formatDateEs(isoDate: string): string {
@@ -25,54 +26,19 @@ function formatDateEs(isoDate: string): string {
   });
 }
 
+function sortTimeline(list: Milestone[]): Milestone[] {
+  return list.slice().sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
+}
+
 export default function MilestonesPage() {
-  const [milestones, setMilestones] = useState<Milestone[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const milestonesRes = useResource(milestonesResource);
+  useRegisterPageRefresh(milestonesRes.refresh);
+  const milestones = sortTimeline(milestonesRes.data ?? []);
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      try {
-        const list = await listMilestones();
-        if (!active) {
-          return;
-        }
-        setMilestones(list);
-      } catch (error) {
-        if (!active) {
-          return;
-        }
-        setLoadError(
-          error instanceof MilestoneApiError && error.isNetworkError
-            ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-            : "No se pudieron cargar tus hitos. Inténtalo de nuevo.",
-        );
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [reloadToken]);
-
-  function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadToken((token) => token + 1);
-  }
 
   function toErrorMessage(error: unknown, fallback: string): string {
     return error instanceof MilestoneApiError && error.isNetworkError
@@ -80,13 +46,9 @@ export default function MilestonesPage() {
       : fallback;
   }
 
-  function sortTimeline(list: Milestone[]): Milestone[] {
-    return list.slice().sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-  }
-
   async function handleCreate(input: MilestoneInput) {
     const created = await addMilestone(input);
-    setMilestones((current) => sortTimeline([created, ...current]));
+    milestonesRes.setData(sortTimeline([created, ...(milestonesRes.data ?? [])]));
     setShowCreateForm(false);
   }
 
@@ -95,8 +57,10 @@ export default function MilestonesPage() {
       return;
     }
     const updated = await updateMilestone(editingMilestone.id, input);
-    setMilestones((current) =>
-      sortTimeline(current.map((item) => (item.id === updated.id ? updated : item))),
+    milestonesRes.setData(
+      sortTimeline(
+        (milestonesRes.data ?? []).map((item) => (item.id === updated.id ? updated : item)),
+      ),
     );
     setEditingMilestone(null);
   }
@@ -109,7 +73,7 @@ export default function MilestonesPage() {
     setBusyId(milestone.id);
     try {
       await deleteMilestone(milestone.id);
-      setMilestones((current) => current.filter((item) => item.id !== milestone.id));
+      milestonesRes.setData((milestonesRes.data ?? []).filter((item) => item.id !== milestone.id));
     } catch (error) {
       setActionError(toErrorMessage(error, "No se pudo eliminar el hito. Inténtalo de nuevo."));
     } finally {
@@ -122,8 +86,8 @@ export default function MilestonesPage() {
     setBusyId(milestone.id);
     try {
       await setFeaturedMilestone(milestone.id, !milestone.isFeatured);
-      setMilestones((current) =>
-        current.map((item) =>
+      milestonesRes.setData(
+        (milestonesRes.data ?? []).map((item) =>
           item.id === milestone.id
             ? { ...item, isFeatured: !milestone.isFeatured }
             : { ...item, isFeatured: false },
@@ -136,7 +100,7 @@ export default function MilestonesPage() {
     }
   }
 
-  if (isLoading) {
+  if (!milestonesRes.loaded && milestonesRes.isLoading) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando hitos…</p>
@@ -144,15 +108,15 @@ export default function MilestonesPage() {
     );
   }
 
-  if (loadError) {
+  if (!milestonesRes.loaded && milestonesRes.error) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {loadError}
+          {milestonesRes.error}
         </p>
         <button
           type="button"
-          onClick={handleRetry}
+          onClick={() => void milestonesRes.refresh()}
           className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
         >
           Reintentar

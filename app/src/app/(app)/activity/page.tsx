@@ -1,15 +1,13 @@
 "use client";
 
 import { Bike, Pencil, Star, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import {
   ActivityApiError,
   addActivityLog,
   addActivityType,
   deleteActivityLog,
-  listActivityLogs,
-  listActivityTypes,
   updateActivityLog,
   type ActivityLog,
   type ActivityType,
@@ -17,6 +15,8 @@ import {
 import { ActivityForm, type ActivityFormValues } from "@/features/activity/activity-form";
 import { weeklyActivity } from "@/features/activity/frequency";
 import { completionLabels, type ActivityLogInput } from "@/features/activity/schemas";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { activityLogsResource, activityTypesResource } from "@/features/shared/resources";
 import { formatDateEs } from "@/features/weight/stats";
 import { isoDateOfTimestamp } from "@/lib/dates";
 
@@ -35,54 +35,15 @@ function toFormValues(log: ActivityLog): ActivityFormValues {
 }
 
 export default function ActivityPage() {
-  const [types, setTypes] = useState<ActivityType[]>([]);
-  const [logs, setLogs] = useState<ActivityLog[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const typesRes = useResource(activityTypesResource);
+  const logsRes = useResource(activityLogsResource);
+  useRegisterPageRefresh(typesRes.refresh, logsRes.refresh);
+  const types = typesRes.data ?? [];
+  const logs = sortLogs(logsRes.data ?? []);
 
   const [editingLog, setEditingLog] = useState<ActivityLog | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      try {
-        const [typeList, logList] = await Promise.all([listActivityTypes(), listActivityLogs()]);
-        if (!active) {
-          return;
-        }
-        setTypes(typeList);
-        setLogs(sortLogs(logList));
-      } catch (error) {
-        if (!active) {
-          return;
-        }
-        setLoadError(
-          error instanceof ActivityApiError && error.isNetworkError
-            ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-            : "No se pudieron cargar tus actividades. Inténtalo de nuevo.",
-        );
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [reloadToken]);
-
-  function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadToken((token) => token + 1);
-  }
 
   function typeName(id: string): string {
     return types.find((type) => type.id === id)?.name ?? "Actividad";
@@ -90,13 +51,15 @@ export default function ActivityPage() {
 
   async function handleCreateType(name: string): Promise<ActivityType> {
     const created = await addActivityType(name);
-    setTypes((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, "es")));
+    typesRes.setData(
+      [...(typesRes.data ?? []), created].sort((a, b) => a.name.localeCompare(b.name, "es")),
+    );
     return created;
   }
 
   async function handleAdd(input: ActivityLogInput) {
     const created = await addActivityLog(input);
-    setLogs((current) => sortLogs([created, ...current]));
+    logsRes.setData(sortLogs([created, ...(logsRes.data ?? [])]));
   }
 
   async function handleUpdate(input: ActivityLogInput) {
@@ -104,7 +67,9 @@ export default function ActivityPage() {
       return;
     }
     const updated = await updateActivityLog(editingLog.id, input);
-    setLogs((current) => sortLogs(current.map((log) => (log.id === updated.id ? updated : log))));
+    logsRes.setData(
+      sortLogs((logsRes.data ?? []).map((log) => (log.id === updated.id ? updated : log))),
+    );
     setEditingLog(null);
   }
 
@@ -122,7 +87,7 @@ export default function ActivityPage() {
     setDeletingId(log.id);
     try {
       await deleteActivityLog(log.id);
-      setLogs((current) => current.filter((item) => item.id !== log.id));
+      logsRes.setData((logsRes.data ?? []).filter((item) => item.id !== log.id));
       if (editingLog?.id === log.id) {
         setEditingLog(null);
       }
@@ -138,8 +103,9 @@ export default function ActivityPage() {
   }
 
   const weeks = weeklyActivity(logs, 4);
+  const bothLoaded = typesRes.loaded && logsRes.loaded;
 
-  if (isLoading) {
+  if (!bothLoaded && (typesRes.isLoading || logsRes.isLoading)) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando actividades…</p>
@@ -147,15 +113,18 @@ export default function ActivityPage() {
     );
   }
 
-  if (loadError) {
+  if (!bothLoaded && (typesRes.error || logsRes.error)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {loadError}
+          {typesRes.error ?? logsRes.error}
         </p>
         <button
           type="button"
-          onClick={handleRetry}
+          onClick={() => {
+            void typesRes.refresh();
+            void logsRes.refresh();
+          }}
           className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
         >
           Reintentar

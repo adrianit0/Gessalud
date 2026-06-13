@@ -1,15 +1,13 @@
 "use client";
 
 import { MoonStar, Pencil, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { SleepBarChart } from "@/components/charts/sleep-bar-chart";
 import { EmptyState } from "@/components/empty-state";
 import {
   addSleepLog,
   addSleepTag,
   deleteSleepLog,
-  listSleepLogs,
-  listSleepTags,
   SleepApiError,
   updateSleepLog,
   type SleepLog,
@@ -25,6 +23,8 @@ import {
 import type { SleepLogInput } from "@/features/sleep/schemas";
 import { SleepForm, type SleepFormValues } from "@/features/sleep/sleep-form";
 import { averageSleepMinutes, sleepLogsInLastDays } from "@/features/sleep/stats";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { sleepLogsResource, sleepTagsResource } from "@/features/shared/resources";
 import { formatDateEs } from "@/features/weight/stats";
 
 function sortLogs(logs: SleepLog[]): SleepLog[] {
@@ -42,11 +42,11 @@ function valuesFromLog(log: SleepLog): SleepFormValues {
 }
 
 export default function SleepPage() {
-  const [logs, setLogs] = useState<SleepLog[]>([]);
-  const [tags, setTags] = useState<SleepTag[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const logsRes = useResource(sleepLogsResource);
+  const tagsRes = useResource(sleepTagsResource);
+  useRegisterPageRefresh(logsRes.refresh, tagsRes.refresh);
+  const logs = sortLogs(logsRes.data ?? []);
+  const tags = tagsRes.data ?? [];
 
   const [editingLog, setEditingLog] = useState<SleepLog | null>(null);
   const [forceComplete, setForceComplete] = useState(false);
@@ -56,63 +56,25 @@ export default function SleepPage() {
   // Phase fixed at mount so the form does not flip while it is open.
   const [phase] = useState(() => sleepPhase());
 
-  useEffect(() => {
-    let active = true;
-
-    async function load() {
-      try {
-        const [logList, tagList] = await Promise.all([listSleepLogs(), listSleepTags()]);
-        if (!active) {
-          return;
-        }
-        setLogs(sortLogs(logList));
-        setTags(tagList);
-      } catch (error) {
-        if (!active) {
-          return;
-        }
-        setLoadError(
-          error instanceof SleepApiError && error.isNetworkError
-            ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-            : "No se pudieron cargar tus registros de sueño. Inténtalo de nuevo.",
-        );
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
-      }
-    }
-
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [reloadToken]);
-
-  function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadToken((token) => token + 1);
-  }
-
   function tagName(id: string): string {
     return tags.find((tag) => tag.id === id)?.name ?? "";
   }
 
   async function handleCreateTag(name: string): Promise<SleepTag> {
     const created = await addSleepTag(name);
-    setTags((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, "es")));
+    tagsRes.setData(
+      [...(tagsRes.data ?? []), created].sort((a, b) => a.name.localeCompare(b.name, "es")),
+    );
     return created;
   }
 
   function upsertLog(saved: SleepLog) {
-    setLogs((current) => {
-      const exists = current.some((log) => log.id === saved.id);
-      const next = exists
-        ? current.map((log) => (log.id === saved.id ? saved : log))
-        : [saved, ...current];
-      return sortLogs(next);
-    });
+    const current = logsRes.data ?? [];
+    const exists = current.some((log) => log.id === saved.id);
+    const next = exists
+      ? current.map((log) => (log.id === saved.id ? saved : log))
+      : [saved, ...current];
+    logsRes.setData(sortLogs(next));
   }
 
   // Bedtime: register the night now; quality tags come in the morning.
@@ -152,7 +114,7 @@ export default function SleepPage() {
     setDeletingId(log.id);
     try {
       await deleteSleepLog(log.id);
-      setLogs((current) => current.filter((item) => item.id !== log.id));
+      logsRes.setData((logsRes.data ?? []).filter((item) => item.id !== log.id));
       if (editingLog?.id === log.id) {
         setEditingLog(null);
       }
@@ -177,7 +139,9 @@ export default function SleepPage() {
     .filter((point): point is { sleepDate: string; minutes: number } => point.minutes !== null)
     .sort((a, b) => a.sleepDate.localeCompare(b.sleepDate));
 
-  if (isLoading) {
+  const bothLoaded = logsRes.loaded && tagsRes.loaded;
+
+  if (!bothLoaded && (logsRes.isLoading || tagsRes.isLoading)) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando registros de sueño…</p>
@@ -185,15 +149,18 @@ export default function SleepPage() {
     );
   }
 
-  if (loadError) {
+  if (!bothLoaded && (logsRes.error || tagsRes.error)) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {loadError}
+          {logsRes.error ?? tagsRes.error}
         </p>
         <button
           type="button"
-          onClick={handleRetry}
+          onClick={() => {
+            void logsRes.refresh();
+            void tagsRes.refresh();
+          }}
           className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
         >
           Reintentar

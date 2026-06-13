@@ -1,8 +1,10 @@
 "use client";
 
-import { CircleUserRound } from "lucide-react";
+import { CircleUserRound, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { usePageRefresh } from "@/features/shared/data-cache";
 
 const titles: Record<string, string> = {
   "/": "Resumen",
@@ -19,19 +21,46 @@ const titles: Record<string, string> = {
 export function AppHeader() {
   const pathname = usePathname();
   const title = titles[pathname] ?? "Gessalud";
+  const { refresh, canRefresh } = usePageRefresh();
+  const [isRefreshing, setIsRefreshing] = useState(false);
+
+  async function handleRefresh() {
+    if (isRefreshing) {
+      return;
+    }
+    setIsRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setIsRefreshing(false);
+    }
+  }
 
   return (
     <header className="sticky top-0 z-10 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
       <div className="mx-auto flex min-h-14 w-full max-w-md items-center justify-between px-4">
         <h1 className="text-lg font-semibold">{title}</h1>
-        <Link
-          href="/profile"
-          aria-label="Perfil"
-          className="flex size-11 items-center justify-center rounded-full text-muted aria-[current=page]:text-accent"
-          aria-current={pathname === "/profile" ? "page" : undefined}
-        >
-          <CircleUserRound aria-hidden className="size-6" />
-        </Link>
+        <div className="flex items-center">
+          {canRefresh ? (
+            <button
+              type="button"
+              onClick={handleRefresh}
+              disabled={isRefreshing}
+              aria-label="Actualizar esta página"
+              className="flex size-11 items-center justify-center rounded-full text-muted active:text-accent disabled:opacity-50"
+            >
+              <RefreshCw aria-hidden className={`size-5 ${isRefreshing ? "animate-spin" : ""}`} />
+            </button>
+          ) : null}
+          <Link
+            href="/profile"
+            aria-label="Perfil"
+            className="flex size-11 items-center justify-center rounded-full text-muted aria-[current=page]:text-accent"
+            aria-current={pathname === "/profile" ? "page" : undefined}
+          >
+            <CircleUserRound aria-hidden className="size-6" />
+          </Link>
+        </div>
       </div>
     </header>
   );

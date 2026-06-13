@@ -8,6 +8,8 @@
 >
 > **Depende de It-5**: alimentos (`gessalud_foods`) y recetas/ingredientes (`gessalud_recipes`, `gessalud_recipe_ingredients`) ya cerrados.
 > **SQL**: requiere **`script-005.sql`** (lo aplica el propietario): `gessalud_shopping_items`, con RLS.
+>
+> **Convención de datos (ADR-005)**: la lista usa la caché compartida (`useResource` + `useRegisterPageRefresh`); las acciones (añadir, eliminar, editar cantidad, marcar comprado, archivar) actualizan la caché con `setData` sin recargar.
 
 ## Resumen de estado
 

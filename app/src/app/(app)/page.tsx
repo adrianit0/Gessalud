@@ -11,96 +11,66 @@ import {
   Sprout,
 } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { listActivityLogs, type ActivityLog } from "@/features/activity/api";
 import { weeklyActivity } from "@/features/activity/frequency";
-import { listHabitEvents, listHabits, type Habit, type HabitEvent } from "@/features/habits/api";
+import { type Habit } from "@/features/habits/api";
 import { habitDays } from "@/features/habits/streak";
-import { listMilestones, type Milestone } from "@/features/milestones/api";
-import { getProfileSettings } from "@/features/profile/api";
-import { listSleepLogs, type SleepLog } from "@/features/sleep/api";
 import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
-import { listWeightLogs, type WeightLog } from "@/features/weight/api";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import {
+  activityLogsResource,
+  habitEventsResource,
+  habitsResource,
+  milestonesResource,
+  profileSettingsResource,
+  sleepLogsResource,
+  weightLogsResource,
+} from "@/features/shared/resources";
 import { bmiWhoRange, calculateBmi } from "@/features/weight/bmi";
 import { formatDateEs, formatDeltaKg, formatKg } from "@/features/weight/stats";
 import { daysBetween, todayIsoDate } from "@/lib/dates";
 
-function isNetworkError(error: unknown): boolean {
-  return (
-    typeof error === "object" &&
-    error !== null &&
-    "isNetworkError" in error &&
-    (error as { isNetworkError: boolean }).isNetworkError
-  );
-}
-
 export default function DashboardPage() {
-  const [logs, setLogs] = useState<WeightLog[]>([]);
-  const [heightCm, setHeightCm] = useState<number | null>(null);
-  const [habits, setHabits] = useState<Habit[]>([]);
-  const [habitEvents, setHabitEvents] = useState<HabitEvent[]>([]);
-  const [milestones, setMilestones] = useState<Milestone[]>([]);
-  const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
-  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
-  const [reloadToken, setReloadToken] = useState(0);
+  const weightsRes = useResource(weightLogsResource);
+  const settingsRes = useResource(profileSettingsResource);
+  const habitsRes = useResource(habitsResource);
+  const eventsRes = useResource(habitEventsResource);
+  const milestonesRes = useResource(milestonesResource);
+  const sleepRes = useResource(sleepLogsResource);
+  const activityRes = useResource(activityLogsResource);
 
-  useEffect(() => {
-    let active = true;
+  useRegisterPageRefresh(
+    weightsRes.refresh,
+    settingsRes.refresh,
+    habitsRes.refresh,
+    eventsRes.refresh,
+    milestonesRes.refresh,
+    sleepRes.refresh,
+    activityRes.refresh,
+  );
 
-    async function load() {
-      try {
-        const [weightLogs, settings, habitList, eventList, milestoneList, sleepList, activityList] =
-          await Promise.all([
-            listWeightLogs(),
-            getProfileSettings(),
-            listHabits(),
-            listHabitEvents(),
-            listMilestones(),
-            listSleepLogs(),
-            listActivityLogs(),
-          ]);
-        if (!active) {
-          return;
-        }
-        setLogs(weightLogs);
-        setHeightCm(settings?.heightCm ?? null);
-        setHabits(habitList);
-        setHabitEvents(eventList);
-        setMilestones(milestoneList);
-        setSleepLogs(sleepList);
-        setActivityLogs(activityList);
-      } catch (error) {
-        if (!active) {
-          return;
-        }
-        setLoadError(
-          isNetworkError(error)
-            ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-            : "No se pudo cargar tu resumen. Inténtalo de nuevo.",
-        );
-      } finally {
-        if (active) {
-          setIsLoading(false);
-        }
-      }
-    }
+  const resources = [
+    weightsRes,
+    settingsRes,
+    habitsRes,
+    eventsRes,
+    milestonesRes,
+    sleepRes,
+    activityRes,
+  ];
+  const allLoaded = resources.every((resource) => resource.loaded);
+  const anyLoading = resources.some((resource) => resource.isLoading);
+  const firstError = resources.find((resource) => resource.error)?.error ?? null;
 
-    void load();
-    return () => {
-      active = false;
-    };
-  }, [reloadToken]);
+  const logs = weightsRes.data ?? [];
+  const heightCm = settingsRes.data?.heightCm ?? null;
+  const habits = habitsRes.data ?? [];
+  const habitEvents = eventsRes.data ?? [];
+  const milestones = milestonesRes.data ?? [];
+  const sleepLogs = sleepRes.data ?? [];
+  const activityLogs = activityRes.data ?? [];
 
-  function handleRetry() {
-    setIsLoading(true);
-    setLoadError(null);
-    setReloadToken((token) => token + 1);
-  }
-
-  if (isLoading) {
+  if (!allLoaded && anyLoading) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando resumen…</p>
@@ -108,15 +78,15 @@ export default function DashboardPage() {
     );
   }
 
-  if (loadError) {
+  if (!allLoaded && firstError) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
         <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {loadError}
+          {firstError}
         </p>
         <button
           type="button"
-          onClick={handleRetry}
+          onClick={() => resources.forEach((resource) => void resource.refresh())}
           className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
         >
           Reintentar
