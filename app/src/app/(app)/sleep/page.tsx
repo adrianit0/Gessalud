@@ -1,12 +1,292 @@
-import { MoonStar } from "lucide-react";
+"use client";
+
+import { MoonStar, Pencil, Trash2 } from "lucide-react";
+import { useEffect, useState } from "react";
+import { SleepBarChart } from "@/components/charts/sleep-bar-chart";
 import { EmptyState } from "@/components/empty-state";
+import {
+  addSleepLog,
+  deleteSleepLog,
+  listSleepLogs,
+  SleepApiError,
+  updateSleepLog,
+  type SleepLog,
+} from "@/features/sleep/api";
+import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
+import type { SleepLogInput } from "@/features/sleep/schemas";
+import { SleepForm, type SleepFormValues } from "@/features/sleep/sleep-form";
+import { averageQuality, averageSleepMinutes, sleepLogsInLastDays } from "@/features/sleep/stats";
+import { formatDateEs } from "@/features/weight/stats";
+
+function sortLogs(logs: SleepLog[]): SleepLog[] {
+  return logs.slice().sort((a, b) => b.sleepDate.localeCompare(a.sleepDate));
+}
+
+function toFormValues(log: SleepLog): SleepFormValues {
+  return {
+    sleepDate: log.sleepDate,
+    bedtime: log.bedtime ?? "",
+    wakeTime: log.wakeTime ?? "",
+    estimatedSleepTime: log.estimatedSleepTime ?? "",
+    nightAwakenings: log.nightAwakenings?.toString() ?? "",
+    napMinutes: log.napMinutes?.toString() ?? "",
+    quality: log.quality?.toString() ?? "",
+    daytimeSleepiness: log.daytimeSleepiness?.toString() ?? "",
+    snoring: log.snoring ?? false,
+    note: log.note ?? "",
+  };
+}
 
 export default function SleepPage() {
+  const [logs, setLogs] = useState<SleepLog[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reloadToken, setReloadToken] = useState(0);
+
+  const [editingLog, setEditingLog] = useState<SleepLog | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const sleepLogs = await listSleepLogs();
+        if (!active) {
+          return;
+        }
+        setLogs(sortLogs(sleepLogs));
+      } catch (error) {
+        if (!active) {
+          return;
+        }
+        setLoadError(
+          error instanceof SleepApiError && error.isNetworkError
+            ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
+            : "No se pudieron cargar tus registros de sueño. Inténtalo de nuevo.",
+        );
+      } finally {
+        if (active) {
+          setIsLoading(false);
+        }
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [reloadToken]);
+
+  function handleRetry() {
+    setIsLoading(true);
+    setLoadError(null);
+    setReloadToken((token) => token + 1);
+  }
+
+  async function handleAdd(input: SleepLogInput) {
+    const created = await addSleepLog(input);
+    setLogs((current) => sortLogs([created, ...current]));
+  }
+
+  async function handleUpdate(input: SleepLogInput) {
+    if (!editingLog) {
+      return;
+    }
+    const updated = await updateSleepLog(editingLog.id, input);
+    setLogs((current) => sortLogs(current.map((log) => (log.id === updated.id ? updated : log))));
+    setEditingLog(null);
+  }
+
+  async function handleDelete(log: SleepLog) {
+    if (
+      !window.confirm(
+        `¿Eliminar el registro de sueño de la noche del ${formatDateEs(log.sleepDate)}?`,
+      )
+    ) {
+      return;
+    }
+    setDeleteError(null);
+    setDeletingId(log.id);
+    try {
+      await deleteSleepLog(log.id);
+      setLogs((current) => current.filter((item) => item.id !== log.id));
+      if (editingLog?.id === log.id) {
+        setEditingLog(null);
+      }
+    } catch (error) {
+      setDeleteError(
+        error instanceof SleepApiError && error.isNetworkError
+          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
+          : "No se pudo eliminar el registro. Inténtalo de nuevo más tarde.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
+  const weekLogs = sleepLogsInLastDays(logs, 7);
+  const weekAvgMinutes = averageSleepMinutes(weekLogs);
+  const weekAvgQuality = averageQuality(weekLogs);
+  // Chart wants points oldest first, one bar per logged night.
+  const chartData = weekLogs
+    .map((log) => ({
+      sleepDate: log.sleepDate,
+      minutes: estimatedSleepMinutes(log.bedtime, log.wakeTime),
+    }))
+    .filter((point): point is { sleepDate: string; minutes: number } => point.minutes !== null)
+    .sort((a, b) => a.sleepDate.localeCompare(b.sleepDate));
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-1 items-center justify-center p-8">
+        <p className="text-sm text-muted">Cargando registros de sueño…</p>
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
+        <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
+          {loadError}
+        </p>
+        <button
+          type="button"
+          onClick={handleRetry}
+          className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
+        >
+          Reintentar
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <EmptyState
-      icon={MoonStar}
-      title="Aún no hay registros de sueño"
-      description="Aquí registrarás tus horarios, despertares y la calidad de tu descanso, con la media de los últimos 7 días. Disponible en la iteración 4."
-    />
+    <div className="flex flex-1 flex-col gap-4 p-4">
+      <section className="rounded-xl border border-border bg-surface p-4">
+        <h2 className="text-sm font-medium text-muted">
+          {editingLog ? "Editar registro" : "Registrar sueño"}
+        </h2>
+        <div className="mt-3">
+          {editingLog ? (
+            <SleepForm
+              key={editingLog.id}
+              initial={toFormValues(editingLog)}
+              submitLabel="Guardar cambios"
+              submittingLabel="Guardando…"
+              onSubmit={handleUpdate}
+              onCancel={() => setEditingLog(null)}
+            />
+          ) : (
+            <SleepForm
+              submitLabel="Registrar"
+              submittingLabel="Registrando…"
+              onSubmit={handleAdd}
+            />
+          )}
+        </div>
+      </section>
+
+      {logs.length === 0 ? (
+        <EmptyState
+          icon={MoonStar}
+          title="Aún no hay registros de sueño"
+          description="Registra tu primera noche con el formulario de arriba; aquí verás tu historial y la media de los últimos 7 días."
+        />
+      ) : (
+        <>
+          <section className="rounded-xl border border-border bg-surface p-4">
+            <h2 className="text-sm font-medium text-muted">Últimos 7 días</h2>
+            {weekAvgMinutes !== null ? (
+              <div className="mt-3 flex flex-col gap-3">
+                <div className="flex gap-6">
+                  <div>
+                    <p className="text-xl font-semibold text-accent">
+                      {formatSleepDuration(weekAvgMinutes)}
+                    </p>
+                    <p className="text-xs text-muted">Duración media</p>
+                  </div>
+                  <div>
+                    <p className="text-xl font-semibold text-accent">
+                      {weekAvgQuality !== null ? weekAvgQuality.toLocaleString("es-ES") : "—"}
+                    </p>
+                    <p className="text-xs text-muted">Calidad media (1–5)</p>
+                  </div>
+                </div>
+                {chartData.length > 0 ? (
+                  <SleepBarChart
+                    data={chartData}
+                    ariaLabel="Duración del sueño en los últimos 7 días"
+                  />
+                ) : null}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted">
+                Registra al menos una noche de los últimos 7 días para ver tu media.
+              </p>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-border bg-surface p-4">
+            <h2 className="text-sm font-medium text-muted">Historial</h2>
+            {deleteError ? (
+              <p role="alert" className="mt-3 rounded-lg bg-danger/10 p-3 text-sm text-danger">
+                {deleteError}
+              </p>
+            ) : null}
+            <ul className="mt-2 divide-y divide-border">
+              {logs.map((log) => {
+                const minutes = estimatedSleepMinutes(log.bedtime, log.wakeTime);
+                return (
+                  <li key={log.id} className="flex items-center gap-3 py-3">
+                    <div className="flex flex-1 flex-col gap-0.5">
+                      <p className="text-base font-semibold">
+                        {minutes !== null ? formatSleepDuration(minutes) : "—"}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {formatDateEs(log.sleepDate)}
+                        {log.bedtime && log.wakeTime ? ` · ${log.bedtime}–${log.wakeTime}` : ""}
+                      </p>
+                      <p className="text-xs text-muted">
+                        {log.quality !== null ? `Calidad ${log.quality}/5` : "Calidad sin indicar"}
+                        {log.nightAwakenings !== null
+                          ? ` · ${log.nightAwakenings} despertares`
+                          : ""}
+                        {log.snoring ? " · ronquidos" : ""}
+                      </p>
+                      {log.note ? <p className="text-xs text-muted">{log.note}</p> : null}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEditingLog(log)}
+                      aria-label={`Editar registro del ${formatDateEs(log.sleepDate)}`}
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-accent"
+                    >
+                      <Pencil aria-hidden className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(log)}
+                      disabled={deletingId === log.id}
+                      aria-label={`Eliminar registro del ${formatDateEs(log.sleepDate)}`}
+                      className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-danger disabled:opacity-50"
+                    >
+                      <Trash2 aria-hidden className="size-4" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        </>
+      )}
+
+      <p className="px-4 pb-2 text-center text-xs text-muted">
+        La duración estimada se calcula desde la hora de acostarte hasta la de despertar; es
+        orientativa, no una medición clínica del sueño.
+      </p>
+    </div>
   );
 }

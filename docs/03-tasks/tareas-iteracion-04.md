@@ -11,12 +11,12 @@
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
 | V-03 | Verificaciones pendientes de It-3 (hábitos, eventos, hitos, dashboard, RLS) | Verificación | Pending |
-| T4-01 | Feature Sueño: CRUD de `gessalud_sleep_logs` con duración estimada | Frontend | Pending |
-| T4-02 | Resumen de sueño: media de duración y calidad (7 días) | Frontend | Pending |
-| T4-03 | Feature Deporte: catálogo de tipos + CRUD de `gessalud_activity_logs` | Frontend | Pending |
-| T4-04 | Frecuencia semanal de actividad (sesiones y minutos, 4 semanas) | Frontend | Pending |
-| T4-05 | Dashboard: tarjetas de sueño y actividad | Frontend | Pending |
-| T4-06 | Tests de sueño y deporte | Testing | Pending |
+| T4-01 | Feature Sueño: CRUD de `gessalud_sleep_logs` con duración estimada | Frontend | Pending (código listo; falta verificación de backend del propietario) |
+| T4-02 | Resumen de sueño: media de duración y calidad (7 días) | Frontend | Done |
+| T4-03 | Feature Deporte: catálogo de tipos + CRUD de `gessalud_activity_logs` | Frontend | Pending (código listo; falta verificación de backend del propietario) |
+| T4-04 | Frecuencia semanal de actividad (sesiones y minutos, 4 semanas) | Frontend | Done |
+| T4-05 | Dashboard: tarjetas de sueño y actividad | Frontend | Pending (código listo; falta verificación de backend del propietario) |
+| T4-06 | Tests de sueño y deporte | Testing | Done |
 | T4-07 | Verificación RLS con dos cuentas (sueño, actividad, tipos propios) | Verificación | Pending |
 | T4-08 | Cierre de iteración | Documentación | Pending |
 
@@ -42,57 +42,63 @@
 
 ### T4-01 · Feature Sueño: CRUD con duración estimada
 
-- **Estado**: `Pending`
+- **Estado**: `Pending` (código y tests listos; pendiente la verificación de backend del propietario)
 - **Depende de**: —
 - **Descripción**: crear `src/features/sleep/` sobre `gessalud_sleep_logs` (HU-040/041: `sleep_date`, `bedtime`, `estimated_sleep_time`, `wake_time`, `night_awakenings`, `nap_minutes`, `quality` 1–5, `daytime_sleepiness` 1–5, `snoring`, `note`). `/sleep` real: alta con inputs de hora (`type="time"`, RM-03), historial con edición/borrado. La **duración estimada se calcula automáticamente** a partir de hora de dormir y de despertar (función pura que cruza la medianoche) y se muestra antes de guardar (criterio M4).
+- **Implementación**: `schemas.ts`, `duration.ts` (cálculo `bedtime → wake_time` con cruce de medianoche, decisión del propietario), `api.ts` (CRUD), `sleep-form.tsx` (con duración estimada en vivo), página `/sleep`. Campos obligatorios mínimos: noche + ambas horas.
 - **Hecho cuando**:
   - [ ] Alta, edición, borrado e historial funcionan contra el backend real (verificación del propietario).
-  - [ ] La duración estimada se calcula sola (incluido el cruce de medianoche) y está cubierta por tests.
-  - [ ] Formulario completable en < 30 s con valores por defecto sensatos (CU-01); checks de calidad limpios.
+  - [x] La duración estimada se calcula sola (incluido el cruce de medianoche) y está cubierta por tests (`duration.test.ts`).
+  - [x] Formulario completable en < 30 s con valores por defecto sensatos (CU-01); checks de calidad limpios (lint, tsc, prettier, build).
 
 ### T4-02 · Resumen de sueño: media de 7 días
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T4-01
 - **Descripción**: en `/sleep`, media de duración y de calidad de los últimos 7 días (criterio M4) como funciones puras, con apoyo textual; valorar gráfica con el envoltorio de Recharts (ADR-004) si aporta sin retrasar.
+- **Implementación**: `stats.ts` (`sleepLogsInLastDays`, `averageSleepMinutes`, `averageQuality`) con apoyo textual y, por decisión del propietario, **gráfica de barras** `SleepBarChart` (envoltorio Recharts, ADR-004). Mensaje claro cuando no hay noches en el período.
 - **Hecho cuando**:
-  - [ ] Con registros: medias de 7 días visibles y correctas (tests de las funciones); con < 1 registro en el período, mensaje claro.
+  - [x] Con registros: medias de 7 días correctas (tests de las funciones en `stats.test.ts`); con < 1 registro en el período, mensaje claro.
 
 ### T4-03 · Feature Deporte: catálogo + CRUD
 
-- **Estado**: `Pending`
+- **Estado**: `Pending` (código y tests listos; pendiente la verificación de backend del propietario)
 - **Depende de**: —
 - **Descripción**: crear `src/features/activity/` sobre `gessalud_activity_logs` y el catálogo `gessalud_activity_types` (global + propio: select de filas `user_id is null` o propias; alta de tipos propios desde el formulario). `/activity` real: alta (tipo, fecha/hora, duración, intensidad 1–10, fatiga 1–5, recuperación 1–5, progreso cardio 1–5, nota), historial con edición/borrado (HU-030).
+- **Implementación**: `schemas.ts`, `api.ts` (`listActivityTypes`/`addActivityType` + CRUD de logs), `datetime.ts`, `activity-form.tsx` (select de tipos + alta de tipo propio en línea), página `/activity`. Campos obligatorios mínimos: tipo + fecha/hora + duración.
 - **Hecho cuando**:
   - [ ] Alta, edición, borrado e historial funcionan contra el backend real, incluido crear un tipo propio (verificación del propietario).
-  - [ ] El catálogo muestra los tipos globales del seed y los propios; checks de calidad limpios.
+  - [ ] El catálogo muestra los tipos globales del seed y los propios (verificación del propietario); checks de calidad limpios (lint, tsc, prettier, build). ✅ checks limpios
 
 ### T4-04 · Frecuencia semanal de actividad
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T4-03
 - **Descripción**: en `/activity`, frecuencia semanal de las últimas 4 semanas: sesiones y minutos por semana (criterio M3, HU-031), como funciones puras con apoyo textual (RAC-04).
+- **Implementación**: `frequency.ts` (`weeklyActivity`, semanas naturales de lunes a domingo, aritmética en UTC) con apoyo textual en `/activity`.
 - **Hecho cuando**:
-  - [ ] Con registros: las 4 semanas se calculan bien (tests con semanas vacías y cambios de mes); sin registros, mensaje claro.
+  - [x] Las 4 semanas se calculan bien (tests con semanas vacías y cambios de mes en `frequency.test.ts`); sin registros, la sección no se muestra y la página mantiene su estado vacío.
 
 ### T4-05 · Dashboard: tarjetas de sueño y actividad
 
-- **Estado**: `Pending`
+- **Estado**: `Pending` (código listo; pendiente la verificación de backend del propietario)
 - **Depende de**: T4-01, T4-03
 - **Descripción**: añadir al Resumen la tarjeta de último sueño (duración + calidad) y la de actividad de la semana (sesiones/minutos), navegando a su módulo en un toque y conservando las tarjetas existentes (peso, hábito, hito). Con esto, el criterio M1 de "peso + sueño + actividad + hábito" queda completo.
+- **Implementación**: en `(app)/page.tsx` se cargan sueño y actividad junto al resto; tarjeta de último sueño (enlace a `/sleep`) y tarjeta de actividad de la semana (sesiones/minutos, enlace a `/activity`), ambas condicionadas a que haya datos.
 - **Hecho cuando**:
   - [ ] Con datos: ambas tarjetas correctas y navegables (verificación del propietario).
-  - [ ] Sin datos de sueño/actividad: el dashboard de It-3 se mantiene tal cual.
+  - [x] Sin datos de sueño/actividad: el dashboard de It-3 se mantiene tal cual (tarjetas condicionadas; condición de estado vacío ampliada sin alterar el comportamiento previo).
 
 ## Testing
 
 ### T4-06 · Tests de sueño y deporte
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T4-01..T4-04
 - **Descripción**: tests de la duración estimada de sueño (cruce de medianoche, valores límite), de las medias de 7 días, de la frecuencia semanal, de los esquemas zod nuevos y de componente de un formulario (sueño o actividad) con la API mockeada.
+- **Implementación**: `sleep/duration.test.ts`, `sleep/stats.test.ts`, `sleep/schemas.test.ts`, `sleep/sleep-form.test.tsx` (componente con API mockeada), `activity/frequency.test.ts`, `activity/schemas.test.ts`.
 - **Hecho cuando**:
-  - [ ] `npm test` pasa con los casos nuevos.
+  - [x] `npm test` pasa con los casos nuevos (16 ficheros, 93 tests en verde).
 
 ## Verificación (propietario)
 

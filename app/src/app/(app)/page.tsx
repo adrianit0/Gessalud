@@ -1,13 +1,26 @@
 "use client";
 
-import { ChevronRight, Flag, LayoutDashboard, Plus, Scale, Sprout } from "lucide-react";
+import {
+  Bike,
+  ChevronRight,
+  Flag,
+  LayoutDashboard,
+  MoonStar,
+  Plus,
+  Scale,
+  Sprout,
+} from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import { listActivityLogs, type ActivityLog } from "@/features/activity/api";
+import { weeklyActivity } from "@/features/activity/frequency";
 import { listHabitEvents, listHabits, type Habit, type HabitEvent } from "@/features/habits/api";
 import { habitDays } from "@/features/habits/streak";
 import { listMilestones, type Milestone } from "@/features/milestones/api";
 import { getProfileSettings } from "@/features/profile/api";
+import { listSleepLogs, type SleepLog } from "@/features/sleep/api";
+import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
 import { listWeightLogs, type WeightLog } from "@/features/weight/api";
 import { bmiWhoRange, calculateBmi } from "@/features/weight/bmi";
 import { formatDateEs, formatDeltaKg, formatKg } from "@/features/weight/stats";
@@ -28,6 +41,8 @@ export default function DashboardPage() {
   const [habits, setHabits] = useState<Habit[]>([]);
   const [habitEvents, setHabitEvents] = useState<HabitEvent[]>([]);
   const [milestones, setMilestones] = useState<Milestone[]>([]);
+  const [sleepLogs, setSleepLogs] = useState<SleepLog[]>([]);
+  const [activityLogs, setActivityLogs] = useState<ActivityLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
@@ -37,13 +52,16 @@ export default function DashboardPage() {
 
     async function load() {
       try {
-        const [weightLogs, settings, habitList, eventList, milestoneList] = await Promise.all([
-          listWeightLogs(),
-          getProfileSettings(),
-          listHabits(),
-          listHabitEvents(),
-          listMilestones(),
-        ]);
+        const [weightLogs, settings, habitList, eventList, milestoneList, sleepList, activityList] =
+          await Promise.all([
+            listWeightLogs(),
+            getProfileSettings(),
+            listHabits(),
+            listHabitEvents(),
+            listMilestones(),
+            listSleepLogs(),
+            listActivityLogs(),
+          ]);
         if (!active) {
           return;
         }
@@ -52,6 +70,8 @@ export default function DashboardPage() {
         setHabits(habitList);
         setHabitEvents(eventList);
         setMilestones(milestoneList);
+        setSleepLogs(sleepList);
+        setActivityLogs(activityList);
       } catch (error) {
         if (!active) {
           return;
@@ -107,8 +127,21 @@ export default function DashboardPage() {
 
   const activeHabits = habits.filter((habit) => habit.isActive);
   const featuredMilestone = milestones.find((milestone) => milestone.isFeatured) ?? null;
+  // listSleepLogs returns newest night first.
+  const latestSleep = sleepLogs.length > 0 ? sleepLogs[0] : null;
+  const latestSleepMinutes = latestSleep
+    ? estimatedSleepMinutes(latestSleep.bedtime, latestSleep.wakeTime)
+    : null;
+  const currentWeek = weeklyActivity(activityLogs, 1)[0];
+  const hasActivityThisWeek = currentWeek.sessions > 0;
 
-  if (logs.length === 0 && activeHabits.length === 0 && !featuredMilestone) {
+  if (
+    logs.length === 0 &&
+    activeHabits.length === 0 &&
+    !featuredMilestone &&
+    sleepLogs.length === 0 &&
+    activityLogs.length === 0
+  ) {
     return (
       <EmptyState
         icon={LayoutDashboard}
@@ -225,6 +258,50 @@ export default function DashboardPage() {
               </span>{" "}
               días desde entonces
             </p>
+          </div>
+          <ChevronRight aria-hidden className="size-5 text-muted" />
+        </Link>
+      ) : null}
+
+      {latestSleep ? (
+        <Link
+          href="/sleep"
+          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
+        >
+          <div className="rounded-full bg-surface-raised p-3">
+            <MoonStar aria-hidden className="size-5 text-accent" />
+          </div>
+          <div className="flex flex-1 flex-col gap-0.5">
+            <h2 className="text-sm font-medium text-muted">Último sueño</h2>
+            <p className="text-sm font-medium">
+              {latestSleepMinutes !== null
+                ? formatSleepDuration(latestSleepMinutes)
+                : "Sin duración"}
+            </p>
+            <p className="text-xs text-muted">
+              {formatDateEs(latestSleep.sleepDate)}
+              {latestSleep.quality !== null ? ` · calidad ${latestSleep.quality}/5` : ""}
+            </p>
+          </div>
+          <ChevronRight aria-hidden className="size-5 text-muted" />
+        </Link>
+      ) : null}
+
+      {hasActivityThisWeek ? (
+        <Link
+          href="/activity"
+          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
+        >
+          <div className="rounded-full bg-surface-raised p-3">
+            <Bike aria-hidden className="size-5 text-accent" />
+          </div>
+          <div className="flex flex-1 flex-col gap-0.5">
+            <h2 className="text-sm font-medium text-muted">Actividad esta semana</h2>
+            <p className="text-sm font-medium">
+              <span className="font-semibold text-accent">{currentWeek.sessions}</span>{" "}
+              {currentWeek.sessions === 1 ? "sesión" : "sesiones"}
+            </p>
+            <p className="text-xs text-muted">{currentWeek.minutes} min en total</p>
           </div>
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>
