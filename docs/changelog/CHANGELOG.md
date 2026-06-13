@@ -2,6 +2,22 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 4 — Sueño + Deporte (código 2026-06-13; pendiente verificación del propietario)
+
+> `script-003.sql` aplicado por el propietario el 2026-06-13. Quedan abiertas las verificaciones del propietario contra el backend real (criterios de backend de T4-01/T4-03/T4-05 y RLS T4-07) y el cierre formal (T4-08: `docs/04-release/it-04.md`, criterios M1/M3/M4 en `requisitos.md` y redacción de It-5). V-03 (cierre del MVP It-0..It-3) sigue pendiente.
+
+### Añadido
+- Feature Sueño (T4-01/T4-02): `src/features/sleep/` sobre `gessalud_sleep_logs`, con catálogo de etiquetas ampliable (`gessalud_sleep_tags`) y N:M (`gessalud_sleep_log_tags`). `/sleep` real: horas prefijadas editables (acostarse = hora actual, despertar = 08:00), **duración estimada** (`bedtime → wake_time` con cruce de medianoche, `duration.ts`), **checks de calidad** como botones ampliables por el usuario, y **flujo de dos fases** por franja horaria (`phase.ts`: registrar al acostarse / completar al despertar) con marca `is_complete`. Resumen de 7 días: media de duración + gráfica de barras (`SleepBarChart`, ADR-004).
+- Feature Deporte (T4-03/T4-04): `src/features/activity/` sobre `gessalud_activity_logs` y catálogo `gessalud_activity_types` (global + propio, con alta de tipo propio). `/activity` real: tipo, **solo fecha**, **estado de finalización** (Parcial/Completo/Excedido), **calidad 1–5 estrellas** y nota; historial con edición/borrado; frecuencia semanal de **sesiones** (4 semanas, `frequency.ts`).
+- Dashboard (T4-05): aviso **"Completar noche"** si hay una noche sin completar (si no, tarjeta de último sueño) y tarjeta de actividad de la semana (sesiones), navegables, conservando las tarjetas de It-3 (peso, hábito, hito).
+- `supabase/sql/script-003.sql`: `is_complete` en sueño; catálogo `gessalud_sleep_tags` + N:M `gessalud_sleep_log_tags` con RLS y seed; en deporte `completion` y `quality`, con `duration_minutes` opcional.
+- Tests (T4-06): 42 tests nuevos (98 en total) — duración con cruce de medianoche, franja horaria (`phase`), media de 7 días, esquemas de sueño/deporte, frecuencia semanal y componente `SleepForm` (modos registro y completar).
+
+### Cambiado
+- `/sleep` y `/activity` dejan el estado vacío provisional de It-1 y muestran datos reales.
+- **Rediseño de campos** (decisión del propietario, 2026-06-13) respecto a la primera versión de la iteración: deporte pierde duración y los 4 combos (intensidad/fatiga/recuperación/cardio) en favor de estado + estrellas, y la frecuencia semanal cuenta solo sesiones (sin minutos); sueño pasa de combos numéricos (calidad/somnolencia/despertares/siesta/ronquidos) a checks-etiqueta ampliables con flujo de dos fases, y la calidad deja de ser numérica.
+- Columnas de It-2 que dejan de usarse se conservan (nullable) sin pérdida de datos; `modelo-de-datos.md` actualizado (v0.3) con las tablas y columnas nuevas.
+
 ## Iteración 3 — Hábitos e hitos (código cerrado 2026-06-12)
 
 > Notas completas en `docs/04-release/it-03.md`. Con It-3, el MVP (It-0..It-3) queda completo en código a falta de las verificaciones del propietario (V-03 en `tareas-iteracion-04.md`). Las verificaciones de It-1/It-2 (V-01, T2-06 y criterios de T2-02..T2-05) fueron confirmadas por el propietario al inicio de esta iteración: It-1 e It-2 cerradas al completo.
