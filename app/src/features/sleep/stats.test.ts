@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { SleepLog } from "./api";
-import { averageQuality, averageSleepMinutes, sleepLogsInLastDays } from "./stats";
+import { averageSleepMinutes, sleepLogsInLastDays } from "./stats";
 
 const TODAY = "2026-06-13";
 
@@ -9,14 +9,10 @@ function log(overrides: Partial<SleepLog>): SleepLog {
     id: "log",
     sleepDate: TODAY,
     bedtime: "23:00",
-    estimatedSleepTime: null,
     wakeTime: "07:00",
-    nightAwakenings: null,
-    napMinutes: null,
-    quality: null,
-    daytimeSleepiness: null,
-    snoring: null,
+    isComplete: true,
     note: null,
+    tagIds: [],
     ...overrides,
   };
 }
@@ -50,21 +46,5 @@ describe("averageSleepMinutes", () => {
 
   it("ignora noches sin ambas horas y devuelve null si no hay ninguna usable", () => {
     expect(averageSleepMinutes([log({ bedtime: null })])).toBeNull();
-  });
-});
-
-describe("averageQuality", () => {
-  it("promedia la calidad redondeada a un decimal", () => {
-    const logs = [log({ quality: 4 }), log({ quality: 3 }), log({ quality: 5 })];
-    expect(averageQuality(logs)).toBe(4); // 12/3
-  });
-
-  it("redondea a un decimal", () => {
-    const logs = [log({ quality: 4 }), log({ quality: 3 })];
-    expect(averageQuality(logs)).toBe(3.5);
-  });
-
-  it("devuelve null si ninguna noche tiene calidad", () => {
-    expect(averageQuality([log({ quality: null })])).toBeNull();
   });
 });

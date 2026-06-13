@@ -1,46 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { sleepLogSchema } from "./schemas";
+import { sleepLogSchema, sleepTagSchema } from "./schemas";
 
 const valid = {
   sleepDate: "2026-06-10",
   bedtime: "23:30",
   wakeTime: "07:00",
-  estimatedSleepTime: "",
-  nightAwakenings: "",
-  napMinutes: "",
-  quality: "",
-  daytimeSleepiness: "",
-  snoring: false,
   note: "",
 };
 
 describe("sleepLogSchema", () => {
-  it("parsea un registro mínimo y convierte los opcionales vacíos en null", () => {
+  it("parsea un registro mínimo y convierte la nota vacía en null", () => {
     const result = sleepLogSchema.safeParse(valid);
     expect(result.success).toBe(true);
     if (result.success) {
-      expect(result.data.estimatedSleepTime).toBeNull();
-      expect(result.data.nightAwakenings).toBeNull();
-      expect(result.data.quality).toBeNull();
+      expect(result.data.bedtime).toBe("23:30");
+      expect(result.data.wakeTime).toBe("07:00");
       expect(result.data.note).toBeNull();
-      expect(result.data.snoring).toBe(false);
-    }
-  });
-
-  it("convierte las valoraciones y conteos de texto a número", () => {
-    const result = sleepLogSchema.safeParse({
-      ...valid,
-      quality: "4",
-      daytimeSleepiness: "2",
-      nightAwakenings: "1",
-      napMinutes: "20",
-    });
-    expect(result.success).toBe(true);
-    if (result.success) {
-      expect(result.data.quality).toBe(4);
-      expect(result.data.daytimeSleepiness).toBe(2);
-      expect(result.data.nightAwakenings).toBe(1);
-      expect(result.data.napMinutes).toBe(20);
     }
   });
 
@@ -48,11 +23,25 @@ describe("sleepLogSchema", () => {
     expect(sleepLogSchema.safeParse({ ...valid, bedtime: "25:00" }).success).toBe(false);
   });
 
+  it("exige las dos horas", () => {
+    expect(sleepLogSchema.safeParse({ ...valid, wakeTime: "" }).success).toBe(false);
+  });
+
   it("rechaza una fecha futura", () => {
     expect(sleepLogSchema.safeParse({ ...valid, sleepDate: "2999-12-31" }).success).toBe(false);
   });
+});
 
-  it("rechaza una calidad fuera de rango", () => {
-    expect(sleepLogSchema.safeParse({ ...valid, quality: "6" }).success).toBe(false);
+describe("sleepTagSchema", () => {
+  it("acepta un nombre y lo recorta", () => {
+    const result = sleepTagSchema.safeParse({ name: "  Pesadillas  " });
+    expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.name).toBe("Pesadillas");
+    }
+  });
+
+  it("rechaza un nombre vacío", () => {
+    expect(sleepTagSchema.safeParse({ name: "   " }).success).toBe(false);
   });
 });

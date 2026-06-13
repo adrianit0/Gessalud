@@ -6,57 +6,67 @@ import { SleepBarChart } from "@/components/charts/sleep-bar-chart";
 import { EmptyState } from "@/components/empty-state";
 import {
   addSleepLog,
+  addSleepTag,
   deleteSleepLog,
   listSleepLogs,
+  listSleepTags,
   SleepApiError,
   updateSleepLog,
   type SleepLog,
+  type SleepTag,
 } from "@/features/sleep/api";
 import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
+import {
+  currentTime,
+  DEFAULT_WAKE_TIME,
+  defaultSleepDate,
+  sleepPhase,
+} from "@/features/sleep/phase";
 import type { SleepLogInput } from "@/features/sleep/schemas";
 import { SleepForm, type SleepFormValues } from "@/features/sleep/sleep-form";
-import { averageQuality, averageSleepMinutes, sleepLogsInLastDays } from "@/features/sleep/stats";
+import { averageSleepMinutes, sleepLogsInLastDays } from "@/features/sleep/stats";
 import { formatDateEs } from "@/features/weight/stats";
 
 function sortLogs(logs: SleepLog[]): SleepLog[] {
   return logs.slice().sort((a, b) => b.sleepDate.localeCompare(a.sleepDate));
 }
 
-function toFormValues(log: SleepLog): SleepFormValues {
+function valuesFromLog(log: SleepLog): SleepFormValues {
   return {
     sleepDate: log.sleepDate,
-    bedtime: log.bedtime ?? "",
-    wakeTime: log.wakeTime ?? "",
-    estimatedSleepTime: log.estimatedSleepTime ?? "",
-    nightAwakenings: log.nightAwakenings?.toString() ?? "",
-    napMinutes: log.napMinutes?.toString() ?? "",
-    quality: log.quality?.toString() ?? "",
-    daytimeSleepiness: log.daytimeSleepiness?.toString() ?? "",
-    snoring: log.snoring ?? false,
+    bedtime: log.bedtime ?? "23:00",
+    wakeTime: log.wakeTime ?? DEFAULT_WAKE_TIME,
     note: log.note ?? "",
+    tagIds: log.tagIds,
   };
 }
 
 export default function SleepPage() {
   const [logs, setLogs] = useState<SleepLog[]>([]);
+  const [tags, setTags] = useState<SleepTag[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadToken, setReloadToken] = useState(0);
 
   const [editingLog, setEditingLog] = useState<SleepLog | null>(null);
+  const [forceComplete, setForceComplete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Phase fixed at mount so the form does not flip while it is open.
+  const [phase] = useState(() => sleepPhase());
 
   useEffect(() => {
     let active = true;
 
     async function load() {
       try {
-        const sleepLogs = await listSleepLogs();
+        const [logList, tagList] = await Promise.all([listSleepLogs(), listSleepTags()]);
         if (!active) {
           return;
         }
-        setLogs(sortLogs(sleepLogs));
+        setLogs(sortLogs(logList));
+        setTags(tagList);
       } catch (error) {
         if (!active) {
           return;
@@ -85,17 +95,48 @@ export default function SleepPage() {
     setReloadToken((token) => token + 1);
   }
 
-  async function handleAdd(input: SleepLogInput) {
-    const created = await addSleepLog(input);
-    setLogs((current) => sortLogs([created, ...current]));
+  function tagName(id: string): string {
+    return tags.find((tag) => tag.id === id)?.name ?? "";
   }
 
-  async function handleUpdate(input: SleepLogInput) {
+  async function handleCreateTag(name: string): Promise<SleepTag> {
+    const created = await addSleepTag(name);
+    setTags((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, "es")));
+    return created;
+  }
+
+  function upsertLog(saved: SleepLog) {
+    setLogs((current) => {
+      const exists = current.some((log) => log.id === saved.id);
+      const next = exists
+        ? current.map((log) => (log.id === saved.id ? saved : log))
+        : [saved, ...current];
+      return sortLogs(next);
+    });
+  }
+
+  // Bedtime: register the night now; quality tags come in the morning.
+  async function handleRegisterNight(input: SleepLogInput) {
+    upsertLog(await addSleepLog(input, false, []));
+  }
+
+  // Wake with no pending night: register and complete in one go.
+  async function handleCreateComplete(input: SleepLogInput, tagIds: string[]) {
+    upsertLog(await addSleepLog(input, true, tagIds));
+  }
+
+  // Complete the night registered at bedtime.
+  async function handleCompleteNight(id: string, input: SleepLogInput, tagIds: string[]) {
+    upsertLog(await updateSleepLog(id, input, true, tagIds));
+    setForceComplete(false);
+  }
+
+  async function handleUpdate(input: SleepLogInput, tagIds: string[]) {
     if (!editingLog) {
       return;
     }
-    const updated = await updateSleepLog(editingLog.id, input);
-    setLogs((current) => sortLogs(current.map((log) => (log.id === updated.id ? updated : log))));
+    const isComplete = editingLog.isComplete || tagIds.length > 0;
+    upsertLog(await updateSleepLog(editingLog.id, input, isComplete, tagIds));
     setEditingLog(null);
   }
 
@@ -128,8 +169,6 @@ export default function SleepPage() {
 
   const weekLogs = sleepLogsInLastDays(logs, 7);
   const weekAvgMinutes = averageSleepMinutes(weekLogs);
-  const weekAvgQuality = averageQuality(weekLogs);
-  // Chart wants points oldest first, one bar per logged night.
   const chartData = weekLogs
     .map((log) => ({
       sleepDate: log.sleepDate,
@@ -163,30 +202,129 @@ export default function SleepPage() {
     );
   }
 
-  return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      <section className="rounded-xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-medium text-muted">
-          {editingLog ? "Editar registro" : "Registrar sueño"}
-        </h2>
-        <div className="mt-3">
-          {editingLog ? (
+  const incomplete = logs.find((log) => !log.isComplete) ?? null;
+
+  function renderPrimary() {
+    if (editingLog) {
+      return (
+        <>
+          <h2 className="text-sm font-medium text-muted">Editar registro</h2>
+          <div className="mt-3">
             <SleepForm
               key={editingLog.id}
-              initial={toFormValues(editingLog)}
+              initial={valuesFromLog(editingLog)}
+              showTags
+              tags={tags}
+              onCreateTag={handleCreateTag}
               submitLabel="Guardar cambios"
               submittingLabel="Guardando…"
               onSubmit={handleUpdate}
               onCancel={() => setEditingLog(null)}
             />
-          ) : (
+          </div>
+        </>
+      );
+    }
+
+    // A night is registered but not yet completed.
+    if (incomplete) {
+      if (phase === "wake" || forceComplete) {
+        return (
+          <>
+            <h2 className="text-sm font-medium text-muted">Completar noche</h2>
+            <p className="mt-1 text-xs text-muted">
+              Noche del {formatDateEs(incomplete.sleepDate)}. Marca cómo has dormido.
+            </p>
+            <div className="mt-3">
+              <SleepForm
+                key={incomplete.id}
+                initial={valuesFromLog(incomplete)}
+                showTags
+                tags={tags}
+                onCreateTag={handleCreateTag}
+                submitLabel="Completar noche"
+                submittingLabel="Guardando…"
+                onSubmit={(input, tagIds) => handleCompleteNight(incomplete.id, input, tagIds)}
+              />
+            </div>
+          </>
+        );
+      }
+      return (
+        <>
+          <h2 className="text-sm font-medium text-muted">Noche registrada</h2>
+          <p className="mt-1 text-sm text-muted">
+            Has registrado la noche del {formatDateEs(incomplete.sleepDate)}. Cuando despiertes
+            podrás marcar cómo has dormido.
+          </p>
+          <button
+            type="button"
+            onClick={() => setForceComplete(true)}
+            className="mt-3 min-h-11 rounded-lg border border-border px-4 text-sm font-medium text-accent"
+          >
+            Completar ahora
+          </button>
+        </>
+      );
+    }
+
+    // No pending night: bedtime → register; wake → register and complete now.
+    if (phase === "bedtime") {
+      return (
+        <>
+          <h2 className="text-sm font-medium text-muted">Registrar noche</h2>
+          <p className="mt-1 text-xs text-muted">
+            Se guarda con la hora actual; por la mañana podrás marcar cómo has dormido.
+          </p>
+          <div className="mt-3">
             <SleepForm
-              submitLabel="Registrar"
+              initial={{
+                sleepDate: defaultSleepDate("bedtime"),
+                bedtime: currentTime(),
+                wakeTime: DEFAULT_WAKE_TIME,
+                note: "",
+                tagIds: [],
+              }}
+              showTags={false}
+              tags={tags}
+              onCreateTag={handleCreateTag}
+              submitLabel="Registrar noche"
               submittingLabel="Registrando…"
-              onSubmit={handleAdd}
+              onSubmit={(input) => handleRegisterNight(input)}
             />
-          )}
+          </div>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <h2 className="text-sm font-medium text-muted">¿Cómo has dormido?</h2>
+        <div className="mt-3">
+          <SleepForm
+            initial={{
+              sleepDate: defaultSleepDate("wake"),
+              bedtime: "23:00",
+              wakeTime: DEFAULT_WAKE_TIME,
+              note: "",
+              tagIds: [],
+            }}
+            showTags
+            tags={tags}
+            onCreateTag={handleCreateTag}
+            submitLabel="Registrar"
+            submittingLabel="Registrando…"
+            onSubmit={handleCreateComplete}
+          />
         </div>
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-1 flex-col gap-4 p-4">
+      <section className="rounded-xl border border-border bg-surface p-4">
+        {renderPrimary()}
       </section>
 
       {logs.length === 0 ? (
@@ -201,19 +339,11 @@ export default function SleepPage() {
             <h2 className="text-sm font-medium text-muted">Últimos 7 días</h2>
             {weekAvgMinutes !== null ? (
               <div className="mt-3 flex flex-col gap-3">
-                <div className="flex gap-6">
-                  <div>
-                    <p className="text-xl font-semibold text-accent">
-                      {formatSleepDuration(weekAvgMinutes)}
-                    </p>
-                    <p className="text-xs text-muted">Duración media</p>
-                  </div>
-                  <div>
-                    <p className="text-xl font-semibold text-accent">
-                      {weekAvgQuality !== null ? weekAvgQuality.toLocaleString("es-ES") : "—"}
-                    </p>
-                    <p className="text-xs text-muted">Calidad media (1–5)</p>
-                  </div>
+                <div>
+                  <p className="text-xl font-semibold text-accent">
+                    {formatSleepDuration(weekAvgMinutes)}
+                  </p>
+                  <p className="text-xs text-muted">Duración media estimada</p>
                 </div>
                 {chartData.length > 0 ? (
                   <SleepBarChart
@@ -239,6 +369,7 @@ export default function SleepPage() {
             <ul className="mt-2 divide-y divide-border">
               {logs.map((log) => {
                 const minutes = estimatedSleepMinutes(log.bedtime, log.wakeTime);
+                const tagNames = log.tagIds.map(tagName).filter(Boolean);
                 return (
                   <li key={log.id} className="flex items-center gap-3 py-3">
                     <div className="flex flex-1 flex-col gap-0.5">
@@ -249,13 +380,13 @@ export default function SleepPage() {
                         {formatDateEs(log.sleepDate)}
                         {log.bedtime && log.wakeTime ? ` · ${log.bedtime}–${log.wakeTime}` : ""}
                       </p>
-                      <p className="text-xs text-muted">
-                        {log.quality !== null ? `Calidad ${log.quality}/5` : "Calidad sin indicar"}
-                        {log.nightAwakenings !== null
-                          ? ` · ${log.nightAwakenings} despertares`
-                          : ""}
-                        {log.snoring ? " · ronquidos" : ""}
-                      </p>
+                      {log.isComplete ? (
+                        tagNames.length > 0 ? (
+                          <p className="text-xs text-muted">{tagNames.join(" · ")}</p>
+                        ) : null
+                      ) : (
+                        <p className="text-xs font-medium text-warning">Pendiente de completar</p>
+                      )}
                       {log.note ? <p className="text-xs text-muted">{log.note}</p> : null}
                     </div>
                     <button

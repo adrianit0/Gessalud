@@ -128,9 +128,10 @@ export default function DashboardPage() {
   const activeHabits = habits.filter((habit) => habit.isActive);
   const featuredMilestone = milestones.find((milestone) => milestone.isFeatured) ?? null;
   // listSleepLogs returns newest night first.
-  const latestSleep = sleepLogs.length > 0 ? sleepLogs[0] : null;
-  const latestSleepMinutes = latestSleep
-    ? estimatedSleepMinutes(latestSleep.bedtime, latestSleep.wakeTime)
+  const incompleteSleep = sleepLogs.find((log) => !log.isComplete) ?? null;
+  const latestCompleteSleep = sleepLogs.find((log) => log.isComplete) ?? null;
+  const latestSleepMinutes = latestCompleteSleep
+    ? estimatedSleepMinutes(latestCompleteSleep.bedtime, latestCompleteSleep.wakeTime)
     : null;
   const currentWeek = weeklyActivity(activityLogs, 1)[0];
   const hasActivityThisWeek = currentWeek.sessions > 0;
@@ -263,7 +264,23 @@ export default function DashboardPage() {
         </Link>
       ) : null}
 
-      {latestSleep ? (
+      {incompleteSleep ? (
+        <Link
+          href="/sleep"
+          className="flex items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4"
+        >
+          <div className="rounded-full bg-surface-raised p-3">
+            <MoonStar aria-hidden className="size-5 text-warning" />
+          </div>
+          <div className="flex flex-1 flex-col gap-0.5">
+            <h2 className="text-sm font-medium text-warning">Completar noche</h2>
+            <p className="text-sm font-medium">
+              Marca cómo has dormido la noche del {formatDateEs(incompleteSleep.sleepDate)}.
+            </p>
+          </div>
+          <ChevronRight aria-hidden className="size-5 text-warning" />
+        </Link>
+      ) : latestCompleteSleep ? (
         <Link
           href="/sleep"
           className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
@@ -278,10 +295,7 @@ export default function DashboardPage() {
                 ? formatSleepDuration(latestSleepMinutes)
                 : "Sin duración"}
             </p>
-            <p className="text-xs text-muted">
-              {formatDateEs(latestSleep.sleepDate)}
-              {latestSleep.quality !== null ? ` · calidad ${latestSleep.quality}/5` : ""}
-            </p>
+            <p className="text-xs text-muted">{formatDateEs(latestCompleteSleep.sleepDate)}</p>
           </div>
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>
@@ -301,7 +315,6 @@ export default function DashboardPage() {
               <span className="font-semibold text-accent">{currentWeek.sessions}</span>{" "}
               {currentWeek.sessions === 1 ? "sesión" : "sesiones"}
             </p>
-            <p className="text-xs text-muted">{currentWeek.minutes} min en total</p>
           </div>
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>

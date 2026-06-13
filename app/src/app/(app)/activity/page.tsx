@@ -1,7 +1,8 @@
 "use client";
 
-import { Bike, Pencil, Trash2 } from "lucide-react";
+import { Bike, Pencil, Star, Trash2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { EmptyState } from "@/components/empty-state";
 import {
   ActivityApiError,
   addActivityLog,
@@ -14,11 +15,10 @@ import {
   type ActivityType,
 } from "@/features/activity/api";
 import { ActivityForm, type ActivityFormValues } from "@/features/activity/activity-form";
-import { formatDateTimeEs, isoToDateTimeLocal } from "@/features/activity/datetime";
 import { weeklyActivity } from "@/features/activity/frequency";
-import type { ActivityLogInput } from "@/features/activity/schemas";
-import { EmptyState } from "@/components/empty-state";
+import { completionLabels, type ActivityLogInput } from "@/features/activity/schemas";
 import { formatDateEs } from "@/features/weight/stats";
+import { isoDateOfTimestamp } from "@/lib/dates";
 
 function sortLogs(logs: ActivityLog[]): ActivityLog[] {
   return logs.slice().sort((a, b) => b.performedAt.localeCompare(a.performedAt));
@@ -27,12 +27,9 @@ function sortLogs(logs: ActivityLog[]): ActivityLog[] {
 function toFormValues(log: ActivityLog): ActivityFormValues {
   return {
     activityTypeId: log.activityTypeId,
-    performedAt: isoToDateTimeLocal(log.performedAt),
-    durationMinutes: log.durationMinutes.toString(),
-    perceivedIntensity: log.perceivedIntensity?.toString() ?? "",
-    fatigue: log.fatigue?.toString() ?? "",
-    recovery: log.recovery?.toString() ?? "",
-    cardioProgress: log.cardioProgress?.toString() ?? "",
+    performedAt: isoDateOfTimestamp(log.performedAt),
+    completion: log.completion ?? "",
+    quality: log.quality?.toString() ?? "0",
     note: log.note ?? "",
   };
 }
@@ -114,8 +111,8 @@ export default function ActivityPage() {
   async function handleDelete(log: ActivityLog) {
     if (
       !window.confirm(
-        `¿Eliminar la actividad de ${typeName(log.activityTypeId)} del ${formatDateTimeEs(
-          log.performedAt,
+        `¿Eliminar la actividad de ${typeName(log.activityTypeId)} del ${formatDateEs(
+          isoDateOfTimestamp(log.performedAt),
         )}?`,
       )
     ) {
@@ -215,9 +212,7 @@ export default function ActivityPage() {
                     <span className="font-semibold text-accent">{week.sessions}</span>{" "}
                     <span className="text-xs text-muted">
                       {week.sessions === 1 ? "sesión" : "sesiones"}
-                    </span>{" "}
-                    · <span className="font-semibold text-accent">{week.minutes}</span>{" "}
-                    <span className="text-xs text-muted">min</span>
+                    </span>
                   </p>
                 </li>
               ))}
@@ -237,20 +232,33 @@ export default function ActivityPage() {
                   <div className="flex flex-1 flex-col gap-0.5">
                     <p className="text-base font-semibold">{typeName(log.activityTypeId)}</p>
                     <p className="text-xs text-muted">
-                      {formatDateTimeEs(log.performedAt)} · {log.durationMinutes} min
+                      {formatDateEs(isoDateOfTimestamp(log.performedAt))}
+                      {log.completion ? ` · ${completionLabels[log.completion]}` : ""}
                     </p>
-                    <p className="text-xs text-muted">
-                      {log.perceivedIntensity !== null
-                        ? `Intensidad ${log.perceivedIntensity}/10`
-                        : "Intensidad sin indicar"}
-                      {log.fatigue !== null ? ` · fatiga ${log.fatigue}/5` : ""}
-                    </p>
+                    {log.quality !== null ? (
+                      <span
+                        className="flex items-center gap-0.5"
+                        aria-label={`Calidad ${log.quality} de 5`}
+                      >
+                        {[1, 2, 3, 4, 5].map((value) => (
+                          <Star
+                            key={value}
+                            aria-hidden
+                            className={`size-3.5 ${
+                              value <= (log.quality ?? 0)
+                                ? "fill-warning text-warning"
+                                : "text-border"
+                            }`}
+                          />
+                        ))}
+                      </span>
+                    ) : null}
                     {log.note ? <p className="text-xs text-muted">{log.note}</p> : null}
                   </div>
                   <button
                     type="button"
                     onClick={() => setEditingLog(log)}
-                    aria-label={`Editar actividad del ${formatDateTimeEs(log.performedAt)}`}
+                    aria-label={`Editar actividad del ${formatDateEs(isoDateOfTimestamp(log.performedAt))}`}
                     className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-accent"
                   >
                     <Pencil aria-hidden className="size-4" />
@@ -259,7 +267,7 @@ export default function ActivityPage() {
                     type="button"
                     onClick={() => handleDelete(log)}
                     disabled={deletingId === log.id}
-                    aria-label={`Eliminar actividad del ${formatDateTimeEs(log.performedAt)}`}
+                    aria-label={`Eliminar actividad del ${formatDateEs(isoDateOfTimestamp(log.performedAt))}`}
                     className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-danger disabled:opacity-50"
                   >
                     <Trash2 aria-hidden className="size-4" />

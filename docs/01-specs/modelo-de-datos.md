@@ -1,7 +1,7 @@
 # Modelo de datos inicial (Supabase / Postgres)
 
-> Documento de Fase 2. Versión 0.2 (2026-06-12).
-> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto.
+> Documento de Fase 2. Versión 0.3 (2026-06-13).
+> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño.
 
 ## Principios
 
@@ -25,6 +25,7 @@ auth.users 1──< gessalud_weight_logs / gessalud_sleep_logs /
 auth.users 1──< gessalud_habit_trackers 1──< gessalud_habit_events
 gessalud_symptom_logs  >── gessalud_symptom_types  (catálogo global + propio)
 gessalud_activity_logs >── gessalud_activity_types (catálogo global + propio)
+gessalud_sleep_logs >──< gessalud_sleep_tags        (vía gessalud_sleep_log_tags)
 gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_groups)
 ```
 
@@ -44,9 +45,11 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 |---|---|---|
 | `gessalud_profile_settings` | Configuración del perfil (M7), 1:1 con el usuario. Existe porque `profiles` es preexistente y no se altera | `user_id` (PK), `height_cm`, `initial_weight_kg`, `goals`, `unit_system` (`metric`/`imperial`), `updated_at` (trigger `touch_updated_at`) |
 | `gessalud_weight_logs` | Registros de peso | `weight_kg numeric(5,2)`, `recorded_at date`, `note` |
-| `gessalud_sleep_logs` | Registros de sueño | `sleep_date`, `bedtime`, `estimated_sleep_time`, `wake_time`, `night_awakenings`, `nap_minutes`, `quality (1-5)`, `daytime_sleepiness (1-5)`, `snoring`, `note` |
+| `gessalud_sleep_logs` | Registros de sueño | `sleep_date`, `bedtime`, `wake_time`, `is_complete` (flujo de dos fases, It-4), `note`. Columnas de It-2 ya no usadas pero conservadas: `estimated_sleep_time`, `night_awakenings`, `nap_minutes`, `quality`, `daytime_sleepiness`, `snoring` |
+| `gessalud_sleep_tags` (It-4) | Catálogo de etiquetas de calidad del sueño (global + propio) | `user_id nullable`, `name` (seed global: ronquidos, despertares nocturnos, apnea, siesta, cansancio, mala calidad) |
+| `gessalud_sleep_log_tags` (It-4) | N:M sueño–etiquetas | `sleep_log_id`, `sleep_tag_id` |
 | `gessalud_activity_types` | Catálogo de actividades (global + propio) | `user_id nullable`, `name` (seed global: pádel, senderismo, gimnasio, caminar, otro) |
-| `gessalud_activity_logs` | Registros de actividad | `activity_type_id`, `performed_at`, `duration_minutes`, `perceived_intensity (1-10)`, `fatigue (1-5)`, `recovery (1-5)`, `cardio_progress (1-5)`, `note` |
+| `gessalud_activity_logs` | Registros de actividad | `activity_type_id`, `performed_at` (solo fecha, al mediodía local), `completion` (`partial`/`complete`/`exceeded`, It-4), `quality (1-5)` (It-4), `note`. `duration_minutes` pasa a opcional; `perceived_intensity`/`fatigue`/`recovery`/`cardio_progress` conservadas sin uso |
 | `gessalud_food_groups` | Catálogo de grupos (global + propio) | `user_id nullable`, `name` (seed global: pan, pasta, arroz, dulces, fruta, verdura, otro) |
 | `gessalud_food_logs` | Registros de comidas | `eaten_at`, `meal_type` (breakfast/lunch/dinner/snack/other), `description`, `hunger (1-5)`, `satiety (1-5)`, `anxiety (1-5)`, `screen_time bool`, `note` |
 | `gessalud_food_log_groups` | N:M comida–grupos | `food_log_id`, `food_group_id` |

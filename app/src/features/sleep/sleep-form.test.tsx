@@ -1,8 +1,8 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { todayIsoDate } from "@/features/sleep/schemas";
-import { SleepForm } from "./sleep-form";
+import type { SleepTag } from "@/features/sleep/api";
+import { SleepForm, type SleepFormValues } from "./sleep-form";
 
 vi.mock("@/features/sleep/api", () => {
   class SleepApiError extends Error {
@@ -17,16 +17,42 @@ vi.mock("@/features/sleep/api", () => {
   return {
     SleepApiError,
     listSleepLogs: vi.fn(),
+    listSleepTags: vi.fn(),
     addSleepLog: vi.fn(),
+    addSleepTag: vi.fn(),
     updateSleepLog: vi.fn(),
     deleteSleepLog: vi.fn(),
   };
 });
 
 const onSubmit = vi.fn();
+const onCreateTag = vi.fn();
 
-function setTime(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const tags: SleepTag[] = [
+  { id: "t1", userId: null, name: "Ronquidos" },
+  { id: "t2", userId: null, name: "Apnea" },
+];
+
+const initial: SleepFormValues = {
+  sleepDate: "2026-06-13",
+  bedtime: "23:00",
+  wakeTime: "07:00",
+  note: "",
+  tagIds: [],
+};
+
+function renderForm(showTags: boolean) {
+  render(
+    <SleepForm
+      initial={initial}
+      showTags={showTags}
+      tags={tags}
+      onCreateTag={onCreateTag}
+      submitLabel="Guardar"
+      submittingLabel="Guardando…"
+      onSubmit={onSubmit}
+    />,
+  );
 }
 
 describe("SleepForm", () => {
@@ -34,53 +60,40 @@ describe("SleepForm", () => {
     vi.clearAllMocks();
   });
 
-  it("exige las horas y no envía si faltan", async () => {
-    const user = userEvent.setup();
-    render(
-      <SleepForm submitLabel="Registrar" submittingLabel="Registrando…" onSubmit={onSubmit} />,
-    );
-
-    await user.click(screen.getByRole("button", { name: "Registrar" }));
-
-    expect(await screen.findAllByText("Introduce una hora válida (HH:MM)")).not.toHaveLength(0);
-    expect(onSubmit).not.toHaveBeenCalled();
+  it("muestra la duración estimada de las horas prefijadas", () => {
+    renderForm(false);
+    expect(screen.getByText("8 h")).toBeInTheDocument();
   });
 
-  it("muestra la duración estimada en cuanto hay las dos horas (cruce de medianoche)", () => {
-    render(
-      <SleepForm submitLabel="Registrar" submittingLabel="Registrando…" onSubmit={onSubmit} />,
-    );
-
-    setTime("Hora de acostarse", "23:30");
-    setTime("Hora de despertar", "07:00");
-
-    expect(screen.getByText("7 h 30 min")).toBeInTheDocument();
-  });
-
-  it("envía los datos parseados con los opcionales vacíos como null", async () => {
+  it("en modo registro no muestra checks y envía sin etiquetas", async () => {
     onSubmit.mockResolvedValueOnce(undefined);
     const user = userEvent.setup();
-    render(
-      <SleepForm submitLabel="Registrar" submittingLabel="Registrando…" onSubmit={onSubmit} />,
-    );
+    renderForm(false);
 
-    setTime("Hora de acostarse", "23:00");
-    setTime("Hora de despertar", "07:00");
-    await user.click(screen.getByRole("button", { name: "Registrar" }));
+    expect(screen.queryByRole("button", { name: "Ronquidos" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith({
-        sleepDate: todayIsoDate(),
-        bedtime: "23:00",
-        wakeTime: "07:00",
-        estimatedSleepTime: null,
-        nightAwakenings: null,
-        napMinutes: null,
-        quality: null,
-        daytimeSleepiness: null,
-        snoring: false,
-        note: null,
-      });
+      expect(onSubmit).toHaveBeenCalledWith(
+        { sleepDate: "2026-06-13", bedtime: "23:00", wakeTime: "07:00", note: null },
+        [],
+      );
+    });
+  });
+
+  it("en modo completar permite marcar checks y los envía", async () => {
+    onSubmit.mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    renderForm(true);
+
+    await user.click(screen.getByRole("button", { name: "Ronquidos" }));
+    await user.click(screen.getByRole("button", { name: "Guardar" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        { sleepDate: "2026-06-13", bedtime: "23:00", wakeTime: "07:00", note: null },
+        ["t1"],
+      );
     });
   });
 });

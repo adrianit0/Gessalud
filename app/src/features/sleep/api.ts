@@ -1,20 +1,25 @@
 import { supabase } from "@/lib/supabase";
 import type { SleepLogInput } from "@/features/sleep/schemas";
 
+export interface SleepTag {
+  id: string;
+  /** null = global (seed), otherwise the owner of a custom tag. */
+  userId: string | null;
+  name: string;
+}
+
 export interface SleepLog {
   id: string;
   /** Plain date (YYYY-MM-DD): the night the log refers to. */
   sleepDate: string;
   /** "HH:MM" times, or null. */
   bedtime: string | null;
-  estimatedSleepTime: string | null;
   wakeTime: string | null;
-  nightAwakenings: number | null;
-  napMinutes: number | null;
-  quality: number | null;
-  daytimeSleepiness: number | null;
-  snoring: boolean | null;
+  /** false = registered at bedtime, pending the morning's quality tags. */
+  isComplete: boolean;
   note: string | null;
+  /** Ids of the selected quality tags. */
+  tagIds: string[];
 }
 
 export class SleepApiError extends Error {
@@ -27,22 +32,25 @@ export class SleepApiError extends Error {
   }
 }
 
+interface SleepTagRow {
+  id: string;
+  user_id: string | null;
+  name: string;
+}
+
 interface SleepLogRow {
   id: string;
   sleep_date: string;
   bedtime: string | null;
-  estimated_sleep_time: string | null;
   wake_time: string | null;
-  night_awakenings: number | null;
-  nap_minutes: number | null;
-  quality: number | null;
-  daytime_sleepiness: number | null;
-  snoring: boolean | null;
+  is_complete: boolean;
   note: string | null;
+  gessalud_sleep_log_tags: { sleep_tag_id: string }[] | null;
 }
 
-const COLUMNS =
-  "id, sleep_date, bedtime, estimated_sleep_time, wake_time, night_awakenings, nap_minutes, quality, daytime_sleepiness, snoring, note";
+const TAG_COLUMNS = "id, user_id, name";
+const LOG_COLUMNS =
+  "id, sleep_date, bedtime, wake_time, is_complete, note, gessalud_sleep_log_tags(sleep_tag_id)";
 
 function toApiError(error: { message: string }): SleepApiError {
   // PostgREST requests that never reach the server surface as fetch errors.
@@ -55,34 +63,19 @@ function toShortTime(time: string | null): string | null {
   return time ? time.slice(0, 5) : null;
 }
 
+function toSleepTag(row: SleepTagRow): SleepTag {
+  return { id: row.id, userId: row.user_id, name: row.name };
+}
+
 function toSleepLog(row: SleepLogRow): SleepLog {
   return {
     id: row.id,
     sleepDate: row.sleep_date,
     bedtime: toShortTime(row.bedtime),
-    estimatedSleepTime: toShortTime(row.estimated_sleep_time),
     wakeTime: toShortTime(row.wake_time),
-    nightAwakenings: row.night_awakenings,
-    napMinutes: row.nap_minutes,
-    quality: row.quality,
-    daytimeSleepiness: row.daytime_sleepiness,
-    snoring: row.snoring,
+    isComplete: row.is_complete,
     note: row.note,
-  };
-}
-
-function toRow(input: SleepLogInput) {
-  return {
-    sleep_date: input.sleepDate,
-    bedtime: input.bedtime,
-    estimated_sleep_time: input.estimatedSleepTime,
-    wake_time: input.wakeTime,
-    night_awakenings: input.nightAwakenings,
-    nap_minutes: input.napMinutes,
-    quality: input.quality,
-    daytime_sleepiness: input.daytimeSleepiness,
-    snoring: input.snoring,
-    note: input.note,
+    tagIds: (row.gessalud_sleep_log_tags ?? []).map((tag) => tag.sleep_tag_id),
   };
 }
 
@@ -97,11 +90,58 @@ async function requireUserId(): Promise<string> {
   return data.session.user.id;
 }
 
-/** Returns the user's sleep logs, newest night first. */
+/** Replaces the N:M tag rows of a sleep log with the given selection. */
+async function replaceTags(sleepLogId: string, tagIds: string[]): Promise<void> {
+  const { error: deleteError } = await supabase
+    .from("gessalud_sleep_log_tags")
+    .delete()
+    .eq("sleep_log_id", sleepLogId);
+  if (deleteError) {
+    throw toApiError(deleteError);
+  }
+  if (tagIds.length > 0) {
+    const { error: insertError } = await supabase
+      .from("gessalud_sleep_log_tags")
+      .insert(tagIds.map((sleep_tag_id) => ({ sleep_log_id: sleepLogId, sleep_tag_id })));
+    if (insertError) {
+      throw toApiError(insertError);
+    }
+  }
+}
+
+/** Returns the sleep tags visible to the user (global + own), by name. */
+export async function listSleepTags(): Promise<SleepTag[]> {
+  const { data, error } = await supabase
+    .from("gessalud_sleep_tags")
+    .select(TAG_COLUMNS)
+    .order("name", { ascending: true });
+
+  if (error) {
+    throw toApiError(error);
+  }
+  return ((data ?? []) as SleepTagRow[]).map(toSleepTag);
+}
+
+/** Creates a custom sleep tag owned by the current user. */
+export async function addSleepTag(name: string): Promise<SleepTag> {
+  const userId = await requireUserId();
+  const { data, error } = await supabase
+    .from("gessalud_sleep_tags")
+    .insert({ user_id: userId, name })
+    .select(TAG_COLUMNS)
+    .single<SleepTagRow>();
+
+  if (error) {
+    throw toApiError(error);
+  }
+  return toSleepTag(data);
+}
+
+/** Returns the user's sleep logs (with their tag ids), newest night first. */
 export async function listSleepLogs(): Promise<SleepLog[]> {
   const { data, error } = await supabase
     .from("gessalud_sleep_logs")
-    .select(COLUMNS)
+    .select(LOG_COLUMNS)
     .order("sleep_date", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -111,32 +151,56 @@ export async function listSleepLogs(): Promise<SleepLog[]> {
   return ((data ?? []) as SleepLogRow[]).map(toSleepLog);
 }
 
-export async function addSleepLog(input: SleepLogInput): Promise<SleepLog> {
+export async function addSleepLog(
+  input: SleepLogInput,
+  isComplete: boolean,
+  tagIds: string[],
+): Promise<SleepLog> {
   const userId = await requireUserId();
   const { data, error } = await supabase
     .from("gessalud_sleep_logs")
-    .insert({ user_id: userId, ...toRow(input) })
-    .select(COLUMNS)
+    .insert({
+      user_id: userId,
+      sleep_date: input.sleepDate,
+      bedtime: input.bedtime,
+      wake_time: input.wakeTime,
+      is_complete: isComplete,
+      note: input.note,
+    })
+    .select(LOG_COLUMNS)
     .single<SleepLogRow>();
 
   if (error) {
     throw toApiError(error);
   }
-  return toSleepLog(data);
+  await replaceTags(data.id, tagIds);
+  return { ...toSleepLog(data), isComplete, tagIds: [...tagIds] };
 }
 
-export async function updateSleepLog(id: string, input: SleepLogInput): Promise<SleepLog> {
+export async function updateSleepLog(
+  id: string,
+  input: SleepLogInput,
+  isComplete: boolean,
+  tagIds: string[],
+): Promise<SleepLog> {
   const { data, error } = await supabase
     .from("gessalud_sleep_logs")
-    .update(toRow(input))
+    .update({
+      sleep_date: input.sleepDate,
+      bedtime: input.bedtime,
+      wake_time: input.wakeTime,
+      is_complete: isComplete,
+      note: input.note,
+    })
     .eq("id", id)
-    .select(COLUMNS)
+    .select(LOG_COLUMNS)
     .single<SleepLogRow>();
 
   if (error) {
     throw toApiError(error);
   }
-  return toSleepLog(data);
+  await replaceTags(id, tagIds);
+  return { ...toSleepLog(data), isComplete, tagIds: [...tagIds] };
 }
 
 export async function deleteSleepLog(id: string): Promise<void> {

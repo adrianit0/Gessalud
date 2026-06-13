@@ -32,13 +32,3 @@ export function averageSleepMinutes(logs: SleepLog[]): number | null {
   const total = durations.reduce((sum, value) => sum + value, 0);
   return Math.round(total / durations.length);
 }
-
-/** Mean sleep quality (1–5) of the given logs, rounded to one decimal; null if none. */
-export function averageQuality(logs: SleepLog[]): number | null {
-  const values = logs.map((log) => log.quality).filter((value): value is number => value !== null);
-  if (values.length === 0) {
-    return null;
-  }
-  const total = values.reduce((sum, value) => sum + value, 0);
-  return Math.round((total / values.length) * 10) / 10;
-}

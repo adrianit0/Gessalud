@@ -4,7 +4,6 @@ export interface WeekActivity {
   /** Monday of the week (YYYY-MM-DD). */
   weekStart: string;
   sessions: number;
-  minutes: number;
 }
 
 /** Shifts a YYYY-MM-DD date by whole days using UTC math (DST-safe). */
@@ -25,12 +24,12 @@ function mondayOf(iso: string): string {
 }
 
 /**
- * Sessions and minutes per calendar week (Monday-start) for the last `weeks`
- * weeks, oldest first (criterio M3, HU-031). Logs outside the window are
- * ignored; weeks with no activity appear with zeros.
+ * Sessions per calendar week (Monday-start) for the last `weeks` weeks, oldest
+ * first (criterio M3, HU-031). Logs outside the window are ignored; weeks with
+ * no activity appear with zero sessions.
  */
 export function weeklyActivity(
-  logs: { performedAt: string; durationMinutes: number }[],
+  logs: { performedAt: string }[],
   weeks: number,
   today: string = todayIsoDate(),
 ): WeekActivity[] {
@@ -40,7 +39,7 @@ export function weeklyActivity(
 
   for (let i = weeks - 1; i >= 0; i--) {
     const weekStart = shiftIsoDate(currentMonday, -7 * i);
-    buckets.set(weekStart, { weekStart, sessions: 0, minutes: 0 });
+    buckets.set(weekStart, { weekStart, sessions: 0 });
     order.push(weekStart);
   }
 
@@ -49,7 +48,6 @@ export function weeklyActivity(
     const bucket = buckets.get(weekStart);
     if (bucket) {
       bucket.sessions += 1;
-      bucket.minutes += log.durationMinutes;
     }
   }
 

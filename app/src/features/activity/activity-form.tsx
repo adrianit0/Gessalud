@@ -1,25 +1,25 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus, Star } from "lucide-react";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
 import { ActivityApiError, type ActivityType } from "@/features/activity/api";
-import { nowDateTimeLocal } from "@/features/activity/datetime";
 import {
   activityLogSchema,
   activityTypeSchema,
+  completionLabels,
+  completionValues,
+  todayIsoDate,
   type ActivityLogInput,
+  type Completion,
 } from "@/features/activity/schemas";
 import { fieldErrors } from "@/features/auth/schemas";
 
 export interface ActivityFormValues {
   activityTypeId: string;
   performedAt: string;
-  durationMinutes: string;
-  perceivedIntensity: string;
-  fatigue: string;
-  recovery: string;
-  cardioProgress: string;
+  completion: "" | Completion;
+  quality: string;
   note: string;
 }
 
@@ -38,22 +38,12 @@ interface ActivityFormProps {
 function emptyValues(): ActivityFormValues {
   return {
     activityTypeId: "",
-    performedAt: nowDateTimeLocal(),
-    durationMinutes: "",
-    perceivedIntensity: "",
-    fatigue: "",
-    recovery: "",
-    cardioProgress: "",
+    performedAt: todayIsoDate(),
+    completion: "",
+    quality: "0",
     note: "",
   };
 }
-
-const ratingScales: { key: keyof ActivityFormValues; label: string; max: number }[] = [
-  { key: "perceivedIntensity", label: "Intensidad (1–10)", max: 10 },
-  { key: "fatigue", label: "Fatiga (1–5)", max: 5 },
-  { key: "recovery", label: "Recuperación (1–5)", max: 5 },
-  { key: "cardioProgress", label: "Progreso cardio (1–5)", max: 5 },
-];
 
 export function ActivityForm({
   types,
@@ -77,6 +67,8 @@ export function ActivityForm({
   function set<K extends keyof ActivityFormValues>(key: K, value: ActivityFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
   }
+
+  const stars = Number(values.quality) || 0;
 
   async function handleCreateType() {
     const parsed = activityTypeSchema.safeParse({ name: newTypeName });
@@ -203,44 +195,61 @@ export function ActivityForm({
 
       <FormField
         id="performedAt"
-        label="Fecha y hora"
-        type="datetime-local"
+        label="Fecha"
+        type="date"
         value={values.performedAt}
         onChange={(value) => set("performedAt", value)}
         error={errors.performedAt}
       />
-      <FormField
-        id="durationMinutes"
-        label="Duración (min)"
-        type="number"
-        inputMode="numeric"
-        value={values.durationMinutes}
-        onChange={(value) => set("durationMinutes", value)}
-        error={errors.durationMinutes}
-      />
 
-      <div className="grid grid-cols-2 gap-3">
-        {ratingScales.map(({ key, label, max }) => (
-          <div key={key} className="flex flex-col gap-1">
-            <label htmlFor={key} className="text-sm font-medium">
-              {label}
-            </label>
-            <select
-              id={key}
-              value={values[key] as string}
-              onChange={(event) => set(key, event.target.value)}
-              className="min-h-11 rounded-lg border border-border bg-surface-raised px-3 text-base text-foreground outline-none focus:border-accent"
-            >
-              <option value="">—</option>
-              {Array.from({ length: max }, (_, index) => index + 1).map((value) => (
-                <option key={value} value={value}>
-                  {value}
-                </option>
-              ))}
-            </select>
-            {errors[key] ? <p className="text-sm text-danger">{errors[key]}</p> : null}
-          </div>
-        ))}
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">¿Cómo terminó?</span>
+        <div className="flex gap-2" role="radiogroup" aria-label="Cómo terminó la actividad">
+          {completionValues.map((value) => {
+            const selected = values.completion === value;
+            return (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => set("completion", value)}
+                className={`min-h-11 flex-1 rounded-lg border px-3 text-sm font-medium ${
+                  selected
+                    ? "border-primary bg-primary text-white"
+                    : "border-border text-muted active:bg-surface-raised"
+                }`}
+              >
+                {completionLabels[value]}
+              </button>
+            );
+          })}
+        </div>
+        {errors.completion ? <p className="text-sm text-danger">{errors.completion}</p> : null}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">Calidad (opcional)</span>
+        <div className="flex gap-1" role="group" aria-label="Valoración de calidad">
+          {[1, 2, 3, 4, 5].map((value) => {
+            const active = value <= stars;
+            return (
+              <button
+                key={value}
+                type="button"
+                aria-label={`${value} ${value === 1 ? "estrella" : "estrellas"}`}
+                aria-pressed={active}
+                onClick={() => set("quality", stars === value ? "0" : String(value))}
+                className="flex min-h-11 min-w-11 items-center justify-center"
+              >
+                <Star
+                  aria-hidden
+                  className={`size-7 ${active ? "fill-warning text-warning" : "text-border"}`}
+                />
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <div className="flex flex-col gap-1">

@@ -1,5 +1,5 @@
 import { supabase } from "@/lib/supabase";
-import type { ActivityLogInput } from "@/features/activity/schemas";
+import type { ActivityLogInput, Completion } from "@/features/activity/schemas";
 
 export interface ActivityType {
   id: string;
@@ -11,13 +11,10 @@ export interface ActivityType {
 export interface ActivityLog {
   id: string;
   activityTypeId: string;
-  /** timestamptz ISO string. */
+  /** timestamptz ISO string (stored at local noon of the chosen day). */
   performedAt: string;
-  durationMinutes: number;
-  perceivedIntensity: number | null;
-  fatigue: number | null;
-  recovery: number | null;
-  cardioProgress: number | null;
+  completion: Completion | null;
+  quality: number | null;
   note: string | null;
 }
 
@@ -41,17 +38,13 @@ interface ActivityLogRow {
   id: string;
   activity_type_id: string;
   performed_at: string;
-  duration_minutes: number;
-  perceived_intensity: number | null;
-  fatigue: number | null;
-  recovery: number | null;
-  cardio_progress: number | null;
+  completion: Completion | null;
+  quality: number | null;
   note: string | null;
 }
 
 const TYPE_COLUMNS = "id, user_id, name";
-const LOG_COLUMNS =
-  "id, activity_type_id, performed_at, duration_minutes, perceived_intensity, fatigue, recovery, cardio_progress, note";
+const LOG_COLUMNS = "id, activity_type_id, performed_at, completion, quality, note";
 
 function toApiError(error: { message: string }): ActivityApiError {
   // PostgREST requests that never reach the server surface as fetch errors.
@@ -68,11 +61,8 @@ function toActivityLog(row: ActivityLogRow): ActivityLog {
     id: row.id,
     activityTypeId: row.activity_type_id,
     performedAt: row.performed_at,
-    durationMinutes: row.duration_minutes,
-    perceivedIntensity: row.perceived_intensity,
-    fatigue: row.fatigue,
-    recovery: row.recovery,
-    cardioProgress: row.cardio_progress,
+    completion: row.completion,
+    quality: row.quality,
     note: row.note,
   };
 }
@@ -81,11 +71,8 @@ function toRow(input: ActivityLogInput) {
   return {
     activity_type_id: input.activityTypeId,
     performed_at: input.performedAt,
-    duration_minutes: input.durationMinutes,
-    perceived_intensity: input.perceivedIntensity,
-    fatigue: input.fatigue,
-    recovery: input.recovery,
-    cardio_progress: input.cardioProgress,
+    completion: input.completion,
+    quality: input.quality,
     note: input.note,
   };
 }
