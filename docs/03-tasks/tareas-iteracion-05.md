@@ -1,31 +1,42 @@
 # Tareas — Iteración 5: Alimentos + Recetario
 
-> Documento de Fase 4 — Ejecución. Versión 0.2 (2026-06-13).
-> Objetivo de la iteración: crear el **catálogo de alimentos reutilizable** (`gessalud_foods`, HU-023 base) y el **Recetario** (HU-023): crear recetas con ingredientes, donde cada ingrediente es un **alimento** (elegido o creado) con una **cantidad** y una **unidad** (Unidad `ud` / Peso `gr` / Líquido `ml`). Primer bloque del dominio de Alimentación (módulo M2), que se reparte en tres iteraciones (It-5 Alimentos + Recetario · It-6 Lista de la compra · It-7 Alimentación + Hidratación).
+> Documento de Fase 4 — Ejecución. Versión 0.3 (2026-06-13).
+> Objetivo: **catálogo de alimentos** reutilizable (con tipo de medición y calorías de referencia) y **Recetario** completo (recetas con info rica, foto, ingredientes con cantidad decimal, calorías autocalculadas y **borradores**). Primer bloque del dominio de Alimentación (M2), repartido en It-5 (alimentos + recetario) · It-6 (lista de la compra) · It-7 (alimentación + hidratación).
 >
 > **Estados posibles**: `Pending` · `Done` (todos los criterios comprobados; sin estados intermedios).
 > Recordatorio §8.7: el desarrollo no se conecta a Supabase; toda verificación contra el backend real la ejecuta el propietario.
 >
-> **Decisiones de alcance (propietario, 2026-06-13)**:
-> - El dominio de Alimentación crece a 4 submódulos (Alimentación, Recetario, Lista de la compra, Hidratación) y se reparte en **3 iteraciones** (It-5..It-7).
-> - El **alimento** es un catálogo nuevo (`gessalud_foods`, global + propio), entidad reutilizable en ingredientes, recetas y (en It-7) comidas. Los "grupos de alimentos" (`gessalud_food_groups`, HU-022) **se aparcan**.
-> - El azúcar líquido / bebidas (HU-021, `gessalud_drink_logs`) **se aparca**: la hidratación de It-7 será solo agua.
->
-> **SQL**: requiere **`script-004.sql`** (lo aplica el propietario): `gessalud_foods`, `gessalud_recipes`, `gessalud_recipe_ingredients`, con RLS. Se prepara durante la iteración y no se toca Supabase desde el desarrollo.
->
-> **Convención de datos (ADR-005)**: las páginas usan la caché compartida (`useResource` + `useRegisterPageRefresh`); no se hace `fetch` en `useEffect` propio. Cada recurso nuevo se añade como descriptor en `src/features/shared/resources.ts`, las mutaciones actualizan la caché con `setData`, y la página queda cubierta por el botón "Actualizar" de la cabecera.
+> **SQL**: requiere **`script-004.sql`** (lo aplica el propietario): `gessalud_foods`, `gessalud_recipes`, `gessalud_recipe_ingredients`, con RLS, y las **políticas de Storage del bucket `gessalud`** (fotos de receta).
+> **Convención de datos (ADR-005)**: páginas con `useResource` + `useRegisterPageRefresh`; nada de `fetch` en `useEffect`; recursos nuevos como descriptores en `resources.ts`; mutaciones con `setData`.
+
+## Decisiones del propietario (2026-06-13)
+
+- **Alimento** (`gessalud_foods`, catálogo **creado vacío**, sin seed): `name`, **tipo de medición** (`ud` / `ml` / `gr`) y **calorías de referencia** por unidad / 100 ml / 100 gr (según el tipo). Las calorías son **opcionales**: un check **"Se pondrá más tarde"** permite guardarlo sin ellas y lo deja marcado. Un alimento **sin calorías** se muestra en **amarillo con aviso `(!)`** al final; al editarlo y añadir las calorías, el aviso desaparece.
+- **Edición restringida del alimento**: una vez creado, **solo se pueden editar el `name` y las calorías**. El **tipo de medición es inmutable** (cambiarlo invalidaría las cantidades de las recetas que ya lo usan). Se aplica en la UI (campo de unidad bloqueado al editar).
+- **Borrado lógico del alimento** (`deleted_at`): borrar un alimento **no lo elimina**; deja de aparecer en el catálogo y en los selectores, pero **las recetas que ya lo contienen lo siguen mostrando** (se resuelve su nombre aunque esté borrado).
+- **Receta** (`gessalud_recipes`): toda la información posible — `name`, `description`, `servings` (raciones), `instructions` (pasos), `prep_minutes` (opcional) y **foto** (bucket `gessalud`, **privado**, URLs firmadas, ruta por usuario). Las **calorías se autocalculan** sumando las de los ingredientes y se muestran **por ración** (total ÷ `servings`; si no hay raciones, se toma 1). Si algún ingrediente no tiene calorías, el total queda desconocido y se muestra en **amarillo con aviso `(!)`** al final.
+- **Ingrediente** (`gessalud_recipe_ingredients`): **alimento** (elegido o creado al vuelo) + **cantidad con decimales**. La **unidad la hereda del alimento** (su tipo de medición); no se elige aparte.
+- **Borradores**: una receta puede guardarse como **borrador** (siempre disponible) o **definitiva** (solo si están los campos obligatorios). Un borrador se muestra en **rojo con aviso `(!!)`** — **prioridad mayor** que el aviso amarillo de calorías, porque la receta no está terminada. Las recetas en borrador **no aparecen en Alimentación** (It-7) al registrar lo que has comido.
+- **Salida sin guardar**: si estás creando/editando una receta e intentas cambiar de sección, aparece un **popup**: "Si sales perderás la información de la receta" con dos opciones — **No salir** / **Guardar como borrador**.
+- **Navegación ("Más")**: nuevas entradas **"Recetas"** (debajo de "Alimentación") y **"Catálogo de alimentos"** (debajo de "Recetas"). El alta de alimento al vuelo desde la receta se mantiene además del catálogo propio.
+
+### Prioridad de avisos (de mayor a menor)
+1. **`(!!)` rojo** — receta en borrador (sin finalizar).
+2. **`(!)` amarillo** — faltan calorías (alimento sin calorías, o total de receta desconocido).
 
 ## Resumen de estado
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard "Completar noche", RLS) y V-03 si sigue pendiente | Verificación | Pending |
-| T5-01 | `script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` (RLS, índices) | Backend (SQL) | Pending |
-| T5-02 | Catálogo de alimentos: CRUD de `gessalud_foods` (global + propio) y selector reutilizable con alta de alimento nuevo | Frontend | Pending |
-| T5-03 | Recetario: CRUD de recetas con ingredientes (alimento + cantidad + unidad ud/gr/ml), página `/recipes` | Frontend | Pending |
-| T5-04 | Tests (esquemas de alimento/receta/ingrediente, unidades y cantidades, componente de formulario) | Testing | Pending |
-| T5-05 | Verificación RLS con dos cuentas (alimentos propios, recetas, ingredientes) | Verificación | Pending |
-| T5-06 | Cierre de iteración | Documentación | Pending |
+| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard, RLS) y V-03 si sigue pendiente | Verificación | Pending |
+| T5-01 | `script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` + políticas de Storage (bucket `gessalud`), con RLS | Backend (SQL) | Pending |
+| T5-02 | Catálogo de alimentos (`/foods`): CRUD con tipo de medición y calorías (+ check "Se pondrá más tarde"); aviso `(!)`; selector reutilizable con alta al vuelo | Frontend | Pending |
+| T5-03 | Recetario (`/recipes`): CRUD con info completa + foto + ingredientes (cantidad decimal, unidad heredada) + calorías autocalculadas (aviso `(!)`) | Frontend | Pending |
+| T5-04 | Borradores y guardado: borrador (siempre) / definitiva (si válida); aviso `(!!)`; popup de salida sin guardar (no salir / guardar borrador) | Frontend | Pending |
+| T5-05 | Navegación "Más": entradas "Recetas" y "Catálogo de alimentos" en el orden indicado | Frontend | Pending |
+| T5-06 | Tests (cálculo de calorías por unidad/100, total de receta, validación de borrador/definitiva, esquemas) | Testing | Pending |
+| T5-07 | Verificación RLS con dos cuentas (alimentos, recetas, ingredientes, fotos del bucket) | Verificación | Pending |
+| T5-08 | Cierre de iteración | Documentación | Pending |
 
 ---
 
@@ -34,80 +45,96 @@
 ### V-05 · Verificaciones arrastradas de It-4
 
 - **Estado**: `Pending`
-- **Depende de**: —
-- **Descripción**: verificaciones del propietario contra el backend real del código cerrado en It-4 (`script-003.sql` ya aplicado): flujo de dos fases de sueño, deporte, aviso "Completar noche" del dashboard y RLS (T4-07). Si V-03 (cierre del MVP It-0..It-3) sigue pendiente, completarla también.
+- **Descripción**: verificar It-4 contra el backend real (flujo de dos fases de sueño, deporte, aviso "Completar noche", RLS T4-07). Si V-03 sigue pendiente, cerrarla.
 - **Hecho cuando**:
-  - [ ] Todo verificado; resultados anotados en `tareas-iteracion-04.md`, criterios M1/M3/M4 actualizados en `requisitos.md` y, si procede, It-4 cerrada (T4-08) y MVP cerrado (V-03).
+  - [ ] Todo verificado; estados anotados en `tareas-iteracion-04.md` y criterios M1/M3/M4 en `requisitos.md`.
 
 ## Backend (SQL)
 
-### T5-01 · `script-004.sql`: alimentos, recetas e ingredientes
+### T5-01 · `script-004.sql`: alimentos, recetas, ingredientes y Storage
 
 - **Estado**: `Pending`
-- **Depende de**: —
-- **Descripción**: preparar `supabase/sql/script-004.sql` (numerado; no toca scripts anteriores; idempotente) con:
-  - `gessalud_foods` — catálogo de alimentos (global + propio, patrón de catálogo: `user_id` nullable, `name`, `unique (user_id, name)`); seed global genérico opcional.
-  - `gessalud_recipes` — recetas del usuario (`user_id`, `name`, `description` opcional, `servings` opcional).
-  - `gessalud_recipe_ingredients` — ingredientes de receta: `recipe_id` (FK), `food_id` (FK `gessalud_foods`), `quantity numeric`, `unit text check (unit in ('ud','gr','ml'))`.
-  - RLS: catálogo de alimentos con lectura global o propia y escritura propia; recetas "solo propietario"; ingredientes con acceso derivado de la propiedad de la receta (patrón de `gessalud_food_log_groups`). Índices habituales.
+- **Descripción**: `supabase/sql/script-004.sql` (numerado, idempotente):
+  - `gessalud_foods` — `user_id` (catálogo propio; creado vacío, sin seed), `name`, `unit text check (unit in ('ud','ml','gr'))` (**inmutable** tras crear; se respeta en la UI), `calories_reference numeric` (kcal por unidad / 100 ml / 100 gr según `unit`, nullable), `calories_pending boolean default false`, `deleted_at timestamptz` (borrado lógico), `unique (user_id, name)`.
+  - `gessalud_recipes` — `user_id`, `name`, `description`, `servings int`, `instructions text`, `prep_minutes int`, `image_path text` (ruta en bucket `gessalud`), `calories_override numeric` (opcional), `is_draft boolean not null default true`, `created_at`, `updated_at` (trigger `touch_updated_at`).
+  - `gessalud_recipe_ingredients` — `recipe_id` (FK, on delete cascade), `food_id` (FK `gessalud_foods`), `quantity numeric not null check (quantity > 0)` (admite decimales). La unidad se deriva del alimento.
+  - RLS "solo propietario" en recetas; catálogo de alimentos lectura global o propia (de momento solo propias) y escritura propia; ingredientes con acceso derivado de la propiedad de la receta.
+  - **Storage**: políticas del bucket `gessalud` para que cada usuario suba/lea solo sus fotos (prefijo por `auth.uid()`); se documentan en el script para que las aplique el propietario.
 - **Hecho cuando**:
-  - [ ] `script-004.sql` revisado y **aplicado por el propietario**; tablas y políticas creadas.
+  - [ ] `script-004.sql` revisado y **aplicado por el propietario**; tablas, políticas y reglas de Storage creadas.
 
 ## Frontend
 
-### T5-02 · Catálogo de alimentos
+### T5-02 · Catálogo de alimentos (`/foods`)
 
 - **Estado**: `Pending`
 - **Depende de**: T5-01
-- **Descripción**: crear `src/features/foods/` sobre `gessalud_foods` (API CRUD + esquema zod). Selector de alimento reutilizable (global + propio) con **alta de alimento nuevo en línea**, replicando el patrón de los tipos de actividad y las etiquetas de sueño. Se usará en los ingredientes (T5-03) y, más adelante, en Alimentación (It-7).
+- **Descripción**: `src/features/foods/` + página `/foods`. Alta de alimentos: `name`, **tipo de medición** (ud/ml/gr) y **calorías de referencia** (por unidad / 100 ml / 100 gr según el tipo), con check **"Se pondrá más tarde"**. **Edición** solo de `name` y calorías (unidad bloqueada). **Borrado lógico** (`deleted_at`): desaparece del catálogo y de los selectores, pero las recetas que lo usan lo siguen resolviendo. Lista con aviso **`(!)` amarillo** en los alimentos sin calorías. Selector reutilizable (con **alta al vuelo**, solo no borrados) para los ingredientes (T5-03).
 - **Hecho cuando**:
-  - [ ] Listado, alta de alimento propio y selección funcionan contra el backend real (verificación del propietario).
-  - [ ] El catálogo muestra los alimentos globales (si hay seed) y los propios; checks de calidad limpios (lint, tsc, prettier, build).
+  - [ ] Alta, edición (solo nombre/calorías), borrado lógico y selección funcionan contra el backend real, incluido crear al vuelo (verificación del propietario).
+  - [ ] El alimento sin calorías muestra `(!)`; al añadirlas, desaparece; un alimento borrado no aparece en catálogo/selectores pero sí en recetas previas; checks de calidad limpios.
 
-### T5-03 · Recetario: recetas con ingredientes
+### T5-03 · Recetario (`/recipes`)
 
 - **Estado**: `Pending`
 - **Depende de**: T5-01, T5-02
-- **Descripción**: crear `src/features/recipes/` sobre `gessalud_recipes` y `gessalud_recipe_ingredients`. Página real `/recipes` (entrada en "Más"): listado de recetas, alta/edición/borrado, y gestión de **ingredientes** por receta — cada ingrediente = alimento (elegido del catálogo o creado al vuelo) + **cantidad** + **unidad** (`ud`/`gr`/`ml`, RM-03 con input numérico). El botón **"Enviar a comprar"** se implementa en It-6 (Lista de la compra); aquí se deja preparado el punto de entrada.
+- **Descripción**: `src/features/recipes/` + página `/recipes`. CRUD de recetas con info completa (nombre, descripción, raciones, pasos, tiempo, **foto** al bucket `gessalud` **privado** con URL firmada) e **ingredientes** (alimento elegido/creado + **cantidad decimal**, coma admitida; unidad heredada del alimento). **Calorías autocalculadas** desde los ingredientes (función pura) y mostradas **por ración** (÷ raciones, 1 si no hay); si falta algún dato, total desconocido con aviso **`(!)`**.
 - **Hecho cuando**:
-  - [ ] Alta, edición, borrado e historial de recetas funcionan contra el backend real, incluido añadir/quitar ingredientes con su cantidad y unidad (verificación del propietario).
-  - [ ] Un mismo alimento es reutilizable en varias recetas; formulario completable con campos mínimos (CU-01); checks de calidad limpios.
+  - [ ] Alta, edición, borrado e ingredientes funcionan contra el backend real, incluido subir/ver foto privada (verificación del propietario).
+  - [ ] Las calorías por ración se calculan bien y muestran `(!)` cuando falta algún dato; un alimento es reutilizable entre recetas; checks de calidad limpios.
 
-## Testing
+### T5-04 · Borradores, guardado y salida sin guardar
 
-### T5-04 · Tests de alimentos y recetas
+- **Estado**: `Pending`
+- **Depende de**: T5-03
+- **Descripción**: dos acciones de guardado — **"Guardar como borrador"** (siempre disponible) y **"Guardar definitivamente"** (habilitada solo si están los campos obligatorios). Aviso **`(!!)` rojo** en las recetas en borrador (prioridad sobre el `(!)` de calorías). **Guard de navegación**: si hay una receta en edición con cambios e intentas cambiar de sección (enlaces de la app / recarga), popup con **No salir** / **Guardar como borrador**.
+- **Hecho cuando**:
+  - [ ] Guardar borrador siempre disponible; definitiva solo con los campos obligatorios; los borradores se ven en rojo con `(!!)`.
+  - [ ] Al intentar salir con cambios sin guardar aparece el popup y sus dos opciones funcionan (verificación del propietario).
+
+### T5-05 · Navegación en "Más"
 
 - **Estado**: `Pending`
 - **Depende de**: T5-02, T5-03
-- **Descripción**: tests de los esquemas zod (alimento, receta, ingrediente con unidad válida y cantidad > 0), de la lógica de cantidades/unidades y de componente de un formulario (alimento o ingrediente) con la API mockeada.
+- **Descripción**: añadir a "Más" las entradas **"Recetas"** (debajo de "Alimentación") y **"Catálogo de alimentos"** (debajo de "Recetas"), con sus iconos.
+- **Hecho cuando**:
+  - [ ] Las entradas aparecen en el orden indicado y navegan a `/recipes` y `/foods`; checks de calidad limpios.
+
+## Testing
+
+### T5-06 · Tests de alimentos y recetas
+
+- **Estado**: `Pending`
+- **Depende de**: T5-02..T5-04
+- **Descripción**: tests del **cálculo de calorías** (por unidad, por 100 ml, por 100 gr; total y **por ración**; con y sin datos → desconocido), de la **validación** (borrador siempre; definitiva solo si válida), de los esquemas zod (alimento, receta, ingrediente con decimales/coma) y de componente de un formulario con la API mockeada.
 - **Hecho cuando**:
   - [ ] `npm test` pasa con los casos nuevos.
 
 ## Verificación (propietario)
 
-### T5-05 · Verificación RLS con dos cuentas
+### T5-07 · Verificación RLS con dos cuentas
 
 - **Estado**: `Pending`
 - **Depende de**: T5-02, T5-03
-- **Descripción**: con dos cuentas, ninguna ve las recetas de la otra; los alimentos propios de una no aparecen en la otra y los globales aparecen en ambas; los ingredientes respetan la propiedad de su receta.
+- **Descripción**: con dos cuentas, ninguna ve los alimentos, recetas, ingredientes ni **fotos** de la otra (incluidas las reglas de Storage del bucket `gessalud`).
 - **Hecho cuando**:
   - [ ] Verificado por el propietario; resultado anotado aquí.
 
 ## Documentación
 
-### T5-06 · Cierre de iteración
+### T5-08 · Cierre de iteración
 
 - **Estado**: `Pending`
 - **Depende de**: todas las anteriores
-- **Descripción**: changelog, `docs/04-release/it-05.md`, HU-023 (recetario) marcada con evidencia en `requisitos.md`, estados finales aquí y confirmación del plan de It-6 (Lista de la compra).
+- **Descripción**: changelog, `docs/04-release/it-05.md`, HU-023 (recetario) con evidencia en `requisitos.md`, estados finales aquí y confirmación del plan de It-6 (Lista de la compra).
 - **Hecho cuando**:
-  - [ ] Los documentos actualizados y los criterios marcados con evidencia.
+  - [ ] Documentos actualizados y criterios marcados con evidencia.
 
 ---
 
 ## Orden sugerido
 
 1. **V-05** cuanto antes (cierra It-4).
-2. **T5-01** (script SQL) lo antes posible para que el propietario lo aplique; en paralelo se desarrolla el frontend contra ese esquema.
-3. **T5-02 → T5-03**; **T5-04** en paralelo con el desarrollo.
-4. **T5-05** cuando haya CRUD real; **T5-06** al cierre.
+2. **T5-01** (SQL + Storage) para que el propietario lo aplique; en paralelo el frontend.
+3. **T5-02 → T5-03 → T5-04**; **T5-05** y **T5-06** durante el desarrollo.
+4. **T5-07** cuando haya CRUD real; **T5-08** al cierre.

@@ -60,7 +60,7 @@
 
 - **Estado**: `Pending`
 - **Depende de**: T7-01
-- **Descripción**: en `src/features/food/` y la página `/food`, registrar una comida eligiendo: una **receta** del recetario, **o** un **alimento** del catálogo, **o** una entrada libre con **calorías aproximadas**; con `meal_type` (desayuno/comida/cena/tentempié/otro), fecha y nota. CRUD e **historial por día**.
+- **Descripción**: en `src/features/food/` y la página `/food`, registrar una comida eligiendo: una **receta** del recetario (**solo recetas finalizadas; los borradores no se muestran**), **o** un **alimento** del catálogo, **o** una entrada libre con **calorías aproximadas**; con `meal_type` (desayuno/comida/cena/tentempié/otro), fecha y nota. CRUD e **historial por día**.
 - **Hecho cuando**:
   - [ ] Alta, edición, borrado e historial por día funcionan contra el backend real con las tres modalidades (receta / alimento / libre+calorías) (verificación del propietario).
   - [ ] Formulario completable en < 30 s con campos mínimos (CU-01); checks de calidad limpios.

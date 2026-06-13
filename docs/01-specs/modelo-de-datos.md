@@ -68,9 +68,9 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 
 | Tabla | Iteración | Propósito | Campos clave (previsto) |
 |---|---|---|---|
-| `gessalud_foods` | It-5 | Catálogo de alimentos reutilizable (global + propio) | `user_id nullable`, `name`, `unique (user_id, name)` |
-| `gessalud_recipes` | It-5 | Recetas del usuario | `user_id`, `name`, `description?`, `servings?` |
-| `gessalud_recipe_ingredients` | It-5 | Ingredientes de receta | `recipe_id`, `food_id`, `quantity numeric`, `unit` (`ud`/`gr`/`ml`) |
+| `gessalud_foods` | It-5 | Catálogo de alimentos reutilizable (propio; creado vacío) | `user_id`, `name`, `unit` (`ud`/`ml`/`gr`, inmutable tras crear), `calories_reference numeric?` (kcal por ud/100 ml/100 gr), `calories_pending bool`, `deleted_at?` (borrado lógico), `unique (user_id, name)` |
+| `gessalud_recipes` | It-5 | Recetas del usuario | `user_id`, `name`, `description`, `servings`, `instructions`, `prep_minutes`, `image_path` (bucket `gessalud`), `calories_override?`, `is_draft bool` (borrador), `updated_at` |
+| `gessalud_recipe_ingredients` | It-5 | Ingredientes de receta (unidad heredada del alimento) | `recipe_id`, `food_id`, `quantity numeric` (decimales) |
 | `gessalud_shopping_items` | It-6 | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
 | `gessalud_hydration_settings` | It-7 | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
 | `gessalud_hydration_logs` | It-7 | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
