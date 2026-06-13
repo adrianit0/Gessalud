@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
 import type { WeightLogInput } from "@/features/weight/schemas";
 
 export interface WeightLog {
@@ -26,14 +26,6 @@ interface WeightLogRow {
   note: string | null;
 }
 
-const COLUMNS = "id, weight_kg, recorded_at, note";
-
-function toApiError(error: { message: string }): WeightApiError {
-  // PostgREST requests that never reach the server surface as fetch errors.
-  const isNetwork = error.message.toLowerCase().includes("fetch");
-  return new WeightApiError(error.message, isNetwork);
-}
-
 function toWeightLog(row: WeightLogRow): WeightLog {
   return {
     id: row.id,
@@ -43,72 +35,32 @@ function toWeightLog(row: WeightLogRow): WeightLog {
   };
 }
 
-async function requireUserId(): Promise<string> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) {
-    throw new WeightApiError(error.message);
+/** Calls the weight edge function, mapping its errors to WeightApiError. */
+async function call<T>(method: HttpMethod, body?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invokeRest<T>("gessalud-weight", method, body);
+  } catch (error) {
+    if (error instanceof DataGatewayError) {
+      throw new WeightApiError(error.message, error.isNetworkError);
+    }
+    throw new WeightApiError(error instanceof Error ? error.message : "Error inesperado");
   }
-  if (!data.session) {
-    throw new WeightApiError("No hay sesión activa");
-  }
-  return data.session.user.id;
 }
 
 /** Returns the user's weight logs, newest first. */
 export async function listWeightLogs(): Promise<WeightLog[]> {
-  const { data, error } = await supabase
-    .from("gessalud_weight_logs")
-    .select(COLUMNS)
-    .order("recorded_at", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw toApiError(error);
-  }
-  return ((data ?? []) as WeightLogRow[]).map(toWeightLog);
+  const rows = await call<WeightLogRow[]>("GET");
+  return rows.map(toWeightLog);
 }
 
 export async function addWeightLog(input: WeightLogInput): Promise<WeightLog> {
-  const userId = await requireUserId();
-  const { data, error } = await supabase
-    .from("gessalud_weight_logs")
-    .insert({
-      user_id: userId,
-      weight_kg: input.weightKg,
-      recorded_at: input.recordedAt,
-      note: input.note,
-    })
-    .select(COLUMNS)
-    .single<WeightLogRow>();
-
-  if (error) {
-    throw toApiError(error);
-  }
-  return toWeightLog(data);
+  return toWeightLog(await call<WeightLogRow>("POST", { input }));
 }
 
 export async function updateWeightLog(id: string, input: WeightLogInput): Promise<WeightLog> {
-  const { data, error } = await supabase
-    .from("gessalud_weight_logs")
-    .update({
-      weight_kg: input.weightKg,
-      recorded_at: input.recordedAt,
-      note: input.note,
-    })
-    .eq("id", id)
-    .select(COLUMNS)
-    .single<WeightLogRow>();
-
-  if (error) {
-    throw toApiError(error);
-  }
-  return toWeightLog(data);
+  return toWeightLog(await call<WeightLogRow>("PUT", { id, input }));
 }
 
 export async function deleteWeightLog(id: string): Promise<void> {
-  const { error } = await supabase.from("gessalud_weight_logs").delete().eq("id", id);
-
-  if (error) {
-    throw toApiError(error);
-  }
+  await call<null>("DELETE", { id });
 }

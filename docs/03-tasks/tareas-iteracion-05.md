@@ -28,15 +28,15 @@
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard, RLS) y V-03 si sigue pendiente | Verificación | Pending |
-| T5-01 | `script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` + políticas de Storage (bucket `gessalud`), con RLS | Backend (SQL) | Pending |
-| T5-02 | Catálogo de alimentos (`/foods`): CRUD con tipo de medición y calorías (+ check "Se pondrá más tarde"); aviso `(!)`; selector reutilizable con alta al vuelo | Frontend | Pending |
-| T5-03 | Recetario (`/recipes`): CRUD con info completa + foto + ingredientes (cantidad decimal, unidad heredada) + calorías autocalculadas (aviso `(!)`) | Frontend | Pending |
-| T5-04 | Borradores y guardado: borrador (siempre) / definitiva (si válida); aviso `(!!)`; popup de salida sin guardar (no salir / guardar borrador) | Frontend | Pending |
-| T5-05 | Navegación "Más": entradas "Recetas" y "Catálogo de alimentos" en el orden indicado | Frontend | Pending |
-| T5-06 | Tests (cálculo de calorías por unidad/100, total de receta, validación de borrador/definitiva, esquemas) | Testing | Pending |
-| T5-07 | Verificación RLS con dos cuentas (alimentos, recetas, ingredientes, fotos del bucket) | Verificación | Pending |
-| T5-08 | Cierre de iteración | Documentación | Pending |
+| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard, RLS) y V-03 si sigue pendiente | Verificación | Pending (propietario) |
+| T5-01 | `script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` + políticas de Storage (bucket `gessalud`), con RLS | Backend (SQL) | Pending (aplicación del propietario; script completo) |
+| T5-02 | Catálogo de alimentos (`/foods`): CRUD con tipo de medición y calorías (+ check "Se pondrá más tarde"); aviso `(!)`; selector reutilizable con alta al vuelo | Frontend | Pending (impl. completa; verificación del propietario) |
+| T5-03 | Recetario (`/recipes`): CRUD con info completa + foto + ingredientes (cantidad decimal, unidad heredada) + calorías autocalculadas (aviso `(!)`) | Frontend | Pending (impl. completa; verificación del propietario) |
+| T5-04 | Borradores y guardado: borrador (siempre) / definitiva (si válida); aviso `(!!)`; popup de salida sin guardar (no salir / guardar borrador) | Frontend | Pending (impl. completa; verificación del propietario) |
+| T5-05 | Navegación "Más": entradas "Recetas" y "Catálogo de alimentos" en el orden indicado | Frontend | Done |
+| T5-06 | Tests (cálculo de calorías por unidad/100, total de receta, validación de borrador/definitiva, esquemas) | Testing | Done |
+| T5-07 | Verificación RLS con dos cuentas (alimentos, recetas, ingredientes, fotos del bucket) | Verificación | Pending (propietario) |
+| T5-08 | Cierre de iteración | Documentación | Done |
 
 ---
 

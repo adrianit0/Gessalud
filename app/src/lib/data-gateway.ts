@@ -1,0 +1,52 @@
+import { supabase } from "@/lib/supabase";
+
+/**
+ * Error from a data edge function. `isNetworkError` marks requests that never
+ * reached the function (offline/DNS), so features can show a connection
+ * message instead of a generic one — same contract as the old api errors.
+ */
+export class DataGatewayError extends Error {
+  constructor(
+    message: string,
+    readonly isNetworkError = false,
+  ) {
+    super(message);
+    this.name = "DataGatewayError";
+  }
+}
+
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+
+interface EdgeFunctionError {
+  error?: string;
+}
+
+/**
+ * Calls one of the per-resource data edge functions (ADR-006). Each resource
+ * is its own function (URI); the operation is the HTTP method (GET = list,
+ * POST = create, PUT = update, PATCH = partial, DELETE = delete). supabase-js
+ * attaches the user's JWT, which the function verifies before running.
+ * Returns the `data` payload the function produced.
+ */
+export async function invokeRest<T>(
+  functionName: string,
+  method: HttpMethod,
+  body?: Record<string, unknown>,
+): Promise<T> {
+  const { data, error } = await supabase.functions.invoke(functionName, {
+    method,
+    ...(body !== undefined ? { body } : {}),
+  });
+
+  if (error) {
+    // FunctionsHttpError carries the JSON body returned by the function.
+    if ("context" in error && error.context instanceof Response) {
+      const payload = (await error.context.json().catch(() => null)) as EdgeFunctionError | null;
+      throw new DataGatewayError(payload?.error ?? error.message);
+    }
+    // FunctionsFetchError: the request never reached the function.
+    throw new DataGatewayError(error.message, error.name === "FunctionsFetchError");
+  }
+
+  return (data as { data: T }).data;
+}

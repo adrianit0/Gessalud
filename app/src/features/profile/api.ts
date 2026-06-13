@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
 
 export interface ProfileSettings {
   heightCm: number | null;
@@ -24,62 +24,35 @@ interface ProfileSettingsRow {
   unit_system: "metric" | "imperial";
 }
 
-function toApiError(error: { message: string }): ProfileApiError {
-  // PostgREST requests that never reach the server surface as fetch errors.
-  const isNetwork = error.message.toLowerCase().includes("fetch");
-  return new ProfileApiError(error.message, isNetwork);
-}
-
-async function requireUserId(): Promise<string> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) {
-    throw new ProfileApiError(error.message);
-  }
-  if (!data.session) {
-    throw new ProfileApiError("No hay sesión activa");
-  }
-  return data.session.user.id;
-}
-
 function toNullableNumber(value: number | string | null): number | null {
   return value === null ? null : Number(value);
 }
 
+async function call<T>(method: HttpMethod, body?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invokeRest<T>("gessalud-profile", method, body);
+  } catch (error) {
+    if (error instanceof DataGatewayError) {
+      throw new ProfileApiError(error.message, error.isNetworkError);
+    }
+    throw new ProfileApiError(error instanceof Error ? error.message : "Error inesperado");
+  }
+}
+
 /** Returns the user's 1:1 settings row, or null if it does not exist yet. */
 export async function getProfileSettings(): Promise<ProfileSettings | null> {
-  const { data, error } = await supabase
-    .from("gessalud_profile_settings")
-    .select("height_cm, initial_weight_kg, goals, unit_system")
-    .maybeSingle<ProfileSettingsRow>();
-
-  if (error) {
-    throw toApiError(error);
-  }
-  if (!data) {
+  const row = await call<ProfileSettingsRow | null>("GET");
+  if (!row) {
     return null;
   }
   return {
-    heightCm: toNullableNumber(data.height_cm),
-    initialWeightKg: toNullableNumber(data.initial_weight_kg),
-    goals: data.goals,
-    unitSystem: data.unit_system,
+    heightCm: toNullableNumber(row.height_cm),
+    initialWeightKg: toNullableNumber(row.initial_weight_kg),
+    goals: row.goals,
+    unitSystem: row.unit_system,
   };
 }
 
 export async function upsertProfileSettings(input: ProfileSettings): Promise<void> {
-  const userId = await requireUserId();
-  const { error } = await supabase.from("gessalud_profile_settings").upsert(
-    {
-      user_id: userId,
-      height_cm: input.heightCm,
-      initial_weight_kg: input.initialWeightKg,
-      goals: input.goals,
-      unit_system: input.unitSystem,
-    },
-    { onConflict: "user_id" },
-  );
-
-  if (error) {
-    throw toApiError(error);
-  }
+  await call<null>("PUT", { input });
 }

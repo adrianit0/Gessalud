@@ -42,8 +42,10 @@
 - El cliente guarda la sesión devuelta y la usa con `supabase-js` para el resto de operaciones (CRUD directo sobre tablas con RLS).
 
 ### Acceso a datos
-- **Patrón por defecto**: el cliente lee y escribe directamente en Postgres vía `supabase-js`, protegido por RLS (`auth.uid() = user_id`). No se crea una Edge Function por cada CRUD.
-- **Edge Functions solo cuando hace falta privilegio o lógica de servidor**: registro (necesita service role para perfil y rol), exportación de datos, borrado completo de cuenta, y futuros cálculos agregados complejos.
+- **Patrón por defecto (ADR-006)**: todas las operaciones de datos pasan por **Edge Functions, una por recurso** (un recurso = un URI), diseño **REST** (la misma función solo se reutiliza para distintos métodos HTTP: `GET` listar, `POST` crear, `PUT` actualizar, `PATCH` parcial, `DELETE` borrar). Funciones `gessalud-<recurso>` (`gessalud-weight`, `gessalud-foods`, `gessalud-recipes`, `gessalud-sleep-logs`/`-tags`, `gessalud-activity-logs`/`-types`, `gessalud-habits`/`gessalud-habit-events`, `gessalud-milestones`, `gessalud-profile`). El cliente no toca PostgREST directamente; llama a `invokeRest(functionName, method, body)` (`src/lib/data-gateway.ts`). Cada función (plumbing común en `_shared/rest.ts`) **verifica el token**, despacha por método HTTP con un cliente **scopeado al token del usuario** (la RLS sigue aplicando: `auth.uid() = user_id`) y resuelve el `user_id` desde el token, nunca desde el payload.
+- **Excepción — Storage**: la subida de fotos y las URLs firmadas (recetas, bucket privado `gessalud`) siguen siendo llamadas directas con el token del usuario; las políticas por usuario del bucket son el mismo modelo de seguridad y proxyar binario no aporta ventaja.
+- **Service role**: solo en pasos privilegiados que deben saltar RLS (registro: perfil + rol). Las funciones de datos **no** usan service role.
+- Antes (It-1..It-5 temprano) el cliente leía/escribía directo en PostgREST con RLS; ADR-006 (2026-06-14) lo sustituyó por las funciones REST por recurso.
 
 ### Base de datos
 - Modelo de datos en `docs/01-specs/modelo-de-datos.md`.

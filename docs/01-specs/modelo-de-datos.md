@@ -1,7 +1,7 @@
 # Modelo de datos inicial (Supabase / Postgres)
 
-> Documento de Fase 2. Versión 0.4 (2026-06-13).
-> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño. Planeados para el dominio de Alimentación: `script-004.sql` (It-5), `script-005.sql` (It-6) y `script-006.sql` (It-7) — ver la sección final.
+> Documento de Fase 2. Versión 0.5 (2026-06-14).
+> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño; **`script-004.sql` (It-5)** crea `gessalud_foods`, `gessalud_recipes` y `gessalud_recipe_ingredients` y las políticas del bucket privado `gessalud` (Storage). Planeados aún: `script-005.sql` (It-6) y `script-006.sql` (It-7) — ver la sección final.
 
 ## Principios
 
@@ -62,15 +62,15 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_health_notes` | Notas personales libres | `noted_at`, `title`, `content` |
 | `gessalud_milestones` | Hitos importantes | `occurred_at`, `title`, `description`, `is_featured` (destacado en dashboard para el contador de días) |
 
-## Tablas planeadas para el dominio de Alimentación (It-5..It-7)
+## Tablas del dominio de Alimentación (It-5 creadas · It-6/It-7 planeadas)
 
-> Se crearán con scripts numerados que aplica el propietario: `script-004.sql` (It-5), `script-005.sql` (It-6), `script-006.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
+> It-5: `script-004.sql` (creado; lo aplica el propietario). Pendientes: `script-005.sql` (It-6) y `script-006.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
 
-| Tabla | Iteración | Propósito | Campos clave (previsto) |
+| Tabla | Iteración | Propósito | Campos clave |
 |---|---|---|---|
-| `gessalud_foods` | It-5 | Catálogo de alimentos reutilizable (propio; creado vacío) | `user_id`, `name`, `unit` (`ud`/`ml`/`gr`, inmutable tras crear), `calories_reference numeric?` (kcal por ud/100 ml/100 gr), `calories_pending bool`, `deleted_at?` (borrado lógico), `unique (user_id, name)` |
-| `gessalud_recipes` | It-5 | Recetas del usuario | `user_id`, `name`, `description`, `servings`, `instructions`, `prep_minutes`, `image_path` (bucket `gessalud`), `calories_override?`, `is_draft bool` (borrador), `updated_at` |
-| `gessalud_recipe_ingredients` | It-5 | Ingredientes de receta (unidad heredada del alimento) | `recipe_id`, `food_id`, `quantity numeric` (decimales) |
+| `gessalud_foods` | It-5 (creada) | Catálogo de alimentos reutilizable (propio; creado vacío) | `user_id`, `name`, `unit` (`ud`/`ml`/`gr`, inmutable tras crear), `calories_reference numeric?` (kcal por ud/100 ml/100 gr), `calories_pending bool`, `deleted_at?` (borrado lógico), `unique (user_id, name)` |
+| `gessalud_recipes` | It-5 (creada) | Recetas del usuario | `user_id`, `name`, `description`, `servings`, `instructions`, `prep_minutes`, `image_path` (bucket privado `gessalud`), `calories_override?`, `is_draft bool` (borrador), `updated_at` |
+| `gessalud_recipe_ingredients` | It-5 (creada) | Ingredientes de receta (unidad heredada del alimento) | `recipe_id` (on delete cascade), `food_id` (sin cascade: borrado lógico), `quantity numeric` (decimales, > 0), `position` |
 | `gessalud_shopping_items` | It-6 | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
 | `gessalud_hydration_settings` | It-7 | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
 | `gessalud_hydration_logs` | It-7 | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
@@ -80,6 +80,7 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 - **IMC** = `weight_kg / (height_cm/100)²` — se calcula en cliente con la altura de `gessalud_profile_settings`.
 - **Días de hábito** = días desde `started_at` o desde la última recaída si `reset_on_relapse`.
 - **Días desde hito destacado** = hoy − `gessalud_milestones.occurred_at` donde `is_featured`.
+- **Calorías de receta** = suma de los ingredientes (`ud`: `calories_reference × cantidad`; `ml`/`gr`: `× cantidad/100`); **por ración** = total ÷ `servings` (1 si no hay). Si algún ingrediente no tiene `calories_reference`, el total queda desconocido. Se calcula en cliente (`features/foods/calories.ts`); `calories_override` queda de reserva, sin uso por defecto.
 - Agregados semanales/mensuales (sueño medio, minutos de actividad, azúcar líquido diario) se calculan con consultas en cliente; si crecen en complejidad, se moverán a vistas SQL en un script futuro.
 
 ## Row Level Security

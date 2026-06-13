@@ -122,7 +122,7 @@
 - [~] Cada tarjeta lleva a su módulo en un toque. *Parcial: tarjetas de peso → `/health` (verificadas, It-2); hábito → `/habits` e hito → `/milestones` (It-3, verificación V-03 pendiente).*
 
 ### M2 Alimentación, recetario, compra e hidratación
-- [ ] (It-5) Puedo gestionar un catálogo de alimentos (global + propio) y crear recetas con ingredientes (alimento + cantidad + unidad ud/gr/ml), reutilizando alimentos entre recetas.
+- [~] (It-5) Puedo gestionar un catálogo de alimentos (propio) y crear recetas con ingredientes (alimento + cantidad decimal + unidad ud/gr/ml heredada del alimento), reutilizando alimentos entre recetas. *Implementado en It-5 (HU-023): `/foods` (catálogo propio creado vacío, edición de solo nombre/calorías, borrado lógico, aviso `(!)` sin calorías) y `/recipes` (info completa + foto privada, ingredientes con alta al vuelo, calorías por ración autocalculadas, borradores con aviso `(!!)` y guard de salida sin guardar). El catálogo es solo propio (sin seed global, decisión del propietario). Checks limpios; verificación del propietario pendiente (T5-07).*
 - [ ] (It-6) Puedo enviar los ingredientes de una receta a la lista de la compra, eliminar/editar cantidad/marcar comprado, y archivar la compra completada conservando lo no comprado.
 - [ ] (It-7) Puedo crear, ver, editar y borrar comidas (receta / alimento / libre con calorías) y consultar el historial por día.
 - [ ] (It-7) Puedo fijar objetivo de agua y tamaño de vaso, marcar los vasos bebidos y el contador se reinicia cada día.

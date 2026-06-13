@@ -1,4 +1,4 @@
-import { supabase } from "@/lib/supabase";
+import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
 import type { MilestoneInput } from "@/features/milestones/schemas";
 
 export interface Milestone {
@@ -28,14 +28,6 @@ interface MilestoneRow {
   is_featured: boolean;
 }
 
-const COLUMNS = "id, occurred_at, title, description, is_featured";
-
-function toApiError(error: { message: string }): MilestoneApiError {
-  // PostgREST requests that never reach the server surface as fetch errors.
-  const isNetwork = error.message.toLowerCase().includes("fetch");
-  return new MilestoneApiError(error.message, isNetwork);
-}
-
 function toMilestone(row: MilestoneRow): Milestone {
   return {
     id: row.id,
@@ -46,97 +38,41 @@ function toMilestone(row: MilestoneRow): Milestone {
   };
 }
 
-async function requireUserId(): Promise<string> {
-  const { data, error } = await supabase.auth.getSession();
-  if (error) {
-    throw new MilestoneApiError(error.message);
+async function call<T>(method: HttpMethod, body?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invokeRest<T>("gessalud-milestones", method, body);
+  } catch (error) {
+    if (error instanceof DataGatewayError) {
+      throw new MilestoneApiError(error.message, error.isNetworkError);
+    }
+    throw new MilestoneApiError(error instanceof Error ? error.message : "Error inesperado");
   }
-  if (!data.session) {
-    throw new MilestoneApiError("No hay sesión activa");
-  }
-  return data.session.user.id;
 }
 
 /** Returns the user's milestones, newest first (timeline order). */
 export async function listMilestones(): Promise<Milestone[]> {
-  const { data, error } = await supabase
-    .from("gessalud_milestones")
-    .select(COLUMNS)
-    .order("occurred_at", { ascending: false })
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw toApiError(error);
-  }
-  return ((data ?? []) as MilestoneRow[]).map(toMilestone);
+  const rows = await call<MilestoneRow[]>("GET");
+  return rows.map(toMilestone);
 }
 
 export async function addMilestone(input: MilestoneInput): Promise<Milestone> {
-  const userId = await requireUserId();
-  const { data, error } = await supabase
-    .from("gessalud_milestones")
-    .insert({
-      user_id: userId,
-      occurred_at: input.occurredAt,
-      title: input.title,
-      description: input.description,
-    })
-    .select(COLUMNS)
-    .single<MilestoneRow>();
-
-  if (error) {
-    throw toApiError(error);
-  }
-  return toMilestone(data);
+  return toMilestone(await call<MilestoneRow>("POST", { input }));
 }
 
 export async function updateMilestone(id: string, input: MilestoneInput): Promise<Milestone> {
-  const { data, error } = await supabase
-    .from("gessalud_milestones")
-    .update({
-      occurred_at: input.occurredAt,
-      title: input.title,
-      description: input.description,
-    })
-    .eq("id", id)
-    .select(COLUMNS)
-    .single<MilestoneRow>();
-
-  if (error) {
-    throw toApiError(error);
-  }
-  return toMilestone(data);
+  return toMilestone(await call<MilestoneRow>("PUT", { id, input }));
 }
 
 export async function deleteMilestone(id: string): Promise<void> {
-  const { error } = await supabase.from("gessalud_milestones").delete().eq("id", id);
-
-  if (error) {
-    throw toApiError(error);
-  }
+  await call<null>("DELETE", { id });
 }
 
 /**
  * Marks a milestone as featured (the dashboard "days since" counter) or
  * removes the highlight. Only one milestone can be featured at a time, so
- * featuring first clears any previous one.
+ * featuring first clears any previous one (handled server-side). PATCH = a
+ * partial update of the same resource.
  */
 export async function setFeaturedMilestone(id: string, isFeatured: boolean): Promise<void> {
-  if (isFeatured) {
-    const { error: clearError } = await supabase
-      .from("gessalud_milestones")
-      .update({ is_featured: false })
-      .eq("is_featured", true);
-    if (clearError) {
-      throw toApiError(clearError);
-    }
-  }
-
-  const { error } = await supabase
-    .from("gessalud_milestones")
-    .update({ is_featured: isFeatured })
-    .eq("id", id);
-  if (error) {
-    throw toApiError(error);
-  }
+  await call<null>("PATCH", { id, isFeatured });
 }

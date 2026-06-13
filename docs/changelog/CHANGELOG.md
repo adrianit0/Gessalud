@@ -2,6 +2,29 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 5 — Alimentos + Recetario (código 2026-06-14; pendiente verificación del propietario)
+
+> `script-004.sql` y el bucket privado `gessalud` (Storage) los aplica el propietario (§8.7). Quedan abiertas su aplicación (T5-01), las verificaciones del propietario contra el backend real y la RLS/Storage con dos cuentas (T5-07), y V-05 (verificaciones arrastradas de It-4). Notas completas en `docs/04-release/it-05.md`.
+
+### Añadido
+- Catálogo de alimentos (T5-02): `src/features/foods/` + `/foods` sobre `gessalud_foods` (catálogo propio creado vacío). Alta con **tipo de medición** (ud/ml/gr) y **calorías de referencia** (por ud / 100 ml / 100 gr) con check **"Se pondrá más tarde"**; edición de **solo nombre y calorías** (unidad inmutable); **borrado lógico** (`deleted_at`): desaparece del catálogo y selectores pero las recetas lo siguen resolviendo; aviso **`(!)` amarillo** sin calorías. `FoodSelector` reutilizable con **alta al vuelo**.
+- Recetario (T5-03): `src/features/recipes/` + `/recipes` sobre `gessalud_recipes` y `gessalud_recipe_ingredients`. Info completa (nombre, descripción, raciones, pasos, tiempo) + **foto** en bucket privado `gessalud` (URL firmada, `RecipeImage`). Ingredientes = alimento (elegido o creado) + **cantidad decimal** (coma admitida), unidad heredada del alimento. **Calorías por ración autocalculadas** (`calories.ts`); total desconocido con aviso `(!)` si falta algún dato.
+- Borradores y guard de salida (T5-04): **"Guardar como borrador"** (siempre) / **"Guardar definitivamente"** (solo con raciones y ≥ 1 ingrediente); borradores en **rojo con `(!!)`** (prioridad sobre el `(!)`). Popup al salir/recargar con cambios sin guardar (No salir / Guardar como borrador), `use-unsaved-guard.ts`.
+- Navegación (T5-05): "Recetas" y "Catálogo de alimentos" en "Más" bajo "Alimentación"; títulos de cabecera de `/recipes` y `/foods`.
+- `supabase/sql/script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` con RLS y políticas del bucket privado `gessalud` (Storage).
+- Datos (ADR-005): descriptores `foodsResource` y `recipesResource`; páginas con `useResource`/`useRegisterPageRefresh` y mutaciones con `setData`.
+- Tests (T5-06): 17 tests nuevos (133 en total) — cálculo de calorías, esquemas de alimento/ingrediente/receta y componente `FoodForm`.
+
+### Cambiado
+- `/foods` y `/recipes` dejan de ser estados vacíos provisionales; HU-023 implementada (catálogo solo propio, sin seed global, por decisión del propietario).
+
+### Arquitectura — Acceso a datos por Edge Functions REST (ADR-006, decisión del propietario)
+- **Todas** las operaciones de datos pasan ahora por **Edge Functions, una por recurso** (un recurso = un URI), en vez de PostgREST directo. Diseño **REST**: la misma función solo se reutiliza por **método HTTP** (`GET` listar, `POST` crear, `PUT` actualizar, `PATCH` parcial, `DELETE` borrar); entidades distintas en funciones distintas. **11 funciones**: `gessalud-weight`, `gessalud-sleep-logs`, `gessalud-sleep-tags`, `gessalud-activity-logs`, `gessalud-activity-types`, `gessalud-habits`, `gessalud-habit-events`, `gessalud-milestones`, `gessalud-profile`, `gessalud-foods`, `gessalud-recipes`. Plumbing común en `_shared/rest.ts` (`serveResource`).
+- Modelo **proxy con el JWT del usuario + RLS** (no service role): la función verifica el token, despacha por método con un cliente scopeado al token (RLS intacta) y toma el `user_id` del token, no del payload.
+- Cliente: `src/lib/data-gateway.ts` (`invokeRest` + `DataGatewayError`). **Migrados los 8 módulos** (peso, sueño, deporte, hábitos, hitos, perfil, alimentos, recetas): conservan tipos de fila, mapeadores y `XxxApiError`; cambia solo la llamada. Storage (fotos de receta) y auth siguen siendo directos.
+- Documentación: `ADR-006`, arquitectura §3 y regla de datos del skill `modern-front`.
+- **Despliegue (propietario)**: una función por una, `supabase functions deploy gessalud-weight` … `gessalud-recipes`.
+
 ## Mantenimiento — Caché de datos en cliente (2026-06-13)
 
 > Corrección transversal previa a It-5 (ADR-005). No es una iteración de funcionalidad.
