@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, Pencil, Star, Trash2 } from "lucide-react";
+import { Bike, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -41,6 +41,7 @@ export default function ActivityPage() {
   const types = typesRes.data ?? [];
   const logs = sortLogs(logsRes.data ?? []);
 
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingLog, setEditingLog] = useState<ActivityLog | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export default function ActivityPage() {
   async function handleAdd(input: ActivityLogInput) {
     const created = await addActivityLog(input);
     logsRes.setData(sortLogs([created, ...(logsRes.data ?? [])]));
+    setShowCreateForm(false);
   }
 
   async function handleUpdate(input: ActivityLogInput) {
@@ -135,12 +137,10 @@ export default function ActivityPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
-      <section className="rounded-xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-medium text-muted">
-          {editingLog ? "Editar actividad" : "Registrar actividad"}
-        </h2>
-        <div className="mt-3">
-          {editingLog ? (
+      {editingLog ? (
+        <section className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="text-sm font-medium text-muted">Editar actividad</h2>
+          <div className="mt-3">
             <ActivityForm
               key={editingLog.id}
               types={types}
@@ -151,17 +151,32 @@ export default function ActivityPage() {
               onSubmit={handleUpdate}
               onCancel={() => setEditingLog(null)}
             />
-          ) : (
+          </div>
+        </section>
+      ) : showCreateForm || logs.length === 0 ? (
+        <section className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="text-sm font-medium text-muted">Registrar actividad</h2>
+          <div className="mt-3">
             <ActivityForm
               types={types}
               onCreateType={handleCreateType}
               submitLabel="Registrar"
               submittingLabel="Registrando…"
               onSubmit={handleAdd}
+              onCancel={logs.length > 0 ? () => setShowCreateForm(false) : undefined}
             />
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowCreateForm(true)}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
+        >
+          <Plus aria-hidden className="size-4" />
+          Nueva actividad
+        </button>
+      )}
 
       {logs.length === 0 ? (
         <EmptyState

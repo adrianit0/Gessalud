@@ -48,6 +48,7 @@ export default function SleepPage() {
   const logs = sortLogs(logsRes.data ?? []);
   const tags = tagsRes.data ?? [];
 
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingLog, setEditingLog] = useState<SleepLog | null>(null);
   const [forceComplete, setForceComplete] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -80,11 +81,13 @@ export default function SleepPage() {
   // Bedtime: register the night now; quality tags come in the morning.
   async function handleRegisterNight(input: SleepLogInput) {
     upsertLog(await addSleepLog(input, false, []));
+    setShowCreateForm(false);
   }
 
   // Wake with no pending night: register and complete in one go.
   async function handleCreateComplete(input: SleepLogInput, tagIds: string[]) {
     upsertLog(await addSleepLog(input, true, tagIds));
+    setShowCreateForm(false);
   }
 
   // Complete the night registered at bedtime.
@@ -171,10 +174,12 @@ export default function SleepPage() {
 
   const incomplete = logs.find((log) => !log.isComplete) ?? null;
 
+  const cardClass = "rounded-xl border border-border bg-surface p-4";
+
   function renderPrimary() {
     if (editingLog) {
       return (
-        <>
+        <section className={cardClass}>
           <h2 className="text-sm font-medium text-muted">Editar registro</h2>
           <div className="mt-3">
             <SleepForm
@@ -189,15 +194,15 @@ export default function SleepPage() {
               onCancel={() => setEditingLog(null)}
             />
           </div>
-        </>
+        </section>
       );
     }
 
-    // A night is registered but not yet completed.
+    // A night is registered but not yet completed: keep the prompt visible.
     if (incomplete) {
       if (phase === "wake" || forceComplete) {
         return (
-          <>
+          <section className={cardClass}>
             <h2 className="text-sm font-medium text-muted">Completar noche</h2>
             <p className="mt-1 text-xs text-muted">
               Noche del {formatDateEs(incomplete.sleepDate)}. Marca cómo has dormido.
@@ -214,11 +219,11 @@ export default function SleepPage() {
                 onSubmit={(input, tagIds) => handleCompleteNight(incomplete.id, input, tagIds)}
               />
             </div>
-          </>
+          </section>
         );
       }
       return (
-        <>
+        <section className={cardClass}>
           <h2 className="text-sm font-medium text-muted">Noche registrada</h2>
           <p className="mt-1 text-sm text-muted">
             Has registrado la noche del {formatDateEs(incomplete.sleepDate)}. Cuando despiertes
@@ -231,68 +236,81 @@ export default function SleepPage() {
           >
             Completar ahora
           </button>
-        </>
+        </section>
       );
     }
 
-    // No pending night: bedtime → register; wake → register and complete now.
-    if (phase === "bedtime") {
+    // No pending night: the new-entry form is hidden behind a button.
+    if (showCreateForm || logs.length === 0) {
+      const onCancel = logs.length > 0 ? () => setShowCreateForm(false) : undefined;
+      if (phase === "bedtime") {
+        return (
+          <section className={cardClass}>
+            <h2 className="text-sm font-medium text-muted">Registrar noche</h2>
+            <p className="mt-1 text-xs text-muted">
+              Se guarda con la hora actual; por la mañana podrás marcar cómo has dormido.
+            </p>
+            <div className="mt-3">
+              <SleepForm
+                initial={{
+                  sleepDate: defaultSleepDate("bedtime"),
+                  bedtime: currentTime(),
+                  wakeTime: DEFAULT_WAKE_TIME,
+                  note: "",
+                  tagIds: [],
+                }}
+                showTags={false}
+                tags={tags}
+                onCreateTag={handleCreateTag}
+                submitLabel="Registrar noche"
+                submittingLabel="Registrando…"
+                onSubmit={(input) => handleRegisterNight(input)}
+                onCancel={onCancel}
+              />
+            </div>
+          </section>
+        );
+      }
       return (
-        <>
-          <h2 className="text-sm font-medium text-muted">Registrar noche</h2>
-          <p className="mt-1 text-xs text-muted">
-            Se guarda con la hora actual; por la mañana podrás marcar cómo has dormido.
-          </p>
+        <section className={cardClass}>
+          <h2 className="text-sm font-medium text-muted">¿Cómo has dormido?</h2>
           <div className="mt-3">
             <SleepForm
               initial={{
-                sleepDate: defaultSleepDate("bedtime"),
-                bedtime: currentTime(),
+                sleepDate: defaultSleepDate("wake"),
+                bedtime: "23:00",
                 wakeTime: DEFAULT_WAKE_TIME,
                 note: "",
                 tagIds: [],
               }}
-              showTags={false}
+              showTags
               tags={tags}
               onCreateTag={handleCreateTag}
-              submitLabel="Registrar noche"
+              submitLabel="Registrar"
               submittingLabel="Registrando…"
-              onSubmit={(input) => handleRegisterNight(input)}
+              onSubmit={handleCreateComplete}
+              onCancel={onCancel}
             />
           </div>
-        </>
+        </section>
       );
     }
 
     return (
-      <>
-        <h2 className="text-sm font-medium text-muted">¿Cómo has dormido?</h2>
-        <div className="mt-3">
-          <SleepForm
-            initial={{
-              sleepDate: defaultSleepDate("wake"),
-              bedtime: "23:00",
-              wakeTime: DEFAULT_WAKE_TIME,
-              note: "",
-              tagIds: [],
-            }}
-            showTags
-            tags={tags}
-            onCreateTag={handleCreateTag}
-            submitLabel="Registrar"
-            submittingLabel="Registrando…"
-            onSubmit={handleCreateComplete}
-          />
-        </div>
-      </>
+      <button
+        type="button"
+        onClick={() => setShowCreateForm(true)}
+        className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
+      >
+        <MoonStar aria-hidden className="size-4" />
+        Nuevo registro
+      </button>
     );
   }
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
-      <section className="rounded-xl border border-border bg-surface p-4">
-        {renderPrimary()}
-      </section>
+      {renderPrimary()}
 
       {logs.length === 0 ? (
         <EmptyState

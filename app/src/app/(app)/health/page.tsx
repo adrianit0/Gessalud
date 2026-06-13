@@ -1,6 +1,6 @@
 "use client";
 
-import { Heart, Pencil, Trash2 } from "lucide-react";
+import { Heart, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { WeightLineChart } from "@/components/charts/weight-line-chart";
@@ -37,6 +37,7 @@ export default function HealthPage() {
   const logs = sortLogs(weights.data ?? []);
   const heightCm = settings.data?.heightCm ?? null;
 
+  const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingLog, setEditingLog] = useState<WeightLog | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -45,6 +46,7 @@ export default function HealthPage() {
   async function handleAdd(input: WeightLogInput) {
     const created = await addWeightLog(input);
     weights.setData(sortLogs([created, ...(weights.data ?? [])]));
+    setShowCreateForm(false);
   }
 
   async function handleUpdate(input: WeightLogInput) {
@@ -120,12 +122,10 @@ export default function HealthPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
-      <section className="rounded-xl border border-border bg-surface p-4">
-        <h2 className="text-sm font-medium text-muted">
-          {editingLog ? "Editar registro" : "Registrar peso"}
-        </h2>
-        <div className="mt-3">
-          {editingLog ? (
+      {editingLog ? (
+        <section className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="text-sm font-medium text-muted">Editar registro</h2>
+          <div className="mt-3">
             <WeightForm
               key={editingLog.id}
               initial={{
@@ -138,15 +138,30 @@ export default function HealthPage() {
               onSubmit={handleUpdate}
               onCancel={() => setEditingLog(null)}
             />
-          ) : (
+          </div>
+        </section>
+      ) : showCreateForm || logs.length === 0 ? (
+        <section className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="text-sm font-medium text-muted">Registrar peso</h2>
+          <div className="mt-3">
             <WeightForm
               submitLabel="Registrar"
               submittingLabel="Registrando…"
               onSubmit={handleAdd}
+              onCancel={logs.length > 0 ? () => setShowCreateForm(false) : undefined}
             />
-          )}
-        </div>
-      </section>
+          </div>
+        </section>
+      ) : (
+        <button
+          type="button"
+          onClick={() => setShowCreateForm(true)}
+          className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
+        >
+          <Plus aria-hidden className="size-4" />
+          Nuevo registro
+        </button>
+      )}
 
       {logs.length > 0 && heightCm === null ? (
         <p className="rounded-xl border border-border bg-surface p-4 text-sm text-muted">
