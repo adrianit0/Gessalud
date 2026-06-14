@@ -64,7 +64,7 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 
 ## Tablas del dominio de Alimentación (It-5 creadas · It-6/It-7 planeadas)
 
-> It-5: `script-004.sql`, `script-005.sql` y `script-007.sql` (creados; los aplica el propietario). It-6: `script-006.sql` (creado). Pendiente: `script-008.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
+> It-5: `script-004.sql`, `script-005.sql` y `script-007.sql` (**aplicados 2026-06-14**). It-6: `script-006.sql` (**aplicado 2026-06-14**). Pendiente: `script-008.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
 
 | Tabla | Iteración | Propósito | Campos clave |
 |---|---|---|---|

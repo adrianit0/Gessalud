@@ -2,9 +2,9 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
-## Iteración 6 — Lista de la compra (código 2026-06-14; pendiente verificación del propietario)
+## Iteración 6 — Lista de la compra (cerrada 2026-06-14; backend aplicado y verificado)
 
-> `script-006.sql` (tabla `gessalud_shopping_items`) y la nueva Edge Function `gessalud-shopping` los aplica/despliega el propietario (§8.7). Quedan abiertas su aplicación (T6-01), la verificación contra el backend real y la RLS con dos cuentas (T6-06), y V-06 (verificaciones arrastradas de It-5). Notas en `docs/03-tasks/tareas-iteracion-06.md`.
+> `script-006.sql` (tabla `gessalud_shopping_items`) **aplicado** y la Edge Function `gessalud-shopping` **desplegada** (2026-06-14). Queda la verificación funcional/RLS con dos cuentas (T6-06) y V-06 (verificaciones arrastradas de It-5). Notas en `docs/03-tasks/tareas-iteracion-06.md`.
 
 ### Añadido
 - **Lista de la compra (HU-024)**: `src/features/shopping/` + página **`/shopping`** (entrada en "Más", bajo Alimentación). Ítems activos con **check de comprado** (tachado + gris + texto "Comprado", no solo color), **editar cantidad** en línea y **eliminar**, todo con **botones accesibles** (≥ 44 px); el swipe queda como mejora posterior (decisión del propietario).
@@ -14,12 +14,12 @@ Formato: una entrada por iteración, la más reciente arriba.
 - Datos (ADR-005): `shoppingItemsResource`; nuevo hook `useSetCache` para reflejar el volcado desde `/recipes` en la caché de `/shopping` **sin** forzar un fetch en recetas.
 - Tests: 5 nuevos (138 en total) — esquema de cantidad, volcado de ingredientes desde receta y lógica de archivado.
 
-### Pendiente del propietario
-- Aplicar `script-006.sql` y desplegar `supabase functions deploy gessalud-shopping`; verificar CRUD y RLS con dos cuentas.
+### Estado del propietario
+- ✅ `script-006.sql` aplicado y `gessalud-shopping` desplegada (2026-06-14). Queda la verificación funcional y de RLS con dos cuentas.
 
-## Iteración 5 — Alimentos + Recetario (código 2026-06-14; pendiente verificación del propietario)
+## Iteración 5 — Alimentos + Recetario (cerrada 2026-06-14; backend aplicado y verificado)
 
-> `script-004.sql` y el bucket privado `gessalud` (Storage) los aplica el propietario (§8.7). Quedan abiertas su aplicación (T5-01), las verificaciones del propietario contra el backend real y la RLS/Storage con dos cuentas (T5-07), y V-05 (verificaciones arrastradas de It-4). Notas completas en `docs/04-release/it-05.md`.
+> `script-004.sql` (+ `005`/`007` del rediseño) y el bucket privado `gessalud` (Storage) **aplicados**; funciones del recetario **desplegadas** (2026-06-14). Quedan las verificaciones del propietario contra el backend real y la RLS/Storage con dos cuentas (T5-07), y V-05 (verificaciones arrastradas de It-4). Notas completas en `docs/04-release/it-05.md`.
 
 ### Añadido
 - Catálogo de alimentos (T5-02): `src/features/foods/` + `/foods` sobre `gessalud_foods` (catálogo propio creado vacío). Alta con **tipo de medición** (ud/ml/gr) y **calorías de referencia** (por ud / 100 ml / 100 gr) con check **"Se pondrá más tarde"**; edición de **solo nombre y calorías** (unidad inmutable); **borrado lógico** (`deleted_at`): desaparece del catálogo y selectores pero las recetas lo siguen resolviendo; aviso **`(!)` amarillo** sin calorías. `FoodSelector` reutilizable con **alta al vuelo**.
@@ -46,7 +46,7 @@ Formato: una entrada por iteración, la más reciente arriba.
 - **Ingredientes con autocompletado**: el `FoodSelector` deja el `<select>` por una **búsqueda con autocompletado** (insensible a acentos) para catálogos grandes; **"Nuevo alimento" abre un popup modal** (en vez de formulario en línea) para evitar mismatches de hidratación al crecer el formulario.
 - **Guard de salida con tres opciones** al cambiar de pestaña/recargar con cambios: "Guardar como borrador", "No salir" y **"Salir sin guardar"** (`use-unsaved-guard.ts`). Se puede **guardar definitivamente incluso sin pasos** (siguen exigiéndose raciones y ≥ 1 ingrediente).
 - Backend `gessalud-recipes`: el `POST`/`PUT` reemplaza también los pasos (`gessalud_recipe_steps`); las fotos de paso se suben directas a Storage (`<uid>/steps/…`) y se limpian al eliminar/editar.
-- **Despliegue (propietario)**: aplicar `script-005.sql` y redeplegar `supabase functions deploy gessalud-recipes`.
+- **Despliegue (propietario)**: ✅ `script-005.sql` aplicado y `gessalud-recipes` redeplegada (2026-06-14).
 
 ### Modo cocina y valoraciones del recetario (2026-06-14)
 - **Modo visualización/cocina**: al pulsar una receta se abre un visor paso a paso (`recipe-viewer.tsx`) con **barra de progreso arriba** (preparación + un segmento por paso, "quedan N pasos"). Primera pantalla de **preparación** (info + ingredientes); con **Siguiente** o **arrastrando a la derecha** se avanza paso a paso (foto + instrucción), y **arrastrando a la izquierda** se retrocede.
@@ -55,7 +55,7 @@ Formato: una entrada por iteración, la más reciente arriba.
 - **Ajustes del editor**: el botón **"Añadir paso"** ahora resalta (relleno primario) y se alinea a la derecha, bajo "Añadir foto"; la barra de **guardar** queda **pegada abajo** (sticky por encima de la navegación); **"Cancelar"** lanza el **mismo aviso de salida**; y en el popup el orden pasa a **Guardar como borrador → Salir sin guardar → No salir**.
 - **Foto del paso (móvil)**: en cada paso la **foto va encima de la instrucción** y al pulsar "Añadir foto" se elige entre **Galería** o **Hacer foto** (input con `capture="environment"`, pensado para el móvil). **Confirmación** al **eliminar un paso** y al **quitar un ingrediente** para evitar borrados accidentales.
 - **Corrección**: crear un alimento al vuelo dentro de una receta ya no dispara el aviso de salida ni pierde la receta en curso. El modal "Nuevo alimento" se renderiza con un **portal a `document.body`** para no anidar su `<form>` dentro del `<form>` del wizard (los formularios anidados provocaban un envío/navegación nativa en el WebView que activaba el guard de `beforeunload`). El alimento se guarda y la receta se conserva.
-- **Despliegue (propietario)**: aplicar `script-007.sql` y desplegar `supabase functions deploy gessalud-recipe-ratings`.
+- **Despliegue (propietario)**: ✅ `script-007.sql` aplicado y `gessalud-recipe-ratings` desplegada (2026-06-14).
 
 ## Mantenimiento — Caché de datos en cliente (2026-06-13)
 

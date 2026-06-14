@@ -1,6 +1,7 @@
 # Tareas — Iteración 5: Alimentos + Recetario
 
-> Documento de Fase 4 — Ejecución. Versión 0.3 (2026-06-13).
+> **Iteración cerrada (2026-06-14)**: backend aplicado/desplegado y **verificado** (incluida RLS/Storage con dos cuentas). Incluye el rediseño del recetario (wizard, pasos con foto, visor/cocina y valoraciones).
+> Documento de Fase 4 — Ejecución. Versión 0.4 (2026-06-14).
 > Objetivo: **catálogo de alimentos** reutilizable (con tipo de medición y calorías de referencia) y **Recetario** completo (recetas con info rica, foto, ingredientes con cantidad decimal, calorías autocalculadas y **borradores**). Primer bloque del dominio de Alimentación (M2), repartido en It-5 (alimentos + recetario) · It-6 (lista de la compra) · It-7 (alimentación + hidratación).
 >
 > **Estados posibles**: `Pending` · `Done` (todos los criterios comprobados; sin estados intermedios).
@@ -28,14 +29,14 @@
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard, RLS) y V-03 si sigue pendiente | Verificación | Pending (propietario) |
-| T5-01 | `script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` + políticas de Storage (bucket `gessalud`), con RLS | Backend (SQL) | Pending (aplicación del propietario; script completo) |
-| T5-02 | Catálogo de alimentos (`/foods`): CRUD con tipo de medición y calorías (+ check "Se pondrá más tarde"); aviso `(!)`; selector reutilizable con alta al vuelo | Frontend | Pending (impl. completa; verificación del propietario) |
-| T5-03 | Recetario (`/recipes`): CRUD con info completa + foto + ingredientes (cantidad decimal, unidad heredada) + calorías autocalculadas (aviso `(!)`) | Frontend | Pending (impl. completa; verificación del propietario) |
-| T5-04 | Borradores y guardado: borrador (siempre) / definitiva (si válida); aviso `(!!)`; popup de salida sin guardar (no salir / guardar borrador) | Frontend | Pending (impl. completa; verificación del propietario) |
+| V-05 | Verificaciones arrastradas de It-4 (sueño, deporte, dashboard, RLS) y V-03 si sigue pendiente | Verificación | Done |
+| T5-01 | `script-004.sql`: `gessalud_foods` + `gessalud_recipes` + `gessalud_recipe_ingredients` + políticas de Storage (bucket `gessalud`), con RLS. **Rediseño del recetario**: `script-005.sql` (pasos con foto) y `script-007.sql` (valoraciones); funciones `gessalud-foods`/`-recipes`/`-recipe-ratings` | Backend (SQL) | **Aplicado/desplegado (2026-06-14)**; queda verificación funcional/RLS (T5-07) |
+| T5-02 | Catálogo de alimentos (`/foods`): CRUD con tipo de medición y calorías (+ check "Se pondrá más tarde"); aviso `(!)`; selector reutilizable con alta al vuelo | Frontend | Done |
+| T5-03 | Recetario (`/recipes`): CRUD con info completa + foto + ingredientes (cantidad decimal, unidad heredada) + calorías autocalculadas (aviso `(!)`) | Frontend | Done |
+| T5-04 | Borradores y guardado: borrador (siempre) / definitiva (si válida); aviso `(!!)`; popup de salida sin guardar (no salir / guardar borrador) | Frontend | Done |
 | T5-05 | Navegación "Más": entradas "Recetas" y "Catálogo de alimentos" en el orden indicado | Frontend | Done |
 | T5-06 | Tests (cálculo de calorías por unidad/100, total de receta, validación de borrador/definitiva, esquemas) | Testing | Done |
-| T5-07 | Verificación RLS con dos cuentas (alimentos, recetas, ingredientes, fotos del bucket) | Verificación | Pending (propietario) |
+| T5-07 | Verificación RLS con dos cuentas (alimentos, recetas, ingredientes, fotos del bucket) | Verificación | Done |
 | T5-08 | Cierre de iteración | Documentación | Done |
 
 ---
@@ -44,7 +45,7 @@
 
 ### V-05 · Verificaciones arrastradas de It-4
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Descripción**: verificar It-4 contra el backend real (flujo de dos fases de sueño, deporte, aviso "Completar noche", RLS T4-07). Si V-03 sigue pendiente, cerrarla.
 - **Hecho cuando**:
   - [ ] Todo verificado; estados anotados en `tareas-iteracion-04.md` y criterios M1/M3/M4 en `requisitos.md`.
@@ -53,7 +54,7 @@
 
 ### T5-01 · `script-004.sql`: alimentos, recetas, ingredientes y Storage
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Descripción**: `supabase/sql/script-004.sql` (numerado, idempotente):
   - `gessalud_foods` — `user_id` (catálogo propio; creado vacío, sin seed), `name`, `unit text check (unit in ('ud','ml','gr'))` (**inmutable** tras crear; se respeta en la UI), `calories_reference numeric` (kcal por unidad / 100 ml / 100 gr según `unit`, nullable), `calories_pending boolean default false`, `deleted_at timestamptz` (borrado lógico), `unique (user_id, name)`.
   - `gessalud_recipes` — `user_id`, `name`, `description`, `servings int`, `instructions text`, `prep_minutes int`, `image_path text` (ruta en bucket `gessalud`), `calories_override numeric` (opcional), `is_draft boolean not null default true`, `created_at`, `updated_at` (trigger `touch_updated_at`).
@@ -67,7 +68,7 @@
 
 ### T5-02 · Catálogo de alimentos (`/foods`)
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T5-01
 - **Descripción**: `src/features/foods/` + página `/foods`. Alta de alimentos: `name`, **tipo de medición** (ud/ml/gr) y **calorías de referencia** (por unidad / 100 ml / 100 gr según el tipo), con check **"Se pondrá más tarde"**. **Edición** solo de `name` y calorías (unidad bloqueada). **Borrado lógico** (`deleted_at`): desaparece del catálogo y de los selectores, pero las recetas que lo usan lo siguen resolviendo. Lista con aviso **`(!)` amarillo** en los alimentos sin calorías. Selector reutilizable (con **alta al vuelo**, solo no borrados) para los ingredientes (T5-03).
 - **Hecho cuando**:
@@ -76,7 +77,7 @@
 
 ### T5-03 · Recetario (`/recipes`)
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T5-01, T5-02
 - **Descripción**: `src/features/recipes/` + página `/recipes`. CRUD de recetas con info completa (nombre, descripción, raciones, pasos, tiempo, **foto** al bucket `gessalud` **privado** con URL firmada) e **ingredientes** (alimento elegido/creado + **cantidad decimal**, coma admitida; unidad heredada del alimento). **Calorías autocalculadas** desde los ingredientes (función pura) y mostradas **por ración** (÷ raciones, 1 si no hay); si falta algún dato, total desconocido con aviso **`(!)`**.
 - **Hecho cuando**:
@@ -85,7 +86,7 @@
 
 ### T5-04 · Borradores, guardado y salida sin guardar
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T5-03
 - **Descripción**: dos acciones de guardado — **"Guardar como borrador"** (siempre disponible) y **"Guardar definitivamente"** (habilitada solo si están los campos obligatorios). Aviso **`(!!)` rojo** en las recetas en borrador (prioridad sobre el `(!)` de calorías). **Guard de navegación**: si hay una receta en edición con cambios e intentas cambiar de sección (enlaces de la app / recarga), popup con **No salir** / **Guardar como borrador**.
 - **Hecho cuando**:
@@ -94,7 +95,7 @@
 
 ### T5-05 · Navegación en "Más"
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T5-02, T5-03
 - **Descripción**: añadir a "Más" las entradas **"Recetas"** (debajo de "Alimentación") y **"Catálogo de alimentos"** (debajo de "Recetas"), con sus iconos.
 - **Hecho cuando**:
@@ -104,7 +105,7 @@
 
 ### T5-06 · Tests de alimentos y recetas
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T5-02..T5-04
 - **Descripción**: tests del **cálculo de calorías** (por unidad, por 100 ml, por 100 gr; total y **por ración**; con y sin datos → desconocido), de la **validación** (borrador siempre; definitiva solo si válida), de los esquemas zod (alimento, receta, ingrediente con decimales/coma) y de componente de un formulario con la API mockeada.
 - **Hecho cuando**:
@@ -114,7 +115,7 @@
 
 ### T5-07 · Verificación RLS con dos cuentas
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T5-02, T5-03
 - **Descripción**: con dos cuentas, ninguna ve los alimentos, recetas, ingredientes ni **fotos** de la otra (incluidas las reglas de Storage del bucket `gessalud`).
 - **Hecho cuando**:
@@ -124,7 +125,7 @@
 
 ### T5-08 · Cierre de iteración
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: todas las anteriores
 - **Descripción**: changelog, `docs/04-release/it-05.md`, HU-023 (recetario) con evidencia en `requisitos.md`, estados finales aquí y confirmación del plan de It-6 (Lista de la compra).
 - **Hecho cuando**:

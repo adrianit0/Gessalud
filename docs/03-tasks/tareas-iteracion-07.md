@@ -1,6 +1,6 @@
 # Tareas — Iteración 7: Alimentación + Hidratación
 
-> Documento de Fase 4 — Ejecución. Versión 0.1 (2026-06-13).
+> Documento de Fase 4 — Ejecución. Versión 0.2 (2026-06-14).
 > Objetivo de la iteración: cerrar el dominio de Alimentación con **Alimentación** (HU-020) e **Hidratación** (HU-025).
 > - **Alimentación**: registrar qué se ha comido eligiendo una **receta** del recetario, o un **alimento** del catálogo, o una entrada libre con **calorías aproximadas**; con tipo de comida y fecha; historial por día.
 > - **Hidratación** (solo agua): configurar **objetivo de agua diario** y **tamaño de vaso** (250/330/500 ml); la pantalla muestra tantos vasos vacíos como hagan falta para el objetivo; **"Beber"** marca un vaso como bebido (icono azul); el contador **se reinicia cada día**.
@@ -9,17 +9,25 @@
 > **Estados posibles**: `Pending` · `Done` (todos los criterios comprobados; sin estados intermedios).
 > Recordatorio §8.7: el desarrollo no se conecta a Supabase; toda verificación contra el backend real la ejecuta el propietario.
 >
-> **Depende de It-5/It-6**: alimentos y recetas ya cerrados (Alimentación los reutiliza).
-> **SQL**: requiere **`script-006.sql`** (lo aplica el propietario): ampliar `gessalud_food_logs` (enlace a receta/alimento + calorías) y crear `gessalud_hydration_settings` + `gessalud_hydration_logs`, con RLS.
+> **Depende de It-5/It-6**: alimentos y recetas ya cerrados (Alimentación los reutiliza). Backend de It-5/It-6 **aplicado y desplegado** (2026-06-14): scripts `004`–`007` ejecutados y funciones `gessalud-foods`/`-recipes`/`-shopping`/`-recipe-ratings` desplegadas; queda la verificación funcional/RLS del propietario (V-06/V-07).
+> **SQL**: requiere **`script-008.sql`** (lo aplica el propietario): ampliar `gessalud_food_logs` (enlace a receta/alimento + calorías) y crear `gessalud_hydration_settings` + `gessalud_hydration_logs`, con RLS. (Numeración real: `005` = pasos de receta, `006` = lista de la compra, `007` = valoraciones de receta; por eso It-7 usa `008`.)
+> **Edge Functions nuevas (ADR-006)**: `gessalud-food-logs`, `gessalud-hydration-settings` y `gessalud-hydration-logs` (una por recurso). Recursos nuevos como descriptores en `resources.ts`.
 >
 > **Convención de datos (ADR-005)**: comidas e hidratación usan la caché compartida (`useResource` + `useRegisterPageRefresh`); el contador de vasos y el alta de comidas actualizan la caché con `setData`. La tarjeta del dashboard lee de la misma caché.
+
+## Decisiones del propietario (confirmadas 2026-06-14)
+
+- **D7-1 · Comida desde alimento del catálogo** → **Cantidad × referencia**. Se captura la **cantidad** (en la unidad del alimento, ud/ml/gr) y las calorías se calculan con `calories_reference` (reutiliza `features/foods/calories.ts`). `gessalud_food_logs` guarda **`quantity numeric`** y **`unit`** (heredada del alimento) además de las **calorías calculadas** (instantánea).
+- **D7-2 · Comida desde receta** → **Por nº de raciones** consumidas: se elige cuántas raciones y se multiplica por las kcal/ración. Las calorías se guardan como **instantánea** en el registro (no se recalculan si la receta cambia o se borra). Se almacena también el **nº de raciones** consumidas.
+- **D7-3 · Entrada libre** → **Calorías opcionales** (`calories` nullable). Si faltan, la comida queda con calorías desconocidas (aviso, sin bloquear el alta; CU-01 < 30 s).
+- **D7-4 · Hidratación sin configurar** → **Defaults editables** (objetivo **2000 ml**, vaso **250 ml**); el usuario puede pulsar "Beber" desde el primer día. La configuración sobrescribe los defaults.
 
 ## Resumen de estado
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-07 | Verificaciones arrastradas de It-6 (lista de la compra, RLS) | Verificación | Pending |
-| T7-01 | `script-006.sql`: `gessalud_food_logs` (recipe_id/food_id/calories) + `gessalud_hydration_settings` + `gessalud_hydration_logs` (RLS) | Backend (SQL) | Pending |
+| V-06/V-07 | Verificación funcional/RLS del propietario de It-5 e It-6 (recetario, valoraciones, lista de la compra) | Verificación | **Done (verificado 2026-06-14)** — It-5 e It-6 cerradas |
+| T7-01 | `script-008.sql`: `gessalud_food_logs` (recipe_id/food_id/calories) + `gessalud_hydration_settings` + `gessalud_hydration_logs` (RLS) + funciones `gessalud-food-logs`/`-hydration-settings`/`-hydration-logs` | Backend (SQL + functions) | Pending |
 | T7-02 | Alimentación: registrar comida (receta / alimento / libre + calorías), tipo y fecha; CRUD e historial por día | Frontend | Pending |
 | T7-03 | Dashboard: tarjeta de alimentación (última comida / calorías de hoy) | Frontend | Pending |
 | T7-04 | Hidratación: configuración (objetivo diario + tamaño de vaso 250/330/500 ml) | Frontend | Pending |
@@ -32,27 +40,28 @@
 
 ## Verificación (propietario)
 
-### V-07 · Verificaciones arrastradas de It-6
+### V-06/V-07 · Verificación funcional/RLS de It-5 e It-6
 
 - **Estado**: `Pending`
 - **Depende de**: —
-- **Descripción**: verificación del propietario del código de It-6 (`script-005.sql` aplicado): "Enviar a comprar", gestos de la lista, "Compra completa" y RLS.
+- **Contexto**: el backend de It-5/It-6 está **aplicado y desplegado** (scripts `004`–`007`; funciones `gessalud-foods`/`-recipes`/`-shopping`/`-recipe-ratings`). Queda la verificación del propietario contra el backend real.
+- **Descripción**: comprobar el recetario (wizard, pasos con foto, visor/cocina y valoraciones), la lista de la compra ("Enviar a comprar" con fusión, editar/eliminar, "Compra completa") y la **RLS con dos cuentas** (alimentos, recetas, ingredientes, pasos, valoraciones, ítems de compra y fotos del bucket).
 - **Hecho cuando**:
-  - [ ] Todo verificado; resultados anotados en `tareas-iteracion-06.md` e It-6 cerrada.
+  - [ ] Todo verificado; resultados anotados en `tareas-iteracion-05.md`/`-06.md` e It-5/It-6 cerradas.
 
 ## Backend (SQL)
 
-### T7-01 · `script-006.sql`: alimentación e hidratación
+### T7-01 · `script-008.sql` + funciones: alimentación e hidratación
 
 - **Estado**: `Pending`
 - **Depende de**: —
-- **Descripción**: preparar `supabase/sql/script-006.sql` (numerado; idempotente):
-  - `gessalud_food_logs`: añadir `recipe_id` (FK `gessalud_recipes`, nullable), `food_id` (FK `gessalud_foods`, nullable) y `calories int` (nullable). Una comida referencia una receta **o** un alimento **o** una descripción libre; `meal_type`, `eaten_at` (solo fecha al mediodía local, como en deporte) y `note` se conservan. Las columnas no usadas de It-2 (hunger/satiety/anxiety/screen_time y la N:M de grupos) quedan aparcadas.
+- **Descripción**: preparar `supabase/sql/script-008.sql` (numerado; idempotente):
+  - `gessalud_food_logs`: añadir `recipe_id` (FK `gessalud_recipes`, nullable), `food_id` (FK `gessalud_foods`, nullable), `calories int` (nullable, **instantánea** calculada/escrita al registrar), `quantity numeric` (nullable; cantidad del alimento — D7-1) y `unit text` (nullable, `ud`/`ml`/`gr`) y `servings numeric` (nullable; nº de raciones de la receta — D7-2). Una comida referencia una receta **o** un alimento **o** una descripción libre (**check de fuente única**: a lo sumo uno de `recipe_id`/`food_id`); `meal_type`, `eaten_at` (solo fecha al mediodía local, como en deporte) y `note` se conservan. Las columnas no usadas de It-2 (hunger/satiety/anxiety/screen_time y la N:M de grupos) quedan aparcadas.
   - `gessalud_hydration_settings`: `user_id` (PK), `daily_goal_ml int`, `glass_size_ml int check (glass_size_ml in (250,330,500))`, `updated_at` (trigger `touch_updated_at`).
   - `gessalud_hydration_logs`: `user_id`, `day date`, `glasses int` (PK `(user_id, day)`); el día actual = fila de hoy (0 si no existe), de modo que el contador se reinicia solo al cambiar de día.
-  - RLS "solo propietario" en todas; sin política de delete en settings (cascada al borrar cuenta).
+  - RLS "solo propietario" en todas; sin política de delete en settings (cascada al borrar cuenta). Para `gessalud_food_logs`, un **check de fuente única** (a lo sumo una de `recipe_id`/`food_id`; el resto es entrada libre). Los detalles de `quantity`/`unit` y de la instantánea de calorías dependen de **D7-1/D7-2/D7-3**.
 - **Hecho cuando**:
-  - [ ] `script-006.sql` revisado y **aplicado por el propietario**.
+  - [ ] `script-008.sql` revisado y **aplicado por el propietario**; funciones `gessalud-food-logs`, `gessalud-hydration-settings` y `gessalud-hydration-logs` **desplegadas**.
 
 ## Frontend
 
@@ -60,7 +69,7 @@
 
 - **Estado**: `Pending`
 - **Depende de**: T7-01
-- **Descripción**: en `src/features/food/` y la página `/food`, registrar una comida eligiendo: una **receta** del recetario (**solo recetas finalizadas; los borradores no se muestran**), **o** un **alimento** del catálogo, **o** una entrada libre con **calorías aproximadas**; con `meal_type` (desayuno/comida/cena/tentempié/otro), fecha y nota. CRUD e **historial por día**.
+- **Descripción**: en `src/features/food/` y la página `/food`, registrar una comida eligiendo: una **receta** del recetario (**solo recetas finalizadas, `!isDraft`; los borradores no se muestran**), **o** un **alimento** del catálogo (no borrado), **o** una entrada libre con **calorías aproximadas**; con `meal_type` (desayuno/comida/cena/tentempié/otro), fecha (al mediodía local, como deporte) y nota. CRUD e **historial por día**. El tratamiento de calorías/cantidad de cada modalidad sigue **D7-1/D7-2/D7-3**.
 - **Hecho cuando**:
   - [ ] Alta, edición, borrado e historial por día funcionan contra el backend real con las tres modalidades (receta / alimento / libre+calorías) (verificación del propietario).
   - [ ] Formulario completable en < 30 s con campos mínimos (CU-01); checks de calidad limpios.
@@ -78,9 +87,11 @@
 
 - **Estado**: `Pending`
 - **Depende de**: T7-01
-- **Descripción**: en `src/features/hydration/` y la página `/hydration` (entrada en "Más"), configurar el **objetivo de agua diario** y el **tamaño de vaso** (250/330/500 ml) sobre `gessalud_hydration_settings`.
+- **Descripción**: en `src/features/hydration/` y la página `/hydration` (entrada en "Más"), configurar el **objetivo de agua diario** y el **tamaño de vaso** (250/330/500 ml) sobre `gessalud_hydration_settings`. Comportamiento sin configurar según **D7-4**.
+- **Navegación (corrección de arrastre)**: al añadir `/hydration` (y `/food`) a "Más", **corregir `moreSection` en `bottom-nav.tsx`**, que hoy no incluye `/recipes`, `/foods`, `/shopping` ni `/hydration`, por lo que la pestaña "Más" no se resalta en esas páginas.
 - **Hecho cuando**:
   - [ ] La configuración se guarda y se recupera contra el backend real (verificación del propietario); checks de calidad limpios.
+  - [ ] La pestaña "Más" se resalta en `/food`, `/recipes`, `/foods`, `/shopping` e `/hydration`.
 
 ### T7-05 · Hidratación: vasos del día
 

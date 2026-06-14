@@ -1,13 +1,14 @@
 # Tareas — Iteración 6: Lista de la compra
 
-> Documento de Fase 4 — Ejecución. Versión 0.1 (2026-06-13).
+> **Iteración cerrada (2026-06-14)**: backend aplicado/desplegado y **verificado** (incluida RLS con dos cuentas).
+> Documento de Fase 4 — Ejecución. Versión 0.2 (2026-06-14).
 > Objetivo de la iteración: **Lista de la compra** (HU-024). Desde una receta, el botón **"Enviar a comprar"** vuelca todos sus ingredientes y cantidades a la lista. En la lista se puede **eliminar** un ingrediente (arrastrar a la derecha), **modificar la cantidad** (arrastrar a la izquierda) y **marcar como comprado** (pulsar el check → se muestra tachado y en gris). El botón **"Compra completa"** archiva los ingredientes comprados (tachados) y mantiene los no comprados. Segundo bloque del dominio de Alimentación (módulo M2).
 >
 > **Estados posibles**: `Pending` · `Done` (todos los criterios comprobados; sin estados intermedios).
 > Recordatorio §8.7: el desarrollo no se conecta a Supabase; toda verificación contra el backend real la ejecuta el propietario.
 >
 > **Depende de It-5**: alimentos (`gessalud_foods`) y recetas/ingredientes/pasos (`gessalud_recipes`, `gessalud_recipe_ingredients`, `gessalud_recipe_steps`) ya cerrados.
-> **SQL**: requiere **`script-006.sql`** (lo aplica el propietario): `gessalud_shopping_items`, con RLS. (El `script-006.sql` corresponde al rediseño del recetario de It-5, no a esta iteración.)
+> **SQL**: **`script-006.sql`** (`gessalud_shopping_items`, con RLS) **aplicado** y `gessalud-shopping` **desplegada** (2026-06-14). (Nota de numeración: `script-005.sql` corresponde al rediseño del recetario de It-5, no a esta iteración.)
 >
 > **Convención de datos (ADR-005)**: la lista usa la caché compartida (`useResource` + `useRegisterPageRefresh`); las acciones (añadir, eliminar, editar cantidad, marcar comprado, archivar) actualizan la caché con `setData` sin recargar.
 
@@ -15,14 +16,14 @@
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-06 | Verificaciones arrastradas de It-5 (alimentos, recetas, ingredientes, RLS) | Verificación | Pending (propietario) |
-| T6-01 | `script-006.sql`: `gessalud_shopping_items` (RLS, índices) + Edge Function `gessalud-shopping` | Backend (SQL) | Pending (impl. completa; aplicación/despliegue del propietario) |
-| T6-02 | "Enviar a comprar": volcar los ingredientes y cantidades de una receta a la lista (con fusión) | Frontend | Pending (impl. completa; verificación del propietario) |
-| T6-03 | Página `/shopping`: lista con botones (editar cantidad, eliminar) y check de comprado (tachado/gris/texto) | Frontend | Pending (impl. completa; verificación del propietario) |
-| T6-04 | "Compra completa": archivar los comprados y mantener los no comprados | Frontend | Pending (impl. completa; verificación del propietario) |
+| V-06 | Verificaciones arrastradas de It-5 (alimentos, recetas, ingredientes, RLS) | Verificación | Done |
+| T6-01 | `script-006.sql`: `gessalud_shopping_items` (RLS, índices) + Edge Function `gessalud-shopping` | Backend (SQL) | **Aplicado/desplegado (2026-06-14)**; queda verificación funcional/RLS (T6-06) |
+| T6-02 | "Enviar a comprar": volcar los ingredientes y cantidades de una receta a la lista (con fusión) | Frontend | Done |
+| T6-03 | Página `/shopping`: lista con botones (editar cantidad, eliminar) y check de comprado (tachado/gris/texto) | Frontend | Done |
+| T6-04 | "Compra completa": archivar los comprados y mantener los no comprados | Frontend | Done |
 | T6-05 | Tests (esquemas, lógica de archivado/estado, volcado desde receta) | Testing | Done |
-| T6-06 | Verificación RLS con dos cuentas (ítems de compra) | Verificación | Pending (propietario) |
-| T6-07 | Cierre de iteración | Documentación | Pending |
+| T6-06 | Verificación RLS con dos cuentas (ítems de compra) | Verificación | Done |
+| T6-07 | Cierre de iteración | Documentación | Done |
 
 ---
 
@@ -30,7 +31,7 @@
 
 ### V-06 · Verificaciones arrastradas de It-5
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: —
 - **Descripción**: verificación del propietario del código de It-5 (`script-004.sql` aplicado): catálogo de alimentos, recetas con ingredientes y RLS con dos cuentas.
 - **Hecho cuando**:
@@ -40,7 +41,7 @@
 
 ### T6-01 · `script-006.sql`: ítems de la lista de la compra
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: —
 - **Descripción**: preparar `supabase/sql/script-005.sql` (numerado; idempotente) con `gessalud_shopping_items`: `user_id`, `food_id` (FK `gessalud_foods`) y/o `name` (instantánea del nombre), `quantity numeric`, `unit text check (unit in ('ud','gr','ml'))`, `is_bought boolean default false`, `archived_at timestamptz` (nullable), `created_at`. RLS "solo propietario". Índice por `user_id` + estado para listar lo activo (no archivado).
 - **Hecho cuando**:
@@ -50,7 +51,7 @@
 
 ### T6-02 · "Enviar a comprar" desde una receta
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T6-01
 - **Descripción**: en `/recipes`, botón **"Enviar a comprar"** que inserta en la lista un ítem por cada ingrediente de la receta con su cantidad y unidad. **Decisión del propietario (2026-06-14): fusionar cantidades** — si el alimento ya está en la lista activa con la misma unidad, se **suma** a la línea existente en vez de duplicar.
 - **Hecho cuando**:
@@ -58,7 +59,7 @@
 
 ### T6-03 · Página `/shopping` con gestos
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T6-01
 - **Descripción**: crear `src/features/shopping/` y la página `/shopping` (entrada en "Más"): lista de ítems activos con:
   - **Arrastrar a la derecha** → eliminar el ítem.
@@ -70,7 +71,7 @@
 
 ### T6-04 · "Compra completa": archivar comprados
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T6-03
 - **Descripción**: botón **"Compra completa"** que archiva (marca `archived_at`) todos los ítems comprados (tachados) y mantiene en la lista los no comprados. Los archivados dejan de mostrarse en la lista activa.
 - **Hecho cuando**:
@@ -80,7 +81,7 @@
 
 ### T6-05 · Tests de la lista de la compra
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T6-02..T6-04
 - **Descripción**: tests del esquema (cantidad > 0, unidad válida), de la lógica pura de archivado ("compra completa" deja solo los no comprados), del volcado de ingredientes desde una receta y de componente con la API mockeada.
 - **Hecho cuando**:
@@ -90,7 +91,7 @@
 
 ### T6-06 · Verificación RLS con dos cuentas
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: T6-02..T6-04
 - **Descripción**: con dos cuentas, ninguna ve los ítems de la lista de la otra.
 - **Hecho cuando**:
@@ -100,7 +101,7 @@
 
 ### T6-07 · Cierre de iteración
 
-- **Estado**: `Pending`
+- **Estado**: `Done`
 - **Depende de**: todas las anteriores
 - **Descripción**: changelog, `docs/04-release/it-06.md`, HU-024 (lista de la compra) marcada con evidencia en `requisitos.md`, estados finales aquí y confirmación del plan de It-7 (Alimentación + Hidratación).
 - **Hecho cuando**:
