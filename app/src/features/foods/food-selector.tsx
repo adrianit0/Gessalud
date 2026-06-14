@@ -2,6 +2,7 @@
 
 import { ChevronDown, Plus, X } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Food } from "@/features/foods/api";
 import { FoodForm } from "@/features/foods/food-form";
 import type { FoodInput } from "@/features/foods/schemas";
@@ -161,24 +162,31 @@ export function FoodSelector({
       </div>
       {error ? <p className="text-sm text-danger">{error}</p> : null}
 
-      {showNew ? (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Nuevo alimento"
-          className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 p-4 sm:items-center"
-        >
-          <div className="w-full max-w-md rounded-xl border border-border bg-surface p-5">
-            <p className="mb-3 text-base font-semibold">Nuevo alimento</p>
-            <FoodForm
-              submitLabel="Crear alimento"
-              submittingLabel="Creando…"
-              onSubmit={handleCreate}
-              onCancel={() => setShowNew(false)}
-            />
-          </div>
-        </div>
-      ) : null}
+      {/* Rendered through a portal to document.body so the food form's <form>
+          is not nested inside the recipe wizard's <form> (nested forms trigger
+          a native submit/navigation in the WebView, tripping the leave guard
+          and wiping the recipe in progress). */}
+      {showNew && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Nuevo alimento"
+              className="fixed inset-0 z-30 flex items-end justify-center bg-black/50 p-4 sm:items-center"
+            >
+              <div className="w-full max-w-md rounded-xl border border-border bg-surface p-5">
+                <p className="mb-3 text-base font-semibold">Nuevo alimento</p>
+                <FoodForm
+                  submitLabel="Crear alimento"
+                  submittingLabel="Creando…"
+                  onSubmit={handleCreate}
+                  onCancel={() => setShowNew(false)}
+                />
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

@@ -1,6 +1,15 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ImagePlus, Plus, Trash2, X } from "lucide-react";
+import {
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Image as ImageIcon,
+  ImagePlus,
+  Plus,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { FormField } from "@/components/form-field";
 import { fieldErrors } from "@/features/auth/schemas";
@@ -135,7 +144,6 @@ export function RecipeWizard({
   const [submitting, setSubmitting] = useState<"draft" | "final" | null>(null);
   // "Cancelar" reuses the same leave dialog so an accidental tap can't discard.
   const [confirmCancel, setConfirmCancel] = useState(false);
-  const stepFileRef = useRef<HTMLInputElement>(null);
 
   const baseline = useMemo(() => serialize(initial ?? emptyRecipeWizardValues()), [initial]);
   const dirty = serialize(values) !== baseline;
@@ -167,6 +175,10 @@ export function RecipeWizard({
   }
 
   function removeIngredient(index: number) {
+    // Confirm to avoid removing an ingredient by mistake.
+    if (!window.confirm("¿Quitar este ingrediente de la receta?")) {
+      return;
+    }
     setValues((current) => ({
       ...current,
       ingredients: current.ingredients.filter((_, i) => i !== index),
@@ -539,7 +551,6 @@ export function RecipeWizard({
             key={section}
             index={section}
             step={values.steps[section]}
-            fileRef={stepFileRef}
             onChangeText={(text) => setStep(section, { instruction: text })}
             onPick={(file) => pickStepPhoto(section, file)}
             onClear={() => clearStepPhoto(section)}
@@ -659,30 +670,37 @@ function parseMeta(values: RecipeWizardValues) {
 interface StepEditorProps {
   index: number;
   step: StepRow;
-  fileRef: React.RefObject<HTMLInputElement | null>;
   onChangeText: (text: string) => void;
   onPick: (file: File | undefined) => void;
   onClear: () => void;
   onRemove: () => void;
 }
 
-function StepEditor({
-  index,
-  step,
-  fileRef,
-  onChangeText,
-  onPick,
-  onClear,
-  onRemove,
-}: StepEditorProps) {
+function StepEditor({ index, step, onChangeText, onPick, onClear, onRemove }: StepEditorProps) {
+  // Two separate inputs: gallery (pick an existing image) and camera (capture).
+  const galleryRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
+  const [chooseSource, setChooseSource] = useState(false);
   const hasPhoto = step.previewUrl !== null || step.existingPath !== null;
+
+  function pick(file: File | undefined) {
+    setChooseSource(false);
+    onPick(file);
+  }
+
+  function confirmRemove() {
+    if (window.confirm("¿Eliminar este paso? Se perderá su texto y su foto.")) {
+      onRemove();
+    }
+  }
+
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
         <span className="text-sm font-medium">Paso {index + 1}</span>
         <button
           type="button"
-          onClick={onRemove}
+          onClick={confirmRemove}
           className="flex min-h-11 items-center gap-1 rounded-lg border border-border px-3 text-sm font-medium text-danger"
         >
           <Trash2 aria-hidden className="size-4" />
@@ -690,20 +708,7 @@ function StepEditor({
         </button>
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`step-text-${index}`} className="text-sm font-medium">
-          Instrucción
-        </label>
-        <textarea
-          id={`step-text-${index}`}
-          value={step.instruction}
-          onChange={(event) => onChangeText(event.target.value)}
-          rows={4}
-          placeholder="Describe qué hacer en este paso…"
-          className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-base text-foreground outline-none focus:border-accent"
-        />
-      </div>
-
+      {/* Photo above the instructions; thought for mobile (gallery or camera). */}
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">Foto del paso (opcional)</span>
         {step.previewUrl ? (
@@ -721,32 +726,82 @@ function StepEditor({
           />
         ) : null}
         <input
-          ref={fileRef}
+          ref={galleryRef}
           type="file"
           accept="image/*"
           className="hidden"
-          onChange={(event) => onPick(event.target.files?.[0])}
+          onChange={(event) => pick(event.target.files?.[0])}
         />
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => fileRef.current?.click()}
-            className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-accent"
-          >
-            <ImagePlus aria-hidden className="size-4" />
-            {hasPhoto ? "Cambiar foto" : "Añadir foto"}
-          </button>
-          {hasPhoto ? (
+        <input
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          className="hidden"
+          onChange={(event) => pick(event.target.files?.[0])}
+        />
+        {chooseSource ? (
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
-              onClick={onClear}
-              className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-muted"
+              onClick={() => cameraRef.current?.click()}
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-accent"
             >
-              <X aria-hidden className="size-4" />
-              Quitar
+              <Camera aria-hidden className="size-4" />
+              Hacer foto
             </button>
-          ) : null}
-        </div>
+            <button
+              type="button"
+              onClick={() => galleryRef.current?.click()}
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-accent"
+            >
+              <ImageIcon aria-hidden className="size-4" />
+              Galería
+            </button>
+            <button
+              type="button"
+              onClick={() => setChooseSource(false)}
+              className="flex min-h-11 items-center px-3 text-sm font-medium text-muted"
+            >
+              Cancelar
+            </button>
+          </div>
+        ) : (
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setChooseSource(true)}
+              className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-accent"
+            >
+              <ImagePlus aria-hidden className="size-4" />
+              {hasPhoto ? "Cambiar foto" : "Añadir foto"}
+            </button>
+            {hasPhoto ? (
+              <button
+                type="button"
+                onClick={onClear}
+                className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium text-muted"
+              >
+                <X aria-hidden className="size-4" />
+                Quitar
+              </button>
+            ) : null}
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <label htmlFor={`step-text-${index}`} className="text-sm font-medium">
+          Instrucción
+        </label>
+        <textarea
+          id={`step-text-${index}`}
+          value={step.instruction}
+          onChange={(event) => onChangeText(event.target.value)}
+          rows={4}
+          placeholder="Describe qué hacer en este paso…"
+          className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-base text-foreground outline-none focus:border-accent"
+        />
       </div>
     </div>
   );
