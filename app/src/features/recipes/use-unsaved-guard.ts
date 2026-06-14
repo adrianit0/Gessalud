@@ -10,6 +10,8 @@ interface UnsavedGuard {
   stay: () => void;
   /** Save as draft, then continue to the pending route. */
   saveDraftAndLeave: () => Promise<void>;
+  /** Leave to the pending route discarding the unsaved changes. */
+  leaveWithoutSaving: () => void;
 }
 
 /**
@@ -81,5 +83,13 @@ export function useUnsavedGuard(when: boolean, onSaveDraft: () => Promise<boolea
     }
   }, [onSaveDraft, pendingHref, router]);
 
-  return { pendingHref, stay, saveDraftAndLeave };
+  const leaveWithoutSaving = useCallback(() => {
+    const href = pendingHref;
+    setPendingHref(null);
+    if (href) {
+      router.push(href);
+    }
+  }, [pendingHref, router]);
+
+  return { pendingHref, stay, saveDraftAndLeave, leaveWithoutSaving };
 }

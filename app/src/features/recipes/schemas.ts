@@ -28,7 +28,6 @@ export const recipeMetaSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(80, "Máximo 80 caracteres"),
   description: optionalText,
   servings: optionalPositiveInt,
-  instructions: optionalText,
   prepMinutes: optionalNonNegativeInt,
 });
 

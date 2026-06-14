@@ -111,54 +111,52 @@ export default function FoodsPage() {
     );
   }
 
+  if (editing || showCreate) {
+    const isEditing = Boolean(editing);
+    return (
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <section className="rounded-xl border border-border bg-surface p-4">
+          <h2 className="text-sm font-medium text-muted">
+            {isEditing ? "Editar alimento" : "Nuevo alimento"}
+          </h2>
+          {editing ? (
+            <p className="mt-1 text-xs text-muted">{unitOptionLabels[editing.unit]}</p>
+          ) : null}
+          <div className="mt-3">
+            <FoodForm
+              key={editing?.id ?? "new"}
+              initial={editing ? valuesFromFood(editing) : undefined}
+              lockUnit={isEditing}
+              submitLabel={isEditing ? "Guardar cambios" : "Crear alimento"}
+              submittingLabel={isEditing ? "Guardando…" : "Creando…"}
+              onSubmit={isEditing ? handleUpdate : handleCreate}
+              onCancel={() => {
+                setEditing(null);
+                setShowCreate(false);
+              }}
+            />
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
-      <section className="rounded-xl border border-border bg-surface p-4">
-        {editing ? (
-          <>
-            <h2 className="text-sm font-medium text-muted">Editar alimento</h2>
-            <p className="mt-1 text-xs text-muted">{unitOptionLabels[editing.unit]}</p>
-            <div className="mt-3">
-              <FoodForm
-                key={editing.id}
-                initial={valuesFromFood(editing)}
-                lockUnit
-                submitLabel="Guardar cambios"
-                submittingLabel="Guardando…"
-                onSubmit={handleUpdate}
-                onCancel={() => setEditing(null)}
-              />
-            </div>
-          </>
-        ) : showCreate || foods.length === 0 ? (
-          <>
-            <h2 className="text-sm font-medium text-muted">Nuevo alimento</h2>
-            <div className="mt-3">
-              <FoodForm
-                submitLabel="Crear alimento"
-                submittingLabel="Creando…"
-                onSubmit={handleCreate}
-                onCancel={foods.length > 0 ? () => setShowCreate(false) : undefined}
-              />
-            </div>
-          </>
-        ) : (
-          <button
-            type="button"
-            onClick={() => setShowCreate(true)}
-            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
-          >
-            <Utensils aria-hidden className="size-4" />
-            Nuevo alimento
-          </button>
-        )}
-      </section>
+      <button
+        type="button"
+        onClick={() => setShowCreate(true)}
+        className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
+      >
+        <Utensils aria-hidden className="size-4" />
+        Nuevo alimento
+      </button>
 
       {foods.length === 0 ? (
         <EmptyState
           icon={Utensils}
           title="Tu catálogo está vacío"
-          description="Crea tu primer alimento con el formulario de arriba. Luego podrás usarlo como ingrediente en tus recetas."
+          description="Crea tu primer alimento con el botón de arriba. Luego podrás usarlo como ingrediente en tus recetas."
         />
       ) : (
         <section className="rounded-xl border border-border bg-surface p-4">

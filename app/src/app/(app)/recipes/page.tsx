@@ -15,40 +15,23 @@ import {
   deleteRecipe,
   RecipeApiError,
   removeRecipeImage,
-  setRecipeImagePath,
   updateRecipe,
-  uploadRecipeImage,
+  uploadStepImage,
   type Recipe,
+  type StepDraft,
 } from "@/features/recipes/api";
 import { RecipeImage } from "@/features/recipes/recipe-image";
 import {
-  emptyRecipeValues,
-  RecipeForm,
-  type ImageAction,
-  type RecipeFormValues,
-} from "@/features/recipes/recipe-form";
+  emptyRecipeWizardValues,
+  RecipeWizard,
+  valuesFromRecipe,
+  type StepSubmission,
+} from "@/features/recipes/recipe-wizard";
 import type { recipeMetaSchema } from "@/features/recipes/schemas";
 import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
 import { foodsResource, recipesResource } from "@/features/shared/resources";
 
 type RecipeMeta = ReturnType<typeof recipeMetaSchema.parse>;
-
-function valuesFromRecipe(recipe: Recipe): RecipeFormValues {
-  return {
-    name: recipe.name,
-    description: recipe.description ?? "",
-    servings: recipe.servings !== null ? String(recipe.servings) : "",
-    instructions: recipe.instructions ?? "",
-    prepMinutes: recipe.prepMinutes !== null ? String(recipe.prepMinutes) : "",
-    ingredients:
-      recipe.ingredients.length > 0
-        ? recipe.ingredients.map((item) => ({
-            foodId: item.foodId,
-            quantity: String(item.quantity),
-          }))
-        : [{ foodId: "", quantity: "" }],
-  };
-}
 
 /** Calories per serving of a saved recipe, resolving foods (incl. deleted). */
 function recipePerServing(recipe: Recipe, foodsById: Map<string, Food>): number | null {
@@ -61,6 +44,26 @@ function recipePerServing(recipe: Recipe, foodsById: Map<string, Food>): number 
     };
   });
   return recipeCaloriesPerServing(recipeTotalCalories(resolved), recipe.servings);
+}
+
+/** Listing thumbnail: the last step's photo (closest to the finished dish). */
+function coverPath(recipe: Recipe): string | null {
+  for (let i = recipe.steps.length - 1; i >= 0; i -= 1) {
+    if (recipe.steps[i].imagePath) {
+      return recipe.steps[i].imagePath;
+    }
+  }
+  return null;
+}
+
+/** Uploads any new step photos and returns the steps ready to persist. */
+async function resolveSteps(steps: StepSubmission[]): Promise<StepDraft[]> {
+  const drafts: StepDraft[] = [];
+  for (const step of steps) {
+    const imagePath = step.file ? await uploadStepImage(step.file) : step.keepPath;
+    drafts.push({ instruction: step.instruction, imagePath });
+  }
+  return drafts;
 }
 
 export default function RecipesPage() {
@@ -100,14 +103,10 @@ export default function RecipesPage() {
     meta: RecipeMeta,
     isDraft: boolean,
     ingredients: { foodId: string; quantity: number }[],
-    image: ImageAction,
+    steps: StepSubmission[],
   ) {
-    let created = await addRecipe(meta, isDraft, ingredients, null);
-    if (image.type === "replace") {
-      const path = await uploadRecipeImage(created.id, image.file);
-      await setRecipeImagePath(created.id, path);
-      created = { ...created, imagePath: path };
-    }
+    const stepDrafts = await resolveSteps(steps);
+    const created = await addRecipe(meta, isDraft, ingredients, stepDrafts);
     upsert(created);
     setShowCreate(false);
   }
@@ -116,23 +115,21 @@ export default function RecipesPage() {
     meta: RecipeMeta,
     isDraft: boolean,
     ingredients: { foodId: string; quantity: number }[],
-    image: ImageAction,
+    steps: StepSubmission[],
   ) {
     if (!editing) {
       return;
     }
-    let imagePath = editing.imagePath;
-    if (image.type === "remove" && editing.imagePath) {
-      await removeRecipeImage(editing.imagePath);
-      imagePath = null;
-    } else if (image.type === "replace") {
-      if (editing.imagePath) {
-        await removeRecipeImage(editing.imagePath);
-      }
-      imagePath = await uploadRecipeImage(editing.id, image.file);
-    }
-    const saved = await updateRecipe(editing.id, meta, isDraft, ingredients, imagePath);
+    const stepDrafts = await resolveSteps(steps);
+    const saved = await updateRecipe(editing.id, meta, isDraft, ingredients, stepDrafts);
     upsert(saved);
+    // Best effort: drop step photos that are no longer referenced.
+    const keptPaths = new Set(stepDrafts.map((step) => step.imagePath).filter(Boolean));
+    for (const step of editing.steps) {
+      if (step.imagePath && !keptPaths.has(step.imagePath)) {
+        void removeRecipeImage(step.imagePath);
+      }
+    }
     setEditing(null);
   }
 
@@ -198,13 +195,12 @@ export default function RecipesPage() {
             {isEditing ? "Editar receta" : "Nueva receta"}
           </h2>
           <div className="mt-3">
-            <RecipeForm
+            <RecipeWizard
               key={editing?.id ?? "new"}
               foods={activeFoods}
               foodsById={foodsById}
               onCreateFood={handleCreateFood}
-              initial={editing ? valuesFromRecipe(editing) : emptyRecipeValues()}
-              existingImagePath={editing?.imagePath ?? null}
+              initial={editing ? valuesFromRecipe(editing) : emptyRecipeWizardValues()}
               onSubmit={isEditing ? handleUpdate : handleCreate}
               onCancel={() => {
                 setEditing(null);
@@ -238,20 +234,21 @@ export default function RecipesPage() {
         <EmptyState
           icon={ChefHat}
           title="Aún no tienes recetas"
-          description="Crea tu primera receta con sus ingredientes; las calorías por ración se calculan solas a partir de tus alimentos."
+          description="Crea tu primera receta con sus ingredientes y pasos; las calorías por ración se calculan solas a partir de tus alimentos."
         />
       ) : (
         <ul className="flex flex-col gap-3">
           {recipes.map((recipe) => {
             const perServing = recipePerServing(recipe, foodsById);
+            const cover = coverPath(recipe);
             return (
               <li
                 key={recipe.id}
                 className="overflow-hidden rounded-xl border border-border bg-surface"
               >
-                {recipe.imagePath ? (
+                {cover ? (
                   <RecipeImage
-                    path={recipe.imagePath}
+                    path={cover}
                     alt={recipe.name}
                     className="h-36 w-full object-cover"
                   />
@@ -283,6 +280,11 @@ export default function RecipesPage() {
                         <span className="flex items-center gap-1">
                           <Clock aria-hidden className="size-3.5" />
                           {recipe.prepMinutes} min
+                        </span>
+                      ) : null}
+                      {recipe.steps.length > 0 ? (
+                        <span>
+                          {recipe.steps.length} {recipe.steps.length === 1 ? "paso" : "pasos"}
                         </span>
                       ) : null}
                       <span className={perServing === null ? "text-warning" : ""}>

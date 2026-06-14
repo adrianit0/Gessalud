@@ -10,23 +10,34 @@ export interface RecipeIngredient {
   quantity: number;
 }
 
+export interface RecipeStep {
+  id: string;
+  instruction: string | null;
+  imagePath: string | null;
+}
+
 export interface Recipe {
   id: string;
   name: string;
   description: string | null;
   servings: number | null;
-  instructions: string | null;
   prepMinutes: number | null;
-  imagePath: string | null;
   isDraft: boolean;
   createdAt: string;
   ingredients: RecipeIngredient[];
+  steps: RecipeStep[];
 }
 
 /** A single ingredient to persist: a food and its quantity. */
 export interface IngredientDraft {
   foodId: string;
   quantity: number;
+}
+
+/** A single step to persist: its instruction text and an optional photo path. */
+export interface StepDraft {
+  instruction: string | null;
+  imagePath: string | null;
 }
 
 export class RecipeApiError extends Error {
@@ -46,17 +57,23 @@ interface RecipeIngredientRow {
   position: number;
 }
 
+interface RecipeStepRow {
+  id: string;
+  instruction: string | null;
+  image_path: string | null;
+  position: number;
+}
+
 interface RecipeRow {
   id: string;
   name: string;
   description: string | null;
   servings: number | null;
-  instructions: string | null;
   prep_minutes: number | null;
-  image_path: string | null;
   is_draft: boolean;
   created_at: string;
   gessalud_recipe_ingredients: RecipeIngredientRow[] | null;
+  gessalud_recipe_steps: RecipeStepRow[] | null;
 }
 
 function toRecipe(row: RecipeRow): Recipe {
@@ -64,17 +81,20 @@ function toRecipe(row: RecipeRow): Recipe {
     .slice()
     .sort((a, b) => a.position - b.position)
     .map((item) => ({ id: item.id, foodId: item.food_id, quantity: Number(item.quantity) }));
+  const steps = (row.gessalud_recipe_steps ?? [])
+    .slice()
+    .sort((a, b) => a.position - b.position)
+    .map((step) => ({ id: step.id, instruction: step.instruction, imagePath: step.image_path }));
   return {
     id: row.id,
     name: row.name,
     description: row.description,
     servings: row.servings,
-    instructions: row.instructions,
     prepMinutes: row.prep_minutes,
-    imagePath: row.image_path,
     isDraft: row.is_draft,
     createdAt: row.created_at,
     ingredients,
+    steps,
   };
 }
 
@@ -100,7 +120,7 @@ async function requireUserId(): Promise<string> {
   return data.session.user.id;
 }
 
-/** Returns the user's recipes (with their ingredients), newest first. */
+/** Returns the user's recipes (with ingredients and steps), newest first. */
 export async function listRecipes(): Promise<Recipe[]> {
   const rows = await call<RecipeRow[]>("GET");
   return rows.map(toRecipe);
@@ -110,9 +130,9 @@ export async function addRecipe(
   meta: RecipeMetaInput,
   isDraft: boolean,
   ingredients: IngredientDraft[],
-  imagePath: string | null,
+  steps: StepDraft[],
 ): Promise<Recipe> {
-  return toRecipe(await call<RecipeRow>("POST", { meta, isDraft, ingredients, imagePath }));
+  return toRecipe(await call<RecipeRow>("POST", { meta, isDraft, ingredients, steps }));
 }
 
 export async function updateRecipe(
@@ -120,33 +140,33 @@ export async function updateRecipe(
   meta: RecipeMetaInput,
   isDraft: boolean,
   ingredients: IngredientDraft[],
-  imagePath: string | null,
+  steps: StepDraft[],
 ): Promise<Recipe> {
-  return toRecipe(await call<RecipeRow>("PUT", { id, meta, isDraft, ingredients, imagePath }));
+  return toRecipe(await call<RecipeRow>("PUT", { id, meta, isDraft, ingredients, steps }));
 }
 
 export async function deleteRecipe(recipe: Recipe): Promise<void> {
   await call<null>("DELETE", { id: recipe.id });
-  // Best effort: drop the photo too (ingredients cascade on the DB side).
-  if (recipe.imagePath) {
-    await supabase.storage.from(BUCKET).remove([recipe.imagePath]);
+  // Best effort: drop the step photos too (rows cascade on the DB side).
+  const paths = recipe.steps
+    .map((step) => step.imagePath)
+    .filter((path): path is string => path !== null);
+  if (paths.length > 0) {
+    await supabase.storage.from(BUCKET).remove(paths);
   }
 }
 
-/** Sets the photo path of an already-created recipe (after uploading it). */
-export async function setRecipeImagePath(id: string, path: string | null): Promise<void> {
-  await call<null>("PATCH", { id, imagePath: path });
-}
-
 /**
- * Uploads a recipe photo to "<uid>/<recipeId>/<file>" and returns its path.
- * Storage stays a direct token-scoped call: the per-user bucket policies are
- * the same security model as the gateway, and proxying binary adds no benefit.
+ * Uploads a recipe step photo to "<uid>/steps/<file>" and returns its path.
+ * The path only needs the user folder for the Storage RLS, so we can upload
+ * before the recipe exists (no recipe id required). Storage stays a direct
+ * token-scoped call: same per-user security model as the gateway, and proxying
+ * binary adds no benefit.
  */
-export async function uploadRecipeImage(recipeId: string, file: File): Promise<string> {
+export async function uploadStepImage(file: File): Promise<string> {
   const userId = await requireUserId();
   const extension = file.name.includes(".") ? file.name.split(".").pop() : "jpg";
-  const path = `${userId}/${recipeId}/${Date.now()}.${extension}`;
+  const path = `${userId}/steps/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${extension}`;
   const { error } = await supabase.storage
     .from(BUCKET)
     .upload(path, file, { upsert: true, contentType: file.type || undefined });

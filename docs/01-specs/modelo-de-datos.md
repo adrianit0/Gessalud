@@ -1,7 +1,7 @@
 # Modelo de datos inicial (Supabase / Postgres)
 
-> Documento de Fase 2. Versión 0.5 (2026-06-14).
-> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño; **`script-004.sql` (It-5)** crea `gessalud_foods`, `gessalud_recipes` y `gessalud_recipe_ingredients` y las políticas del bucket privado `gessalud` (Storage). Planeados aún: `script-005.sql` (It-6) y `script-006.sql` (It-7) — ver la sección final.
+> Documento de Fase 2. Versión 0.6 (2026-06-14).
+> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño; **`script-004.sql` (It-5)** crea `gessalud_foods`, `gessalud_recipes` y `gessalud_recipe_ingredients` y las políticas del bucket privado `gessalud` (Storage); **`script-005.sql` (It-5, rediseño del recetario)** crea `gessalud_recipe_steps` (pasos con foto) y deja en desuso `gessalud_recipes.instructions` e `image_path`. Planeados aún: `script-006.sql` (It-6) y `script-007.sql` (It-7) — ver la sección final.
 
 ## Principios
 
@@ -64,13 +64,14 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 
 ## Tablas del dominio de Alimentación (It-5 creadas · It-6/It-7 planeadas)
 
-> It-5: `script-004.sql` (creado; lo aplica el propietario). Pendientes: `script-005.sql` (It-6) y `script-006.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
+> It-5: `script-004.sql` y `script-005.sql` (creados; los aplica el propietario). Pendientes: `script-006.sql` (It-6) y `script-007.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
 
 | Tabla | Iteración | Propósito | Campos clave |
 |---|---|---|---|
 | `gessalud_foods` | It-5 (creada) | Catálogo de alimentos reutilizable (propio; creado vacío) | `user_id`, `name`, `unit` (`ud`/`ml`/`gr`, inmutable tras crear), `calories_reference numeric?` (kcal por ud/100 ml/100 gr), `calories_pending bool`, `deleted_at?` (borrado lógico), `unique (user_id, name)` |
-| `gessalud_recipes` | It-5 (creada) | Recetas del usuario | `user_id`, `name`, `description`, `servings`, `instructions`, `prep_minutes`, `image_path` (bucket privado `gessalud`), `calories_override?`, `is_draft bool` (borrador), `updated_at` |
+| `gessalud_recipes` | It-5 (creada) | Recetas del usuario | `user_id`, `name`, `description`, `servings`, `prep_minutes`, `is_draft bool` (borrador), `updated_at`. **En desuso tras el rediseño (script-005):** `instructions` (sustituido por `gessalud_recipe_steps`) e `image_path` (la miniatura es la foto del último paso); `calories_override?` sigue de reserva |
 | `gessalud_recipe_ingredients` | It-5 (creada) | Ingredientes de receta (unidad heredada del alimento) | `recipe_id` (on delete cascade), `food_id` (sin cascade: borrado lógico), `quantity numeric` (decimales, > 0), `position` |
+| `gessalud_recipe_steps` | It-5 (script-005) | Pasos de la receta, cada uno con foto opcional | `recipe_id` (on delete cascade), `instruction text?`, `image_path?` (bucket privado `gessalud`, ruta `<uid>/steps/…`), `position`. Pasos vacíos no se guardan |
 | `gessalud_shopping_items` | It-6 | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
 | `gessalud_hydration_settings` | It-7 | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
 | `gessalud_hydration_logs` | It-7 | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |

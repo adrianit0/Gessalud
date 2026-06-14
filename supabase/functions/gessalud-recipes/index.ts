@@ -1,12 +1,13 @@
-// gessalud-recipes — recipes + their ingredients (replaced server-side).
-// GET = list · POST = create · PUT = update · PATCH = set image path ·
-// DELETE (ADR-006). Recipe photos live in Storage (direct, not here).
+// gessalud-recipes — recipes with their ingredients and steps (replaced
+// server-side). GET = list · POST = create · PUT = update · DELETE (ADR-006).
+// Each step may carry one photo; step photos live in Storage (direct, not here).
 
 import { type Body, expectError, serveResource, unwrap } from "../_shared/rest.ts";
 
 const COLUMNS =
   "id, name, description, servings, instructions, prep_minutes, image_path, is_draft, created_at, " +
-  "gessalud_recipe_ingredients(id, food_id, quantity, position)";
+  "gessalud_recipe_ingredients(id, food_id, quantity, position), " +
+  "gessalud_recipe_steps(id, instruction, image_path, position)";
 
 // deno-lint-ignore no-explicit-any
 async function replaceIngredients(client: any, recipeId: string, ingredients: Body[]) {
@@ -26,13 +27,36 @@ async function replaceIngredients(client: any, recipeId: string, ingredients: Bo
 }
 
 // deno-lint-ignore no-explicit-any
-function withIngredients(row: any, ingredients: Body[]) {
+async function replaceSteps(client: any, recipeId: string, steps: Body[]) {
+  expectError(await client.from("gessalud_recipe_steps").delete().eq("recipe_id", recipeId));
+  if (steps.length > 0) {
+    expectError(
+      await client.from("gessalud_recipe_steps").insert(
+        steps.map((step, index) => ({
+          recipe_id: recipeId,
+          instruction: step.instruction ?? null,
+          image_path: step.imagePath ?? null,
+          position: index,
+        })),
+      ),
+    );
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+function withChildren(row: any, ingredients: Body[], steps: Body[]) {
   return {
     ...row,
     gessalud_recipe_ingredients: ingredients.map((item, index) => ({
       id: `tmp-${index}`,
       food_id: item.foodId,
       quantity: item.quantity,
+      position: index,
+    })),
+    gessalud_recipe_steps: steps.map((step, index) => ({
+      id: `tmp-step-${index}`,
+      instruction: step.instruction ?? null,
+      image_path: step.imagePath ?? null,
       position: index,
     })),
   };
@@ -57,16 +81,17 @@ serveResource({
           name: body.meta.name,
           description: body.meta.description,
           servings: body.meta.servings,
-          instructions: body.meta.instructions,
+          instructions: null,
           prep_minutes: body.meta.prepMinutes,
-          image_path: body.imagePath ?? null,
+          image_path: null,
           is_draft: body.isDraft,
         })
         .select(COLUMNS)
         .single(),
     ) as { id: string };
     await replaceIngredients(c, row.id, body.ingredients ?? []);
-    return withIngredients(row, body.ingredients ?? []);
+    await replaceSteps(c, row.id, body.steps ?? []);
+    return withChildren(row, body.ingredients ?? [], body.steps ?? []);
   },
 
   PUT: async ({ client, body }: { client: unknown; userId: string; body: Body }) => {
@@ -79,9 +104,7 @@ serveResource({
           name: body.meta.name,
           description: body.meta.description,
           servings: body.meta.servings,
-          instructions: body.meta.instructions,
           prep_minutes: body.meta.prepMinutes,
-          image_path: body.imagePath ?? null,
           is_draft: body.isDraft,
         })
         .eq("id", body.id)
@@ -89,16 +112,9 @@ serveResource({
         .single(),
     ) as { id: string };
     await replaceIngredients(c, body.id, body.ingredients ?? []);
-    return withIngredients(row, body.ingredients ?? []);
+    await replaceSteps(c, body.id, body.steps ?? []);
+    return withChildren(row, body.ingredients ?? [], body.steps ?? []);
   },
-
-  // Set the photo path after uploading the image to Storage.
-  PATCH: ({ client, body }) =>
-    client
-      .from("gessalud_recipes")
-      .update({ image_path: body.imagePath })
-      .eq("id", body.id)
-      .then(expectError),
 
   DELETE: ({ client, body }) =>
     client.from("gessalud_recipes").delete().eq("id", body.id).then(expectError),

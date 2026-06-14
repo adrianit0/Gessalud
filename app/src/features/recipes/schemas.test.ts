@@ -7,7 +7,6 @@ describe("recipeMetaSchema", () => {
       name: "Tortilla",
       description: "",
       servings: "",
-      instructions: "",
       prepMinutes: "",
     });
     expect(result.success).toBe(true);
@@ -23,7 +22,6 @@ describe("recipeMetaSchema", () => {
       name: "  ",
       description: "",
       servings: "2",
-      instructions: "",
       prepMinutes: "",
     });
     expect(result.success).toBe(false);
@@ -34,7 +32,6 @@ describe("recipeMetaSchema", () => {
       name: "Tortilla",
       description: "",
       servings: "0",
-      instructions: "",
       prepMinutes: "",
     });
     expect(result.success).toBe(false);
@@ -46,7 +43,6 @@ describe("recipeFinalBlocker", () => {
     name: "Tortilla",
     description: null,
     servings: 2,
-    instructions: null,
     prepMinutes: null,
   };
 

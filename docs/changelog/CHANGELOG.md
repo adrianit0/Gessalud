@@ -25,6 +25,14 @@ Formato: una entrada por iteración, la más reciente arriba.
 - Documentación: `ADR-006`, arquitectura §3 y regla de datos del skill `modern-front`.
 - **Despliegue (propietario)**: una función por una, `supabase functions deploy gessalud-weight` … `gessalud-recipes`.
 
+### Rediseño del recetario — flujo de creación por pasos (2026-06-14)
+- El recetario pasa de un formulario único a un **asistente (wizard) con combo navegador**: secciones **Información** (nombre, descripción, raciones, tiempo) → **Ingredientes** → **Paso 1, Paso 2…**. Combo + flechas para ir a cualquier sección al instante; cada paso añadido/eliminado aparece/desaparece del combo (`recipe-wizard.tsx`, reemplaza a `recipe-form.tsx`).
+- **Pasos con foto**: cada paso tiene instrucción y **1 foto opcional**. Nueva tabla `gessalud_recipe_steps` (`script-005.sql`); el campo `instructions` y la foto de portada (`image_path`) quedan en desuso. La **miniatura del listado es la foto del último paso** (la más cercana al resultado final).
+- **Ingredientes con autocompletado**: el `FoodSelector` deja el `<select>` por una **búsqueda con autocompletado** (insensible a acentos) para catálogos grandes; **"Nuevo alimento" abre un popup modal** (en vez de formulario en línea) para evitar mismatches de hidratación al crecer el formulario.
+- **Guard de salida con tres opciones** al cambiar de pestaña/recargar con cambios: "Guardar como borrador", "No salir" y **"Salir sin guardar"** (`use-unsaved-guard.ts`). Se puede **guardar definitivamente incluso sin pasos** (siguen exigiéndose raciones y ≥ 1 ingrediente).
+- Backend `gessalud-recipes`: el `POST`/`PUT` reemplaza también los pasos (`gessalud_recipe_steps`); las fotos de paso se suben directas a Storage (`<uid>/steps/…`) y se limpian al eliminar/editar.
+- **Despliegue (propietario)**: aplicar `script-005.sql` y redeplegar `supabase functions deploy gessalud-recipes`.
+
 ## Mantenimiento — Caché de datos en cliente (2026-06-13)
 
 > Corrección transversal previa a It-5 (ADR-005). No es una iteración de funcionalidad.
