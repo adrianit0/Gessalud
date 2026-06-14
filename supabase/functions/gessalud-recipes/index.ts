@@ -7,7 +7,8 @@ import { type Body, expectError, serveResource, unwrap } from "../_shared/rest.t
 const COLUMNS =
   "id, name, description, servings, instructions, prep_minutes, image_path, is_draft, created_at, " +
   "gessalud_recipe_ingredients(id, food_id, quantity, position), " +
-  "gessalud_recipe_steps(id, instruction, image_path, position)";
+  "gessalud_recipe_steps(id, instruction, image_path, position), " +
+  "gessalud_recipe_ratings(id, stars, note, created_at)";
 
 // deno-lint-ignore no-explicit-any
 async function replaceIngredients(client: any, recipeId: string, ingredients: Body[]) {

@@ -48,6 +48,13 @@ Formato: una entrada por iteración, la más reciente arriba.
 - Backend `gessalud-recipes`: el `POST`/`PUT` reemplaza también los pasos (`gessalud_recipe_steps`); las fotos de paso se suben directas a Storage (`<uid>/steps/…`) y se limpian al eliminar/editar.
 - **Despliegue (propietario)**: aplicar `script-005.sql` y redeplegar `supabase functions deploy gessalud-recipes`.
 
+### Modo cocina y valoraciones del recetario (2026-06-14)
+- **Modo visualización/cocina**: al pulsar una receta se abre un visor paso a paso (`recipe-viewer.tsx`) con **barra de progreso arriba** (preparación + un segmento por paso, "quedan N pasos"). Primera pantalla de **preparación** (info + ingredientes); con **Siguiente** o **arrastrando a la derecha** se avanza paso a paso (foto + instrucción), y **arrastrando a la izquierda** se retrocede.
+- **Encuesta final**: al terminar, pantalla de enhorabuena con **valoración de 1-5 estrellas**, **observaciones** opcionales y **Finalizar**. Las valoraciones se guardan en la receta (histórico) y la tarjeta/preparación muestran la **media** y el número.
+- Datos: nueva tabla `gessalud_recipe_ratings` (`script-007.sql`) y función **`gessalud-recipe-ratings`** (`POST`); `gessalud-recipes` (GET) devuelve las valoraciones con la receta. Helper puro `averageStars` (`recipes/ratings.ts`) con tests.
+- **Ajustes del editor**: el botón **"Añadir paso"** ahora resalta (relleno primario) y se alinea a la derecha, bajo "Añadir foto"; la barra de **guardar** queda **pegada abajo** (sticky por encima de la navegación); **"Cancelar"** lanza el **mismo aviso de salida**; y en el popup el orden pasa a **Guardar como borrador → Salir sin guardar → No salir**.
+- **Despliegue (propietario)**: aplicar `script-007.sql` y desplegar `supabase functions deploy gessalud-recipe-ratings`.
+
 ## Mantenimiento — Caché de datos en cliente (2026-06-13)
 
 > Corrección transversal previa a It-5 (ADR-005). No es una iteración de funcionalidad.

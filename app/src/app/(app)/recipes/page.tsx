@@ -12,6 +12,7 @@ import {
 import { unitLabels, type FoodInput } from "@/features/foods/schemas";
 import {
   addRecipe,
+  addRecipeRating,
   deleteRecipe,
   RecipeApiError,
   removeRecipeImage,
@@ -20,7 +21,10 @@ import {
   type Recipe,
   type StepDraft,
 } from "@/features/recipes/api";
+import { averageStars } from "@/features/recipes/ratings";
 import { RecipeImage } from "@/features/recipes/recipe-image";
+import { StarsDisplay } from "@/features/recipes/recipe-stars";
+import { RecipeViewer } from "@/features/recipes/recipe-viewer";
 import {
   emptyRecipeWizardValues,
   RecipeWizard,
@@ -84,6 +88,7 @@ export default function RecipesPage() {
 
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<Recipe | null>(null);
+  const [viewing, setViewing] = useState<Recipe | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
@@ -163,6 +168,13 @@ export default function RecipesPage() {
     }
   }
 
+  async function handleRate(recipe: Recipe, stars: number, note: string | null) {
+    const rating = await addRecipeRating(recipe.id, stars, note);
+    const updated = { ...recipe, ratings: [rating, ...recipe.ratings] };
+    upsert(updated);
+    setViewing(null);
+  }
+
   async function handleDelete(recipe: Recipe) {
     if (!window.confirm(`¿Eliminar la receta "${recipe.name}"?`)) {
       return;
@@ -213,6 +225,18 @@ export default function RecipesPage() {
           Reintentar
         </button>
       </div>
+    );
+  }
+
+  if (viewing) {
+    return (
+      <RecipeViewer
+        key={viewing.id}
+        recipe={viewing}
+        foodsById={foodsById}
+        onClose={() => setViewing(null)}
+        onRate={(stars, note) => handleRate(viewing, stars, note)}
+      />
     );
   }
 
@@ -276,67 +300,81 @@ export default function RecipesPage() {
                 key={recipe.id}
                 className="overflow-hidden rounded-xl border border-border bg-surface"
               >
-                {cover ? (
-                  <RecipeImage
-                    path={cover}
-                    alt={recipe.name}
-                    className="h-36 w-full object-cover"
-                  />
-                ) : null}
-                <div className="flex items-start gap-3 p-4">
-                  <div className="flex flex-1 flex-col gap-1">
-                    <p className="text-base font-semibold">
-                      {recipe.name}
-                      {recipe.isDraft ? (
-                        <span className="text-danger"> (!!)</span>
-                      ) : perServing === null ? (
-                        <span className="text-warning"> (!)</span>
-                      ) : null}
-                    </p>
-                    {recipe.isDraft ? (
-                      <p className="text-xs font-medium text-danger">Borrador sin terminar</p>
+                <div className="flex items-start">
+                  <button
+                    type="button"
+                    onClick={() => setViewing(recipe)}
+                    aria-label={`Ver y cocinar ${recipe.name}`}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    {cover ? (
+                      <RecipeImage
+                        path={cover}
+                        alt={recipe.name}
+                        className="h-36 w-full object-cover"
+                      />
                     ) : null}
-                    {recipe.description ? (
-                      <p className="text-xs text-muted">{recipe.description}</p>
-                    ) : null}
-                    <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted">
-                      {recipe.servings !== null ? (
-                        <span className="flex items-center gap-1">
-                          <Users aria-hidden className="size-3.5" />
-                          {recipe.servings} {recipe.servings === 1 ? "ración" : "raciones"}
-                        </span>
-                      ) : null}
-                      {recipe.prepMinutes !== null ? (
-                        <span className="flex items-center gap-1">
-                          <Clock aria-hidden className="size-3.5" />
-                          {recipe.prepMinutes} min
-                        </span>
-                      ) : null}
-                      {recipe.steps.length > 0 ? (
-                        <span>
-                          {recipe.steps.length} {recipe.steps.length === 1 ? "paso" : "pasos"}
-                        </span>
-                      ) : null}
-                      <span className={perServing === null ? "text-warning" : ""}>
-                        {perServing === null
-                          ? "Calorías/ración: desconocidas (!)"
-                          : `${formatKcal(perServing)} / ración`}
-                      </span>
-                    </div>
-                    {recipe.ingredients.length > 0 ? (
-                      <p className="text-xs text-muted">
-                        {recipe.ingredients
-                          .map((item) => {
-                            const food = foodsById.get(item.foodId);
-                            const name = food?.name ?? "alimento";
-                            const unit = food ? unitLabels[food.unit] : "";
-                            return `${name} (${item.quantity} ${unit})`.trim();
-                          })
-                          .join(" · ")}
+                    <div className="flex flex-col gap-1 p-4">
+                      <p className="text-base font-semibold">
+                        {recipe.name}
+                        {recipe.isDraft ? (
+                          <span className="text-danger"> (!!)</span>
+                        ) : perServing === null ? (
+                          <span className="text-warning"> (!)</span>
+                        ) : null}
                       </p>
-                    ) : null}
-                  </div>
-                  <div className="flex flex-col gap-2">
+                      {recipe.isDraft ? (
+                        <p className="text-xs font-medium text-danger">Borrador sin terminar</p>
+                      ) : null}
+                      {recipe.description ? (
+                        <p className="text-xs text-muted">{recipe.description}</p>
+                      ) : null}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                        {recipe.servings !== null ? (
+                          <span className="flex items-center gap-1">
+                            <Users aria-hidden className="size-3.5" />
+                            {recipe.servings} {recipe.servings === 1 ? "ración" : "raciones"}
+                          </span>
+                        ) : null}
+                        {recipe.prepMinutes !== null ? (
+                          <span className="flex items-center gap-1">
+                            <Clock aria-hidden className="size-3.5" />
+                            {recipe.prepMinutes} min
+                          </span>
+                        ) : null}
+                        {recipe.steps.length > 0 ? (
+                          <span>
+                            {recipe.steps.length} {recipe.steps.length === 1 ? "paso" : "pasos"}
+                          </span>
+                        ) : null}
+                        <span className={perServing === null ? "text-warning" : ""}>
+                          {perServing === null
+                            ? "Calorías/ración: desconocidas (!)"
+                            : `${formatKcal(perServing)} / ración`}
+                        </span>
+                        {averageStars(recipe.ratings) !== null ? (
+                          <span className="flex items-center gap-1">
+                            <StarsDisplay value={averageStars(recipe.ratings) as number} />
+                            {(averageStars(recipe.ratings) as number).toFixed(1)} (
+                            {recipe.ratings.length})
+                          </span>
+                        ) : null}
+                      </div>
+                      {recipe.ingredients.length > 0 ? (
+                        <p className="text-xs text-muted">
+                          {recipe.ingredients
+                            .map((item) => {
+                              const food = foodsById.get(item.foodId);
+                              const name = food?.name ?? "alimento";
+                              const unit = food ? unitLabels[food.unit] : "";
+                              return `${name} (${item.quantity} ${unit})`.trim();
+                            })
+                            .join(" · ")}
+                        </p>
+                      ) : null}
+                    </div>
+                  </button>
+                  <div className="flex shrink-0 flex-col gap-2 p-4">
                     <button
                       type="button"
                       onClick={() => setEditing(recipe)}

@@ -1,7 +1,7 @@
 # Modelo de datos inicial (Supabase / Postgres)
 
-> Documento de Fase 2. Versión 0.6 (2026-06-14).
-> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño; **`script-004.sql` (It-5)** crea `gessalud_foods`, `gessalud_recipes` y `gessalud_recipe_ingredients` y las políticas del bucket privado `gessalud` (Storage); **`script-005.sql` (It-5, rediseño del recetario)** crea `gessalud_recipe_steps` (pasos con foto) y deja en desuso `gessalud_recipes.instructions` e `image_path`. Planeados aún: `script-006.sql` (It-6) y `script-007.sql` (It-7) — ver la sección final.
+> Documento de Fase 2. Versión 0.7 (2026-06-14).
+> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño; **`script-004.sql` (It-5)** crea `gessalud_foods`, `gessalud_recipes` y `gessalud_recipe_ingredients` y las políticas del bucket privado `gessalud` (Storage); **`script-005.sql` (It-5, rediseño del recetario)** crea `gessalud_recipe_steps` (pasos con foto) y deja en desuso `gessalud_recipes.instructions` e `image_path`; **`script-006.sql` (It-6)** crea `gessalud_shopping_items` (lista de la compra); **`script-007.sql` (It-5, modo cocina)** crea `gessalud_recipe_ratings` (valoraciones tras cocinar). Planeado aún: `script-008.sql` (It-7) — ver la sección final.
 
 ## Principios
 
@@ -64,7 +64,7 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 
 ## Tablas del dominio de Alimentación (It-5 creadas · It-6/It-7 planeadas)
 
-> It-5: `script-004.sql` y `script-005.sql` (creados; los aplica el propietario). Pendientes: `script-006.sql` (It-6) y `script-007.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
+> It-5: `script-004.sql`, `script-005.sql` y `script-007.sql` (creados; los aplica el propietario). It-6: `script-006.sql` (creado). Pendiente: `script-008.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
 
 | Tabla | Iteración | Propósito | Campos clave |
 |---|---|---|---|
@@ -72,9 +72,10 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_recipes` | It-5 (creada) | Recetas del usuario | `user_id`, `name`, `description`, `servings`, `prep_minutes`, `is_draft bool` (borrador), `updated_at`. **En desuso tras el rediseño (script-005):** `instructions` (sustituido por `gessalud_recipe_steps`) e `image_path` (la miniatura es la foto del último paso); `calories_override?` sigue de reserva |
 | `gessalud_recipe_ingredients` | It-5 (creada) | Ingredientes de receta (unidad heredada del alimento) | `recipe_id` (on delete cascade), `food_id` (sin cascade: borrado lógico), `quantity numeric` (decimales, > 0), `position` |
 | `gessalud_recipe_steps` | It-5 (script-005) | Pasos de la receta, cada uno con foto opcional | `recipe_id` (on delete cascade), `instruction text?`, `image_path?` (bucket privado `gessalud`, ruta `<uid>/steps/…`), `position`. Pasos vacíos no se guardan |
-| `gessalud_shopping_items` | It-6 | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
-| `gessalud_hydration_settings` | It-7 | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
-| `gessalud_hydration_logs` | It-7 | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
+| `gessalud_recipe_ratings` | It-5 (script-007) | Valoraciones tras cocinar (modo visualización) | `recipe_id` (on delete cascade), `stars int` (1-5), `note?`, `created_at`. Histórico: una fila por sesión; la receta muestra la media |
+| `gessalud_shopping_items` | It-6 (script-006) | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
+| `gessalud_hydration_settings` | It-7 (script-008) | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
+| `gessalud_hydration_logs` | It-7 (script-008) | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
 
 ## Cálculos derivados (no se almacenan)
 

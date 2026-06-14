@@ -16,6 +16,13 @@ export interface RecipeStep {
   imagePath: string | null;
 }
 
+export interface RecipeRating {
+  id: string;
+  stars: number;
+  note: string | null;
+  createdAt: string;
+}
+
 export interface Recipe {
   id: string;
   name: string;
@@ -26,6 +33,7 @@ export interface Recipe {
   createdAt: string;
   ingredients: RecipeIngredient[];
   steps: RecipeStep[];
+  ratings: RecipeRating[];
 }
 
 /** A single ingredient to persist: a food and its quantity. */
@@ -64,6 +72,13 @@ interface RecipeStepRow {
   position: number;
 }
 
+interface RecipeRatingRow {
+  id: string;
+  stars: number;
+  note: string | null;
+  created_at: string;
+}
+
 interface RecipeRow {
   id: string;
   name: string;
@@ -74,6 +89,7 @@ interface RecipeRow {
   created_at: string;
   gessalud_recipe_ingredients: RecipeIngredientRow[] | null;
   gessalud_recipe_steps: RecipeStepRow[] | null;
+  gessalud_recipe_ratings: RecipeRatingRow[] | null;
 }
 
 function toRecipe(row: RecipeRow): Recipe {
@@ -85,6 +101,15 @@ function toRecipe(row: RecipeRow): Recipe {
     .slice()
     .sort((a, b) => a.position - b.position)
     .map((step) => ({ id: step.id, instruction: step.instruction, imagePath: step.image_path }));
+  const ratings = (row.gessalud_recipe_ratings ?? [])
+    .slice()
+    .sort((a, b) => b.created_at.localeCompare(a.created_at))
+    .map((rating) => ({
+      id: rating.id,
+      stars: rating.stars,
+      note: rating.note,
+      createdAt: rating.created_at,
+    }));
   return {
     id: row.id,
     name: row.name,
@@ -95,6 +120,7 @@ function toRecipe(row: RecipeRow): Recipe {
     createdAt: row.created_at,
     ingredients,
     steps,
+    ratings,
   };
 }
 
@@ -178,6 +204,31 @@ export async function uploadStepImage(file: File): Promise<string> {
 
 export async function removeRecipeImage(path: string): Promise<void> {
   await supabase.storage.from(BUCKET).remove([path]);
+}
+
+interface RecipeRatingRowFull extends RecipeRatingRow {
+  recipe_id: string;
+}
+
+/** Adds a rating after cooking a recipe (1-5 stars + optional note). */
+export async function addRecipeRating(
+  recipeId: string,
+  stars: number,
+  note: string | null,
+): Promise<RecipeRating> {
+  try {
+    const row = await invokeRest<RecipeRatingRowFull>("gessalud-recipe-ratings", "POST", {
+      recipeId,
+      stars,
+      note,
+    });
+    return { id: row.id, stars: row.stars, note: row.note, createdAt: row.created_at };
+  } catch (error) {
+    if (error instanceof DataGatewayError) {
+      throw new RecipeApiError(error.message, error.isNetworkError);
+    }
+    throw new RecipeApiError(error instanceof Error ? error.message : "Error inesperado");
+  }
 }
 
 /** Signed URL to display a private recipe photo (1 hour). */

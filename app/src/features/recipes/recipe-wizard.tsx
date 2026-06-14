@@ -22,6 +22,9 @@ import { RecipeImage } from "@/features/recipes/recipe-image";
 import { recipeFinalBlocker, recipeMetaSchema } from "@/features/recipes/schemas";
 import { useUnsavedGuard } from "@/features/recipes/use-unsaved-guard";
 
+/** Sticky bottom bar offset so it clears the bottom nav (min-h-14 + safe area). */
+const STICKY_BOTTOM = "bottom-[calc(3.5rem+env(safe-area-inset-bottom))]";
+
 interface IngredientRow {
   foodId: string;
   quantity: string;
@@ -130,6 +133,8 @@ export function RecipeWizard({
   const [ingredientErrors, setIngredientErrors] = useState<Record<number, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState<"draft" | "final" | null>(null);
+  // "Cancelar" reuses the same leave dialog so an accidental tap can't discard.
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const stepFileRef = useRef<HTMLInputElement>(null);
 
   const baseline = useMemo(() => serialize(initial ?? emptyRecipeWizardValues()), [initial]);
@@ -307,6 +312,42 @@ export function RecipeWizard({
   }
 
   const guard = useUnsavedGuard(dirty, () => persist(true));
+
+  // The leave dialog appears for in-app navigation (guard) and for "Cancelar".
+  const showLeaveDialog = guard.pendingHref !== null || confirmCancel;
+
+  function requestCancel() {
+    if (dirty) {
+      setConfirmCancel(true);
+    } else {
+      onCancel?.();
+    }
+  }
+
+  function dismissLeave() {
+    setConfirmCancel(false);
+    guard.stay();
+  }
+
+  async function saveDraftAndLeave() {
+    if (confirmCancel) {
+      if (await persist(true)) {
+        setConfirmCancel(false);
+        onCancel?.();
+      }
+      return;
+    }
+    await guard.saveDraftAndLeave();
+  }
+
+  function leaveWithoutSaving() {
+    if (confirmCancel) {
+      setConfirmCancel(false);
+      onCancel?.();
+      return;
+    }
+    guard.leaveWithoutSaving();
+  }
 
   const finalBlocker = recipeFinalBlocker(
     {
@@ -506,12 +547,13 @@ export function RecipeWizard({
           />
         ) : null}
 
-        {/* Steps live after the ingredients; you can always add one. */}
+        {/* Steps live after the ingredients; you can always add one. The button
+            stands out (filled) and sits on the right, below "Añadir foto". */}
         {section === "ingredients" || typeof section === "number" ? (
           <button
             type="button"
             onClick={addStep}
-            className="flex min-h-11 items-center justify-center gap-1 self-start rounded-lg border border-border px-4 text-sm font-medium text-accent"
+            className="flex min-h-11 items-center justify-center gap-1 self-end rounded-lg bg-primary px-5 text-sm font-semibold text-white active:bg-primary-strong"
           >
             <Plus aria-hidden className="size-4" />
             Añadir paso
@@ -524,7 +566,9 @@ export function RecipeWizard({
           </p>
         ) : null}
 
-        <div className="flex flex-col gap-2 border-t border-border pt-4">
+        <div
+          className={`sticky ${STICKY_BOTTOM} z-10 -mx-4 flex flex-col gap-2 border-t border-border bg-surface px-4 pt-3 pb-3`}
+        >
           <button
             type="button"
             onClick={() => void persist(false)}
@@ -546,7 +590,7 @@ export function RecipeWizard({
           {onCancel ? (
             <button
               type="button"
-              onClick={onCancel}
+              onClick={requestCancel}
               disabled={submitting !== null}
               className="min-h-11 rounded-lg px-6 text-sm font-medium text-muted disabled:opacity-50"
             >
@@ -556,7 +600,7 @@ export function RecipeWizard({
         </div>
       </form>
 
-      {guard.pendingHref !== null ? (
+      {showLeaveDialog ? (
         <div
           role="dialog"
           aria-modal="true"
@@ -573,7 +617,7 @@ export function RecipeWizard({
             <div className="mt-4 flex flex-col gap-2">
               <button
                 type="button"
-                onClick={() => void guard.saveDraftAndLeave()}
+                onClick={() => void saveDraftAndLeave()}
                 disabled={submitting !== null}
                 className="min-h-11 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong disabled:opacity-50"
               >
@@ -581,18 +625,18 @@ export function RecipeWizard({
               </button>
               <button
                 type="button"
-                onClick={guard.stay}
-                className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
-              >
-                No salir
-              </button>
-              <button
-                type="button"
-                onClick={guard.leaveWithoutSaving}
+                onClick={leaveWithoutSaving}
                 disabled={submitting !== null}
                 className="min-h-11 rounded-lg px-6 text-sm font-medium text-danger disabled:opacity-50"
               >
                 Salir sin guardar
+              </button>
+              <button
+                type="button"
+                onClick={dismissLeave}
+                className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
+              >
+                No salir
               </button>
             </div>
           </div>
