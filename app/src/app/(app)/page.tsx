@@ -9,18 +9,24 @@ import {
   Plus,
   Scale,
   Sprout,
+  Utensils,
 } from "lucide-react";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { weeklyActivity } from "@/features/activity/frequency";
+import { formatKcal } from "@/features/foods/calories";
 import { type Habit } from "@/features/habits/api";
 import { habitDays } from "@/features/habits/streak";
+import { HydrationTracker } from "@/features/hydration/hydration-tracker";
 import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
 import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
 import {
   activityLogsResource,
+  foodLogsResource,
   habitEventsResource,
   habitsResource,
+  hydrationLogsResource,
+  hydrationSettingsResource,
   milestonesResource,
   profileSettingsResource,
   sleepLogsResource,
@@ -28,7 +34,7 @@ import {
 } from "@/features/shared/resources";
 import { bmiWhoRange, calculateBmi } from "@/features/weight/bmi";
 import { formatDateEs, formatDeltaKg, formatKg } from "@/features/weight/stats";
-import { daysBetween, todayIsoDate } from "@/lib/dates";
+import { daysBetween, isoDateOfTimestamp, todayIsoDate } from "@/lib/dates";
 
 export default function DashboardPage() {
   const weightsRes = useResource(weightLogsResource);
@@ -38,6 +44,9 @@ export default function DashboardPage() {
   const milestonesRes = useResource(milestonesResource);
   const sleepRes = useResource(sleepLogsResource);
   const activityRes = useResource(activityLogsResource);
+  const foodLogsRes = useResource(foodLogsResource);
+  const hydrationSettingsRes = useResource(hydrationSettingsResource);
+  const hydrationLogsRes = useResource(hydrationLogsResource);
 
   useRegisterPageRefresh(
     weightsRes.refresh,
@@ -47,6 +56,9 @@ export default function DashboardPage() {
     milestonesRes.refresh,
     sleepRes.refresh,
     activityRes.refresh,
+    foodLogsRes.refresh,
+    hydrationSettingsRes.refresh,
+    hydrationLogsRes.refresh,
   );
 
   const resources = [
@@ -57,6 +69,9 @@ export default function DashboardPage() {
     milestonesRes,
     sleepRes,
     activityRes,
+    foodLogsRes,
+    hydrationSettingsRes,
+    hydrationLogsRes,
   ];
   const allLoaded = resources.every((resource) => resource.loaded);
   const anyLoading = resources.some((resource) => resource.isLoading);
@@ -69,6 +84,7 @@ export default function DashboardPage() {
   const milestones = milestonesRes.data ?? [];
   const sleepLogs = sleepRes.data ?? [];
   const activityLogs = activityRes.data ?? [];
+  const foodLogs = foodLogsRes.data ?? [];
 
   if (!allLoaded && anyLoading) {
     return (
@@ -111,22 +127,27 @@ export default function DashboardPage() {
     activeHabits.length === 0 &&
     !featuredMilestone &&
     sleepLogs.length === 0 &&
-    activityLogs.length === 0
+    activityLogs.length === 0 &&
+    foodLogs.length === 0
   ) {
+    // Hydration always has its space on the dashboard, even on a fresh start.
     return (
-      <EmptyState
-        icon={LayoutDashboard}
-        title="Aún no hay nada que resumir"
-        description="Cuando registres tu peso, sueño, actividad o hábitos, aquí verás tu estado general y tu progreso de un vistazo."
-      >
-        <Link
-          href="/health"
-          className="mt-1 flex min-h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
+      <div className="flex flex-1 flex-col gap-4 p-4">
+        <HydrationTracker />
+        <EmptyState
+          icon={LayoutDashboard}
+          title="Aún no hay nada que resumir"
+          description="Bebe agua desde aquí y, cuando registres tu peso, sueño, actividad o comidas, verás tu estado general de un vistazo."
         >
-          <Plus aria-hidden className="size-4" />
-          Registrar peso
-        </Link>
-      </EmptyState>
+          <Link
+            href="/health"
+            className="mt-1 flex min-h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
+          >
+            <Plus aria-hidden className="size-4" />
+            Registrar peso
+          </Link>
+        </EmptyState>
+      </div>
     );
   }
 
@@ -146,8 +167,16 @@ export default function DashboardPage() {
 
   const today = todayIsoDate();
 
+  // Alimentación: comidas y calorías de hoy; última comida como respaldo.
+  const todayMeals = foodLogs.filter((log) => isoDateOfTimestamp(log.eatenAt) === today);
+  const todayCalories = todayMeals.reduce((sum, meal) => sum + (meal.calories ?? 0), 0);
+  const lastMeal = foodLogs.length > 0 ? foodLogs[0] : null; // listFoodLogs → newest first
+
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
+      {/* Hydration has its own interactive space at the top of the dashboard. */}
+      <HydrationTracker />
+
       {latest ? (
         <>
           <Link
@@ -285,6 +314,37 @@ export default function DashboardPage() {
               <span className="font-semibold text-accent">{currentWeek.sessions}</span>{" "}
               {currentWeek.sessions === 1 ? "sesión" : "sesiones"}
             </p>
+          </div>
+          <ChevronRight aria-hidden className="size-5 text-muted" />
+        </Link>
+      ) : null}
+
+      {todayMeals.length > 0 || lastMeal ? (
+        <Link
+          href="/food"
+          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
+        >
+          <div className="rounded-full bg-surface-raised p-3">
+            <Utensils aria-hidden className="size-5 text-accent" />
+          </div>
+          <div className="flex flex-1 flex-col gap-0.5">
+            <h2 className="text-sm font-medium text-muted">Alimentación</h2>
+            {todayMeals.length > 0 ? (
+              <p className="text-sm font-medium">
+                {todayMeals.length} {todayMeals.length === 1 ? "comida" : "comidas"} hoy
+                {todayCalories > 0 ? (
+                  <span className="text-muted"> · {formatKcal(todayCalories)}</span>
+                ) : null}
+              </p>
+            ) : (
+              <p className="text-sm font-medium">
+                {lastMeal?.description ?? "Comida"}
+                <span className="text-muted">
+                  {" "}
+                  · {formatDateEs(isoDateOfTimestamp(lastMeal!.eatenAt))}
+                </span>
+              </p>
+            )}
           </div>
           <ChevronRight aria-hidden className="size-5 text-muted" />
         </Link>

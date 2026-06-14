@@ -7,6 +7,13 @@ import {
 import { listFoods, type Food } from "@/features/foods/api";
 import { listHabitEvents, listHabits, type Habit, type HabitEvent } from "@/features/habits/api";
 import { listMilestones, type Milestone } from "@/features/milestones/api";
+import { listFoodLogs, type FoodLog } from "@/features/food/api";
+import {
+  getHydrationSettings,
+  listHydrationLogs,
+  type HydrationLog,
+  type HydrationSettings,
+} from "@/features/hydration/api";
 import { listRecipes, type Recipe } from "@/features/recipes/api";
 import { listShoppingItems, type ShoppingItem } from "@/features/shopping/api";
 import { getProfileSettings, type ProfileSettings } from "@/features/profile/api";
@@ -77,4 +84,19 @@ export const recipesResource: Resource<Recipe[]> = {
 export const shoppingItemsResource: Resource<ShoppingItem[]> = {
   key: "shoppingItems",
   fetch: listShoppingItems,
+};
+
+export const foodLogsResource: Resource<FoodLog[]> = {
+  key: "foodLogs",
+  fetch: listFoodLogs,
+};
+
+export const hydrationSettingsResource: Resource<HydrationSettings | null> = {
+  key: "hydrationSettings",
+  fetch: getHydrationSettings,
+};
+
+export const hydrationLogsResource: Resource<HydrationLog[]> = {
+  key: "hydrationLogs",
+  fetch: listHydrationLogs,
 };

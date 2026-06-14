@@ -2,6 +2,22 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 7 — Alimentación + Hidratación (código 2026-06-14; pendiente aplicar/desplegar y verificar) — cierra M2
+
+> `script-008.sql` y las funciones `gessalud-food-logs`, `gessalud-hydration-settings`, `gessalud-hydration-logs` los aplica/despliega el propietario (§8.7). Quedan abiertas su aplicación (T7-01), la verificación contra el backend real y la RLS con dos cuentas (T7-07), y el cierre formal con evidencia en `requisitos.md` y la redacción de `tareas-iteracion-08.md` (T7-08).
+
+### Añadido
+- **Alimentación (HU-020)**: `src/features/food/` + página **`/food`**. Registrar una comida desde una **receta** (solo finalizadas; por nº de raciones), un **alimento** del catálogo (cantidad × referencia) o una **entrada libre** (calorías opcionales). Las **calorías se guardan como instantánea** (no se recalculan si la receta/alimento cambia). `meal_type` (desayuno/comida/cena/tentempié/otro), fecha (mediodía local), nota. **Historial por día** con total de calorías; CRUD completo; alta de alimento al vuelo.
+- **Hidratación (HU-025)**: `src/features/hydration/` + página **`/hydration`**. **Configuración** (objetivo diario + tamaño de vaso 250/330/500 ml) con **defaults editables** (2000 ml / 250 ml) — se puede "Beber" sin configurar. Rejilla de **vasos del día**, botón **"Beber"** (y quitar), progreso textual ("3/8 vasos · 0,75 L de 2 L") además de color (RAC-04); el contador **se reinicia solo al cambiar de día** (sin fila = 0).
+- **Dashboard (T7-03)**: la **hidratación tiene espacio propio e interactivo** en el inicio (componente reutilizable `HydrationTracker`): muestra los **vasos del día**, el botón **"Beber"** (y quitar) y la **enhorabuena** al alcanzar el objetivo, sin salir del resumen (presente incluso en el estado inicial). Tarjeta de **alimentación** (comidas/calorías de hoy o última comida) navegable. El resumen previo se conserva.
+- Backend: `supabase/sql/script-008.sql` (ALTER `gessalud_food_logs` con `recipe_id`/`food_id`/`calories`/`quantity`/`unit`/`servings` + check de **fuente única**; `gessalud_hydration_settings` 1:1; `gessalud_hydration_logs` con PK `(user_id, day)`; RLS). Funciones nuevas **`gessalud-food-logs`**, **`gessalud-hydration-settings`**, **`gessalud-hydration-logs`** (ADR-006).
+- Datos (ADR-005): `foodLogsResource`, `hydrationSettingsResource`, `hydrationLogsResource`; el dashboard lee de la misma caché.
+- **Navegación**: entradas **Alimentación** e **Hidratación** en "Más"; corregido `moreSection` en `bottom-nav.tsx` para resaltar "Más" en `/recipes`, `/foods`, `/shopping` e `/hydration` (además de `/food`).
+- Tests: 9 nuevos (149 en total) — cálculo de vasos (objetivo ÷ tamaño, redondeo, reinicio implícito) y calorías de comida (alimento por unidad/100; receta × raciones).
+
+### Pendiente del propietario
+- Aplicar `script-008.sql` y desplegar `gessalud-food-logs`, `gessalud-hydration-settings`, `gessalud-hydration-logs`; verificar CRUD, contador diario y RLS con dos cuentas (T7-07); cerrar M2 (T7-08).
+
 ## Iteración 6 — Lista de la compra (cerrada 2026-06-14; backend aplicado y verificado)
 
 > `script-006.sql` (tabla `gessalud_shopping_items`) **aplicado** y la Edge Function `gessalud-shopping` **desplegada** (2026-06-14). Queda la verificación funcional/RLS con dos cuentas (T6-06) y V-06 (verificaciones arrastradas de It-5). Notas en `docs/03-tasks/tareas-iteracion-06.md`.

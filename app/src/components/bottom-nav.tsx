@@ -14,7 +14,18 @@ const tabs = [
 ];
 
 // Routes reached from "Más" keep that tab highlighted.
-const moreSection = ["/more", "/food", "/activity", "/sleep", "/milestones", "/profile"];
+const moreSection = [
+  "/more",
+  "/food",
+  "/recipes",
+  "/foods",
+  "/shopping",
+  "/hydration",
+  "/activity",
+  "/sleep",
+  "/milestones",
+  "/profile",
+];
 
 export function BottomNav() {
   const pathname = usePathname();

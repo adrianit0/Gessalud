@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleUserRound,
   Flag,
+  GlassWater,
   MoonStar,
   Salad,
   ShoppingCart,
@@ -12,13 +13,14 @@ import {
 import Link from "next/link";
 
 // "Hitos" lives right above "Perfil" (owner's decision, It-3). "Recetas",
-// "Catálogo de alimentos" y "Lista de la compra" sit right under "Alimentación"
-// (It-5/It-6).
+// "Catálogo de alimentos", "Lista de la compra" e "Hidratación" sit right under
+// "Alimentación" (It-5/It-6/It-7).
 const sections = [
   { href: "/food", label: "Alimentación", icon: Utensils },
   { href: "/recipes", label: "Recetas", icon: BookOpen },
   { href: "/foods", label: "Catálogo de alimentos", icon: Salad },
   { href: "/shopping", label: "Lista de la compra", icon: ShoppingCart },
+  { href: "/hydration", label: "Hidratación", icon: GlassWater },
   { href: "/activity", label: "Deporte", icon: Bike },
   { href: "/sleep", label: "Sueño", icon: MoonStar },
   { href: "/milestones", label: "Hitos", icon: Flag },

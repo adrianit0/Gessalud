@@ -1,7 +1,7 @@
 # Modelo de datos inicial (Supabase / Postgres)
 
-> Documento de Fase 2. Versión 0.7 (2026-06-14).
-> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño; **`script-004.sql` (It-5)** crea `gessalud_foods`, `gessalud_recipes` y `gessalud_recipe_ingredients` y las políticas del bucket privado `gessalud` (Storage); **`script-005.sql` (It-5, rediseño del recetario)** crea `gessalud_recipe_steps` (pasos con foto) y deja en desuso `gessalud_recipes.instructions` e `image_path`; **`script-006.sql` (It-6)** crea `gessalud_shopping_items` (lista de la compra); **`script-007.sql` (It-5, modo cocina)** crea `gessalud_recipe_ratings` (valoraciones tras cocinar). Planeado aún: `script-008.sql` (It-7) — ver la sección final.
+> Documento de Fase 2. Versión 0.8 (2026-06-14).
+> `script-001.sql` documenta el esquema **preexistente** (referencia, no re-ejecutable); `script-002.sql` crea las tablas nuevas del proyecto; `script-003.sql` ajusta los campos de Sueño y Deporte (It-4) y añade el catálogo de etiquetas de sueño; **`script-004.sql` (It-5)** crea `gessalud_foods`, `gessalud_recipes` y `gessalud_recipe_ingredients` y las políticas del bucket privado `gessalud` (Storage); **`script-005.sql` (It-5, rediseño del recetario)** crea `gessalud_recipe_steps` (pasos con foto) y deja en desuso `gessalud_recipes.instructions` e `image_path`; **`script-006.sql` (It-6)** crea `gessalud_shopping_items` (lista de la compra); **`script-007.sql` (It-5, modo cocina)** crea `gessalud_recipe_ratings` (valoraciones tras cocinar); **`script-008.sql` (It-7)** amplía `gessalud_food_logs` (comida desde receta/alimento/libre + calorías instantánea) y crea `gessalud_hydration_settings` + `gessalud_hydration_logs`. Cierra el módulo M2 — ver la sección final.
 
 ## Principios
 
@@ -51,7 +51,7 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_activity_types` | Catálogo de actividades (global + propio) | `user_id nullable`, `name` (seed global: pádel, senderismo, gimnasio, caminar, otro) |
 | `gessalud_activity_logs` | Registros de actividad | `activity_type_id`, `performed_at` (solo fecha, al mediodía local), `completion` (`partial`/`complete`/`exceeded`, It-4), `quality (1-5)` (It-4), `note`. `duration_minutes` pasa a opcional; `perceived_intensity`/`fatigue`/`recovery`/`cardio_progress` conservadas sin uso |
 | `gessalud_food_groups` *(aparcada)* | Catálogo de grupos (global + propio) | `user_id nullable`, `name`. **Aparcada (2026-06-13)**: HU-022 sustituida por el catálogo de alimentos `gessalud_foods` (It-5). |
-| `gessalud_food_logs` | Registros de comidas | `eaten_at`, `meal_type`, `description`, `note`. **It-7** añadirá `recipe_id`, `food_id` y `calories`; los campos `hunger`/`satiety`/`anxiety`/`screen_time` y la N:M de grupos quedan aparcados. |
+| `gessalud_food_logs` | Registros de comidas | `eaten_at`, `meal_type`, `description`, `note`. **It-7 (script-008)** añade `recipe_id` (on delete set null), `food_id`, `calories` (instantánea), `quantity`, `unit`, `servings` y un check de **fuente única** (receta XOR alimento). Los campos `hunger`/`satiety`/`anxiety`/`screen_time` y la N:M de grupos quedan aparcados. |
 | `gessalud_food_log_groups` *(aparcada)* | N:M comida–grupos | `food_log_id`, `food_group_id` (sin uso tras aparcar HU-022). |
 | `gessalud_drink_logs` *(aparcada)* | Registros de bebidas | `drunk_at`, `drink_type`, `contains_sugar`, `sugar_grams`, `quantity_ml`, `note`. **Aparcada (2026-06-13)**: HU-021; la hidratación de It-7 cubre solo agua. |
 | `gessalud_symptom_types` | Catálogo de síntomas (global + propio) | `user_id nullable`, `name` (seed global: sed excesiva, orina frecuente, fatiga, somnolencia postprandial, dolor de cabeza, sudoración nocturna, otro) |
@@ -64,7 +64,7 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 
 ## Tablas del dominio de Alimentación (It-5 creadas · It-6/It-7 planeadas)
 
-> It-5: `script-004.sql`, `script-005.sql` y `script-007.sql` (**aplicados 2026-06-14**). It-6: `script-006.sql` (**aplicado 2026-06-14**). Pendiente: `script-008.sql` (It-7). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
+> It-5: `script-004.sql`, `script-005.sql` y `script-007.sql` (**aplicados 2026-06-14**). It-6: `script-006.sql` (**aplicado 2026-06-14**). It-7: `script-008.sql` (**creado**; lo aplica el propietario). Detalle en `docs/03-tasks/tareas-iteracion-05.md`/`-06`/`-07`.
 
 | Tabla | Iteración | Propósito | Campos clave |
 |---|---|---|---|

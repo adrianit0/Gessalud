@@ -27,14 +27,14 @@
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
 | V-06/V-07 | Verificación funcional/RLS del propietario de It-5 e It-6 (recetario, valoraciones, lista de la compra) | Verificación | **Done (verificado 2026-06-14)** — It-5 e It-6 cerradas |
-| T7-01 | `script-008.sql`: `gessalud_food_logs` (recipe_id/food_id/calories) + `gessalud_hydration_settings` + `gessalud_hydration_logs` (RLS) + funciones `gessalud-food-logs`/`-hydration-settings`/`-hydration-logs` | Backend (SQL + functions) | Pending |
-| T7-02 | Alimentación: registrar comida (receta / alimento / libre + calorías), tipo y fecha; CRUD e historial por día | Frontend | Pending |
-| T7-03 | Dashboard: tarjeta de alimentación (última comida / calorías de hoy) | Frontend | Pending |
-| T7-04 | Hidratación: configuración (objetivo diario + tamaño de vaso 250/330/500 ml) | Frontend | Pending |
-| T7-05 | Hidratación: vasos del día (rejilla, botón "Beber", reinicio diario) + acceso en dashboard | Frontend | Pending |
-| T7-06 | Tests (calorías/calc. de vasos, reinicio diario, esquemas, historial por día, componente) | Testing | Pending |
-| T7-07 | Verificación RLS con dos cuentas (comidas, configuración e hidratación) | Verificación | Pending |
-| T7-08 | Cierre de iteración (cierra módulo M2) | Documentación | Pending |
+| T7-01 | `script-008.sql` (ALTER `gessalud_food_logs` + `gessalud_hydration_settings` + `gessalud_hydration_logs`, RLS) + funciones `gessalud-food-logs`/`-hydration-settings`/`-hydration-logs` | Backend (SQL + functions) | Código listo; **aplicación/despliegue del propietario** |
+| T7-02 | Alimentación: registrar comida (receta / alimento / libre + calorías), tipo y fecha; CRUD e historial por día | Frontend | Impl. completa; verificación del propietario |
+| T7-03 | Dashboard: tarjetas de alimentación e hidratación de hoy | Frontend | Impl. completa; verificación del propietario |
+| T7-04 | Hidratación: configuración (objetivo diario + tamaño de vaso 250/330/500 ml; defaults) | Frontend | Impl. completa; verificación del propietario |
+| T7-05 | Hidratación: vasos del día (rejilla, "Beber"/quitar, reinicio diario) + atajo en dashboard | Frontend | Impl. completa; verificación del propietario |
+| T7-06 | Tests (cálculo de vasos y calorías de comida) | Testing | Done (149 tests; lint/build/format limpios) |
+| T7-07 | Verificación RLS con dos cuentas (comidas, configuración e hidratación) | Verificación | Pending (propietario) |
+| T7-08 | Cierre de iteración (evidencia en requisitos.md, redactar tareas-iteracion-08) | Documentación | Pending |
 
 ---
 
