@@ -1,6 +1,6 @@
 "use client";
 
-import { ChefHat, Clock, Pencil, Trash2, Users } from "lucide-react";
+import { ChefHat, Clock, Pencil, ShoppingCart, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import { addFood, type Food } from "@/features/foods/api";
@@ -28,8 +28,10 @@ import {
   type StepSubmission,
 } from "@/features/recipes/recipe-wizard";
 import type { recipeMetaSchema } from "@/features/recipes/schemas";
-import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
-import { foodsResource, recipesResource } from "@/features/shared/resources";
+import { useRegisterPageRefresh, useResource, useSetCache } from "@/features/shared/data-cache";
+import { foodsResource, recipesResource, shoppingItemsResource } from "@/features/shared/resources";
+import { sendToShopping, ShoppingApiError } from "@/features/shopping/api";
+import { itemsFromRecipe } from "@/features/shopping/schemas";
 
 type RecipeMeta = ReturnType<typeof recipeMetaSchema.parse>;
 
@@ -78,10 +80,14 @@ export default function RecipesPage() {
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
   const foodsById = new Map(allFoods.map((food) => [food.id, food]));
 
+  const setCache = useSetCache();
+
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<Recipe | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [sendingId, setSendingId] = useState<string | null>(null);
+  const [sentId, setSentId] = useState<string | null>(null);
 
   function upsert(saved: Recipe) {
     const current = recipesRes.data ?? [];
@@ -131,6 +137,30 @@ export default function RecipesPage() {
       }
     }
     setEditing(null);
+  }
+
+  async function handleSendToShopping(recipe: Recipe) {
+    const items = itemsFromRecipe(recipe, foodsById);
+    if (items.length === 0) {
+      return;
+    }
+    setActionError(null);
+    setSentId(null);
+    setSendingId(recipe.id);
+    try {
+      // The function returns the full active list; cache it so /shopping shows
+      // it without a refetch (ADR-005).
+      setCache(shoppingItemsResource, await sendToShopping(items));
+      setSentId(recipe.id);
+    } catch (error) {
+      setActionError(
+        error instanceof ShoppingApiError && error.isNetworkError
+          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
+          : "No se pudo enviar a la compra. Inténtalo de nuevo más tarde.",
+      );
+    } finally {
+      setSendingId(null);
+    }
   }
 
   async function handleDelete(recipe: Recipe) {
@@ -326,6 +356,24 @@ export default function RecipesPage() {
                     </button>
                   </div>
                 </div>
+                {recipe.ingredients.length > 0 ? (
+                  <div className="flex items-center gap-3 border-t border-border px-4 py-2">
+                    <button
+                      type="button"
+                      onClick={() => handleSendToShopping(recipe)}
+                      disabled={sendingId === recipe.id}
+                      className="flex min-h-11 items-center gap-2 text-sm font-medium text-accent disabled:opacity-50"
+                    >
+                      <ShoppingCart aria-hidden className="size-4" />
+                      {sendingId === recipe.id ? "Enviando…" : "Enviar a comprar"}
+                    </button>
+                    {sentId === recipe.id ? (
+                      <span className="text-xs text-success" role="status">
+                        Añadido a la compra
+                      </span>
+                    ) : null}
+                  </div>
+                ) : null}
               </li>
             );
           })}

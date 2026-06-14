@@ -2,6 +2,21 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 6 — Lista de la compra (código 2026-06-14; pendiente verificación del propietario)
+
+> `script-006.sql` (tabla `gessalud_shopping_items`) y la nueva Edge Function `gessalud-shopping` los aplica/despliega el propietario (§8.7). Quedan abiertas su aplicación (T6-01), la verificación contra el backend real y la RLS con dos cuentas (T6-06), y V-06 (verificaciones arrastradas de It-5). Notas en `docs/03-tasks/tareas-iteracion-06.md`.
+
+### Añadido
+- **Lista de la compra (HU-024)**: `src/features/shopping/` + página **`/shopping`** (entrada en "Más", bajo Alimentación). Ítems activos con **check de comprado** (tachado + gris + texto "Comprado", no solo color), **editar cantidad** en línea y **eliminar**, todo con **botones accesibles** (≥ 44 px); el swipe queda como mejora posterior (decisión del propietario).
+- **"Enviar a comprar"** desde `/recipes`: vuelca los ingredientes de la receta a la lista. **Fusiona cantidades** si el alimento ya está activo con la misma unidad (decisión del propietario); guarda una **instantánea del nombre** para sobrevivir al borrado lógico del alimento.
+- **"Compra completa"**: archiva (`archived_at`) los ítems comprados y mantiene los no comprados en la lista activa.
+- `supabase/sql/script-006.sql`: `gessalud_shopping_items` (RLS "solo propietario", índice de lista activa). Nueva Edge Function **`gessalud-shopping`** (`GET` activos · `POST` volcado con fusión · `PUT` cantidad/comprado · `PATCH` archivar comprados · `DELETE`).
+- Datos (ADR-005): `shoppingItemsResource`; nuevo hook `useSetCache` para reflejar el volcado desde `/recipes` en la caché de `/shopping` **sin** forzar un fetch en recetas.
+- Tests: 5 nuevos (138 en total) — esquema de cantidad, volcado de ingredientes desde receta y lógica de archivado.
+
+### Pendiente del propietario
+- Aplicar `script-006.sql` y desplegar `supabase functions deploy gessalud-shopping`; verificar CRUD y RLS con dos cuentas.
+
 ## Iteración 5 — Alimentos + Recetario (código 2026-06-14; pendiente verificación del propietario)
 
 > `script-004.sql` y el bucket privado `gessalud` (Storage) los aplica el propietario (§8.7). Quedan abiertas su aplicación (T5-01), las verificaciones del propietario contra el backend real y la RLS/Storage con dos cuentas (T5-07), y V-05 (verificaciones arrastradas de It-4). Notas completas en `docs/04-release/it-05.md`.

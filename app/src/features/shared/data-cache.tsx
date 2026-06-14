@@ -155,6 +155,20 @@ export function useResource<T>(resource: Resource<T>): ResourceState<T> {
 }
 
 /**
+ * Writes a resource's cache without subscribing to it (so it never triggers a
+ * fetch on this page). Use after a mutation on page A that should be reflected
+ * on page B — e.g. "Enviar a comprar" from /recipes updating the shopping list.
+ * The returned value is the full, current state for that key.
+ */
+export function useSetCache(): <T>(resource: Resource<T>, data: T) => void {
+  const { setData } = useCacheContext();
+  return useCallback(
+    <T,>(resource: Resource<T>, data: T) => setData(resource.key, data),
+    [setData],
+  );
+}
+
+/**
  * Registers the current page's refresh with the header button. Pass the
  * `refresh` functions of every resource the page uses; the button refetches
  * all of them (and only this page's).

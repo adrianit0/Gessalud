@@ -6,8 +6,8 @@
 > **Estados posibles**: `Pending` · `Done` (todos los criterios comprobados; sin estados intermedios).
 > Recordatorio §8.7: el desarrollo no se conecta a Supabase; toda verificación contra el backend real la ejecuta el propietario.
 >
-> **Depende de It-5**: alimentos (`gessalud_foods`) y recetas/ingredientes (`gessalud_recipes`, `gessalud_recipe_ingredients`) ya cerrados.
-> **SQL**: requiere **`script-005.sql`** (lo aplica el propietario): `gessalud_shopping_items`, con RLS.
+> **Depende de It-5**: alimentos (`gessalud_foods`) y recetas/ingredientes/pasos (`gessalud_recipes`, `gessalud_recipe_ingredients`, `gessalud_recipe_steps`) ya cerrados.
+> **SQL**: requiere **`script-006.sql`** (lo aplica el propietario): `gessalud_shopping_items`, con RLS. (El `script-006.sql` corresponde al rediseño del recetario de It-5, no a esta iteración.)
 >
 > **Convención de datos (ADR-005)**: la lista usa la caché compartida (`useResource` + `useRegisterPageRefresh`); las acciones (añadir, eliminar, editar cantidad, marcar comprado, archivar) actualizan la caché con `setData` sin recargar.
 
@@ -15,13 +15,13 @@
 
 | ID | Tarea | Área | Estado |
 |---|---|---|---|
-| V-06 | Verificaciones arrastradas de It-5 (alimentos, recetas, ingredientes, RLS) | Verificación | Pending |
-| T6-01 | `script-005.sql`: `gessalud_shopping_items` (RLS, índices) | Backend (SQL) | Pending |
-| T6-02 | "Enviar a comprar": volcar los ingredientes y cantidades de una receta a la lista | Frontend | Pending |
-| T6-03 | Página `/shopping`: lista con gestos (arrastrar derecha = eliminar, izquierda = editar cantidad) y check de comprado (tachado/gris) | Frontend | Pending |
-| T6-04 | "Compra completa": archivar los comprados y mantener los no comprados | Frontend | Pending |
-| T6-05 | Tests (esquemas, lógica de archivado/estado, volcado desde receta) | Testing | Pending |
-| T6-06 | Verificación RLS con dos cuentas (ítems de compra) | Verificación | Pending |
+| V-06 | Verificaciones arrastradas de It-5 (alimentos, recetas, ingredientes, RLS) | Verificación | Pending (propietario) |
+| T6-01 | `script-006.sql`: `gessalud_shopping_items` (RLS, índices) + Edge Function `gessalud-shopping` | Backend (SQL) | Pending (impl. completa; aplicación/despliegue del propietario) |
+| T6-02 | "Enviar a comprar": volcar los ingredientes y cantidades de una receta a la lista (con fusión) | Frontend | Pending (impl. completa; verificación del propietario) |
+| T6-03 | Página `/shopping`: lista con botones (editar cantidad, eliminar) y check de comprado (tachado/gris/texto) | Frontend | Pending (impl. completa; verificación del propietario) |
+| T6-04 | "Compra completa": archivar los comprados y mantener los no comprados | Frontend | Pending (impl. completa; verificación del propietario) |
+| T6-05 | Tests (esquemas, lógica de archivado/estado, volcado desde receta) | Testing | Done |
+| T6-06 | Verificación RLS con dos cuentas (ítems de compra) | Verificación | Pending (propietario) |
 | T6-07 | Cierre de iteración | Documentación | Pending |
 
 ---
@@ -38,13 +38,13 @@
 
 ## Backend (SQL)
 
-### T6-01 · `script-005.sql`: ítems de la lista de la compra
+### T6-01 · `script-006.sql`: ítems de la lista de la compra
 
 - **Estado**: `Pending`
 - **Depende de**: —
 - **Descripción**: preparar `supabase/sql/script-005.sql` (numerado; idempotente) con `gessalud_shopping_items`: `user_id`, `food_id` (FK `gessalud_foods`) y/o `name` (instantánea del nombre), `quantity numeric`, `unit text check (unit in ('ud','gr','ml'))`, `is_bought boolean default false`, `archived_at timestamptz` (nullable), `created_at`. RLS "solo propietario". Índice por `user_id` + estado para listar lo activo (no archivado).
 - **Hecho cuando**:
-  - [ ] `script-005.sql` revisado y **aplicado por el propietario**.
+  - [ ] `script-006.sql` revisado y **aplicado por el propietario**.
 
 ## Frontend
 
@@ -52,7 +52,7 @@
 
 - **Estado**: `Pending`
 - **Depende de**: T6-01
-- **Descripción**: en `/recipes`, botón **"Enviar a comprar"** que inserta en la lista un ítem por cada ingrediente de la receta con su cantidad y unidad. Decisión a confirmar al construir: si un alimento ya está en la lista activa, ¿se suma la cantidad (misma unidad) o se añade una línea nueva? Por defecto, **añadir línea** y dejar la fusión como mejora.
+- **Descripción**: en `/recipes`, botón **"Enviar a comprar"** que inserta en la lista un ítem por cada ingrediente de la receta con su cantidad y unidad. **Decisión del propietario (2026-06-14): fusionar cantidades** — si el alimento ya está en la lista activa con la misma unidad, se **suma** a la línea existente en vez de duplicar.
 - **Hecho cuando**:
   - [ ] "Enviar a comprar" añade todos los ingredientes con sus cantidades (verificación del propietario); checks de calidad limpios.
 
@@ -64,7 +64,7 @@
   - **Arrastrar a la derecha** → eliminar el ítem.
   - **Arrastrar a la izquierda** → editar la cantidad.
   - **Pulsar el check** → marcar comprado: el ítem se muestra **tachado y en gris** (con apoyo textual/estado, no solo color — RAC-04).
-  - Gestos táctiles (swipe) con manejador propio o librería ligera compatible con el export estático + Capacitor; alternativa accesible por botones para cumplir objetivos táctiles (RAC-01) y no depender solo del gesto.
+  - **Decisión del propietario (2026-06-14): botones primero, swipe después.** Se implementan las acciones con **botones accesibles** (editar cantidad, eliminar, check de comprado) cumpliendo objetivos táctiles (RAC-01); el **swipe** (derecha = eliminar, izquierda = editar) queda como mejora posterior sobre esos mismos handlers.
 - **Hecho cuando**:
   - [ ] Eliminar, editar cantidad y marcar/desmarcar comprado funcionan contra el backend real, por gesto y por alternativa accesible (verificación del propietario).
 

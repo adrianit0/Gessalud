@@ -6,16 +6,19 @@ import {
   Flag,
   MoonStar,
   Salad,
+  ShoppingCart,
   Utensils,
 } from "lucide-react";
 import Link from "next/link";
 
-// "Hitos" lives right above "Perfil" (owner's decision, It-3). "Recetas" and
-// "Catálogo de alimentos" sit right under "Alimentación" (It-5).
+// "Hitos" lives right above "Perfil" (owner's decision, It-3). "Recetas",
+// "Catálogo de alimentos" y "Lista de la compra" sit right under "Alimentación"
+// (It-5/It-6).
 const sections = [
   { href: "/food", label: "Alimentación", icon: Utensils },
   { href: "/recipes", label: "Recetas", icon: BookOpen },
   { href: "/foods", label: "Catálogo de alimentos", icon: Salad },
+  { href: "/shopping", label: "Lista de la compra", icon: ShoppingCart },
   { href: "/activity", label: "Deporte", icon: Bike },
   { href: "/sleep", label: "Sueño", icon: MoonStar },
   { href: "/milestones", label: "Hitos", icon: Flag },

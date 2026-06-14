@@ -11,6 +11,7 @@ const titles: Record<string, string> = {
   "/food": "Alimentación",
   "/recipes": "Recetas",
   "/foods": "Catálogo de alimentos",
+  "/shopping": "Lista de la compra",
   "/activity": "Deporte",
   "/sleep": "Sueño",
   "/health": "Salud",
