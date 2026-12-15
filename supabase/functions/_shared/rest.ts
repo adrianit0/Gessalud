@@ -18,6 +18,8 @@ export interface MethodContext {
   client: Client;
   userId: string;
   body: Body;
+  /** URL query parameters (e.g. `?since=...&limit=...` on sync GETs, ADR-007). */
+  query: URLSearchParams;
 }
 
 export type MethodHandler = (ctx: MethodContext) => Promise<unknown>;
@@ -68,7 +70,8 @@ export function serveResource(handlers: Partial<Record<string, MethodHandler>>) 
       }
 
       const body = request.method === "GET" ? {} : await readBody(request);
-      const result = await handler({ client, userId: userData.user.id, body });
+      const query = new URL(request.url).searchParams;
+      const result = await handler({ client, userId: userData.user.id, body, query });
       return jsonResponse({ data: result ?? null });
     } catch (error) {
       return errorResponse(error);

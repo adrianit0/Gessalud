@@ -71,7 +71,9 @@ El proyecto sigue **Spec Driven Development**: ninguna funcionalidad importante 
 
 - ✅ It-0: documentación SDD inicial, modelo de datos y scripts SQL.
 - ✅ It-1: base técnica y autenticación — app Next.js 16 + Capacitor (APK verificado), login/registro contra las Edge Functions, shell con navegación inferior y tema oscuro verde (ADR-002), `_shared/` en Edge Functions, base de testing. Notas: `docs/04-release/it-01.md`.
-- 🔄 It-2 (en curso): Perfil + Peso/IMC + dashboard mínimo — `docs/03-tasks/tareas-iteracion-02.md`.
+- ✅ It-2 a It-6: perfil, peso/IMC, hábitos e hitos, sueño y deporte, alimentos, recetario y lista de la compra (ver `docs/changelog/CHANGELOG.md`).
+- ⏸️ It-7 (alimentación + hidratación): código hecho; verificaciones aparcadas por la prioridad del diario.
+- 🔄 It-8 (en curso): **diario nutricional, fase 1 de 5** (kcal y macros, offline-first con Dexie — ADR-007) — `docs/03-tasks/tareas-iteracion-08.md`.
 
 ## Primeros pasos (desarrollo)
 

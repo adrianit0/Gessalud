@@ -8,6 +8,7 @@
 |---|---|---|
 | M1 | Dashboard | Resumen de estado, últimos registros, progreso, alertas |
 | M2 | Alimentación | Comidas (receta/alimento/calorías), recetario e ingredientes, lista de la compra e hidratación de agua |
+| M8 | Diario nutricional | Diario por día con 5 comidas, kcal y macros (grasa, carbohidratos, proteína), registro rápido, alimentos con macros, comidas guardadas, objetivos, informes, CSV y modo sin conexión (It-8..It-12) |
 | M3 | Deporte y actividad | Actividades, duración, intensidad, fatiga, progreso |
 | M4 | Sueño | Horarios, despertares, siestas, calidad, somnolencia |
 | M5 | Salud | Peso, IMC, síntomas, antecedentes opcionales |
@@ -34,6 +35,19 @@
 - **HU-023** (It-5): Como usuaria, quiero crear recetas con ingredientes reutilizables, donde cada ingrediente es un alimento (elegido o creado) con una cantidad y una unidad (unidad/peso/líquido).
 - **HU-024** (It-6): Como usuaria, quiero enviar los ingredientes de una receta a una lista de la compra, marcar lo comprado y archivar la compra completada conservando lo pendiente.
 - **HU-025** (It-7): Como usuaria, quiero fijar un objetivo de agua diario y un tamaño de vaso, e ir marcando los vasos que bebo, reiniciándose cada día.
+
+### Diario nutricional (M8) — prioridad del propietario (2026-12-16)
+> Sustituye a HU-020 (registro de comidas de It-7): las comidas pasan al diario. Fases It-8..It-12 (ver roadmap y ADR-007).
+- **HU-080** (It-8): Como usuaria, quiero ver un día con 5 comidas (Desayuno, Almuerzo, Merienda, Cena, Aperitivo), sus alimentos y sus totales de kcal, grasa, carbohidratos y proteína, y un resumen objetivo − comido = restante.
+- **HU-081** (It-8): Como usuaria, quiero moverme entre días con flechas o un calendario y registrar en cualquier fecha, pasada o futura.
+- **HU-082** (It-8): Como usuaria, quiero un registro rápido (kcal obligatorio; grasa, carbohidratos, proteína, nombre y hora opcionales) con opción de guardarlo también como alimento.
+- **HU-083** (It-8): Como usuaria, quiero editar la cantidad, la comida y la hora de una entrada, y borrarla con opción de deshacer.
+- **HU-084** (It-8): Como usuaria, quiero una nota de texto por día.
+- **HU-085** (It-8): Como usuaria, quiero que cada entrada guarde los valores del momento en que la registré, para que editar un alimento no cambie días anteriores.
+- **HU-086** (It-9): alimentos con macros completos, comidas guardadas, recetas como alimento, buscador con recientes/frecuentes/favoritos, copiar/mover/duplicar.
+- **HU-087** (It-10): usar el diario sin conexión y que se sincronice solo al volver la red.
+- **HU-088** (It-11): importar el historial desde CSV y exportar a CSV.
+- **HU-089** (It-12): objetivos de kcal y macros (por día de la semana) e informes semanales/mensuales.
 
 ### Deporte (M3)
 - **HU-030**: Como usuaria, quiero registrar una actividad (pádel, senderismo, gimnasio u otra) con duración, intensidad percibida, fatiga y notas.
@@ -127,6 +141,15 @@
 - [ ] (It-7) Puedo crear, ver, editar y borrar comidas (receta / alimento / libre con calorías) y consultar el historial por día.
 - [ ] (It-7) Puedo fijar objetivo de agua y tamaño de vaso, marcar los vasos bebidos y el contador se reinicia cada día.
 - [ ] *(Aparcado)* ~~Las bebidas permiten marcar contenido de azúcar y se totaliza el azúcar líquido del día~~ (HU-021, reevaluación posterior).
+
+### M8 Diario nutricional
+- [ ] (It-8) Veo un día con las 5 comidas, sus entradas y totales; el resumen muestra objetivo − comido = restante y barras de grasa, carbohidratos y proteína.
+- [ ] (It-8) Los totales del día coinciden con la suma de sus entradas.
+- [ ] (It-8) Puedo registrar en cualquier fecha (pasada o futura) con registro rápido, editar cantidad/comida/hora y borrar con deshacer.
+- [ ] (It-8) Editar un alimento no cambia las entradas ya registradas.
+- [ ] (It-8) Las comidas registradas en It-7 aparecen migradas en el diario.
+- [ ] (It-10) Con modo avión registro 3 comidas, cierro la app, la abro y reconecto: todo llega al servidor sin duplicados.
+- [ ] (It-11) Importar el mismo CSV dos veces no añade nada la segunda vez.
 
 ### M3 Deporte
 - [ ] Puedo registrar actividad con tipo, duración, intensidad (1–10), fatiga y notas.

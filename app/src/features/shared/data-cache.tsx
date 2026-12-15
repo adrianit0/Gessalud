@@ -169,6 +169,28 @@ export function useSetCache(): <T>(resource: Resource<T>, data: T) => void {
 }
 
 /**
+ * Updates a resource's cache from its previous value, only if it was already
+ * loaded (never triggers a fetch and never invents a partial list). E.g. a food
+ * created from the diary is appended to the catalog if /foods was visited.
+ */
+export function useUpdateCache(): <T>(resource: Resource<T>, update: (previous: T) => T) => void {
+  const { entries, setData } = useCacheContext();
+  const entriesRef = useRef(entries);
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
+  return useCallback(
+    <T,>(resource: Resource<T>, update: (previous: T) => T) => {
+      const entry = entriesRef.current[resource.key];
+      if (entry?.loaded) {
+        setData(resource.key, update(entry.data as T));
+      }
+    },
+    [setData],
+  );
+}
+
+/**
  * Registers the current page's refresh with the header button. Pass the
  * `refresh` functions of every resource the page uses; the button refetches
  * all of them (and only this page's).

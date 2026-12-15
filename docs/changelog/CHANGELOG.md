@@ -2,6 +2,27 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 8 — Diario nutricional, fase 1 (código 2026-12-16; pendiente aplicar/desplegar y verificar)
+
+> Prioridad del propietario (2026-12-16): se **pausa** el cierre de It-7 y se prioriza el seguimiento de **calorías y macros** en 5 iteraciones (It-8..It-12). Dashboard completo → It-13, privacidad → It-14. Tareas en `docs/03-tasks/tareas-iteracion-08.md`; decisión de arquitectura en **ADR-007**.
+
+### Añadido
+- **Diario** (`/diary`, segunda pestaña de la barra inferior): un día con **Desayuno, Almuerzo, Merienda, Cena y Aperitivo**, cada comida con sus entradas y totales de kcal, grasa, carbohidratos y proteína; resumen **objetivo − comido = restante** con barras de macros (texto además de color). Objetivo provisional por defecto: 2000 kcal, 50/30/20 (configurable en It-12).
+- **Fechas**: flechas día anterior/siguiente, selector de calendario y "Volver a hoy"; se puede registrar en cualquier fecha, pasada o futura.
+- **Registro rápido** por comida ("+"): kcal obligatorio; grasa, carbohidratos, proteína, nombre y hora (por defecto la actual) opcionales; casilla **"Guardar también como alimento"** (crea un alimento por unidad en el catálogo).
+- **Edición** de entradas: valores, **cantidad** (recalcula en proporción), comida y hora; **borrar con "Deshacer"** (5 s). **Nota del día**.
+- **Copia de valores**: cada entrada guarda sus valores nutricionales del momento del registro.
+- **Capa de datos offline-first (ADR-007)**: base local **Dexie** (IndexedDB) por usuario, escrituras locales + cola de sincronización, IDs generados en el dispositivo, borrado lógico, motor de sincronización (subida por lotes, descarga paginada por cursor del servidor, gana el `updated_at` más reciente). Sincroniza al entrar, tras cada cambio y con "Actualizar". La pantalla avisa de cambios pendientes o de errores de sincronización.
+- Backend: `supabase/sql/script-009.sql` (`gessalud_diary_entries`, `gessalud_day_notes`, macros/marca/ración/favorito en `gessalud_foods`, funciones `gessalud_upsert_diary_entries`/`gessalud_upsert_day_notes` con LWW, trigger `synced_at` y **migración de `gessalud_food_logs`**: Comida → Almuerzo, Tentempié/Otro → Aperitivo). Funciones nuevas **`gessalud-diary-entries`** y **`gessalud-day-notes`** (`GET ?since&limit`, `PUT { items }`); `_shared/rest.ts` entrega `query`; `_shared/sync.ts` con tests Deno; `gessalud-foods` acepta y devuelve los campos nuevos.
+- Tests: 175 en total (Vitest) — totales y formato, objetivos, esquema del registro rápido, escalado por cantidad, formulario, repositorio y sincronización con `fake-indexeddb`; 11 tests Deno en `_shared/`.
+
+### Cambiado
+- **`/food` retirada**: el Diario la sustituye; "Alimentación" sale de "Más". La tarjeta del Resumen pasa a **"Diario de hoy"** (kcal y entradas de hoy). `gessalud-food-logs` queda marcada como obsoleta (sus filas se migran).
+- Roadmap renumerado; DP-02 decidida (offline solo para nutrición).
+
+### Pendiente del propietario
+- Aplicar `script-009.sql` (requiere `script-008.sql`) y desplegar `gessalud-diary-entries`, `gessalud-day-notes` y `gessalud-foods`; verificar (T8-08).
+
 ## Iteración 7 — Alimentación + Hidratación (código 2026-06-14; pendiente aplicar/desplegar y verificar) — cierra M2
 
 > `script-008.sql` y las funciones `gessalud-food-logs`, `gessalud-hydration-settings`, `gessalud-hydration-logs` los aplica/despliega el propietario (§8.7). Quedan abiertas su aplicación (T7-01), la verificación contra el backend real y la RLS con dos cuentas (T7-07), y el cierre formal con evidencia en `requisitos.md` y la redacción de `tareas-iteracion-08.md` (T7-08).

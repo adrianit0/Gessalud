@@ -23,3 +23,16 @@ export function daysBetween(fromIso: string, toIso: string): number {
   const to = Date.UTC(toYear, toMonth - 1, toDay);
   return Math.max(0, Math.round((to - from) / 86_400_000));
 }
+
+/** Adds `days` (may be negative) to a YYYY-MM-DD date, in calendar days. */
+export function addDays(isoDate: string, days: number): string {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  return toIsoDate(new Date(year, month - 1, day + days));
+}
+
+/** Current local time as HH:MM (24 h). */
+export function currentTimeHhmm(now: Date = new Date()): string {
+  const hours = String(now.getHours()).padStart(2, "0");
+  const minutes = String(now.getMinutes()).padStart(2, "0");
+  return `${hours}:${minutes}`;
+}

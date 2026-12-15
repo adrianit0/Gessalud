@@ -1,6 +1,6 @@
 # Hoja de ruta de Gessalud
 
-> Documento de Fase 3 — Planificar. Versión 0.1 (2026-06-12).
+> Documento de Fase 3 — Planificar. Versión 0.2 (2026-12-16): se prioriza el **diario nutricional** (It-8..It-12).
 
 ## Orden recomendado y dependencias
 
@@ -12,16 +12,19 @@ It-0 Documentación ─→ It-1 Base técnica + Auth ─→ It-2 Salud/Peso + Pe
                           It-5 Alimentos + Recetario ←┘
                           It-6 Lista de la compra (necesita It-5: recetas/ingredientes)
                           It-7 Alimentación + Hidratación (necesita It-5: alimentos/recetas)
-                          It-8 Dashboard completo (necesita datos de It-2..7)
-                          It-9 Privacidad (exportar/borrar) + pulido + APK release
+                          It-8..It-12 Diario nutricional (kcal + macros, offline-first; necesita It-5/It-7)
+                          It-13 Dashboard completo (necesita datos de It-2..12)
+                          It-14 Privacidad (exportar/borrar) + pulido + APK release
 ```
 
 > Dominio de Alimentación (módulo M2) repartido en tres iteraciones por decisión del propietario (2026-06-13): It-5 (alimentos + recetario), It-6 (lista de la compra), It-7 (alimentación + hidratación). El antiguo It-6 (dashboard completo) pasa a It-8 y el antiguo It-7 (privacidad) a It-9.
 
+> **Prioridad del propietario (2026-12-16)**: se pausa el cierre de It-7 (verificaciones aparcadas) y se prioriza un **diario nutricional** de calorías y macros en 5 iteraciones (It-8..It-12). El dashboard completo pasa a **It-13** y la privacidad a **It-14**. Offline-first solo para nutrición (ADR-007).
+
 Dependencias clave:
 - Todo depende de **It-1** (proyecto Next.js, Capacitor, auth, SQL base aplicado).
 - El IMC (It-2) depende de la altura del perfil → Perfil mínimo va en It-2.
-- El Dashboard completo (It-8) depende de que existan datos de los módulos; en It-2 se entrega un dashboard mínimo.
+- El Dashboard completo (It-13) depende de que existan datos de los módulos; en It-2 se entrega un dashboard mínimo.
 
 ## MVP (iteraciones 0–3)
 
@@ -36,7 +39,7 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 
 > Estado (2026-06-12): It-1 e It-2 cerradas al completo (verificaciones del propietario incluidas). It-3 ☑ = código cerrado con checks limpios; el MVP queda completo en código a falta de la verificación V-03 (`tareas-iteracion-04.md`).
 
-## Post-MVP (iteraciones 4–7)
+## Post-MVP (iteraciones 4–14)
 
 | Iteración | Contenido |
 |---|---|
@@ -44,12 +47,17 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 | **It-5** | Alimentos + Recetario: catálogo de alimentos reutilizable (`gessalud_foods`), recetas e ingredientes (alimento + cantidad + unidad ud/gr/ml) |
 | **It-6** | Lista de la compra: "Enviar a comprar" desde recetas, gestos (eliminar/editar cantidad), marcar comprado y "Compra completa" (archivar) |
 | **It-7** | Alimentación + Hidratación: registro de comidas (receta / alimento / libre + calorías) e hidratación de agua (objetivo diario, tamaño de vaso, vasos del día con reinicio diario). *Decisiones del propietario (2026-06-13): el azúcar líquido/bebidas (HU-021) y los grupos de alimentos (HU-022) quedan aparcados.* |
-| **It-8** | Dashboard completo: todas las tarjetas, progreso semanal/mensual, alertas configurables, síntomas (catálogo + registro) y avisos sanitarios |
-| **It-9** | Exportación JSON, borrado de cuenta (Edge Function), accesibilidad, estados vacíos finales, APK firmado. (El endurecimiento de CORS queda descartado por decisión del propietario, 2026-06-13: las funciones de auth se comparten entre sus 3 proyectos personales — ver RS-04) |
+| **It-8** | **Diario nutricional · fase 1**: modelo de datos (`gessalud_diary_entries`, notas del día, macros en alimentos), diario por día con 5 comidas (Desayuno, Almuerzo, Merienda, Cena, Aperitivo), registro rápido, navegación por fechas; capa local Dexie (ADR-007). Sustituye a `/food` |
+| **It-9** | **Diario · fase 2**: mis alimentos con macros completos, comidas guardadas, recetas como alimento, recientes/frecuentes/favoritos, copiar/mover/duplicar |
+| **It-10** | **Diario · fase 3**: offline completo y sincronización automática (indicador de pendientes, LWW, apertura sin red) |
+| **It-11** | **Diario · fase 4**: importar CSV de nutrición y ejercicio (kcal opcionales en deporte) y exportar CSV resumen/detallado |
+| **It-12** | **Diario · fase 5**: objetivos (kcal y macros en g o %, por día de la semana, % de kcal de ejercicio) e informes semanales/mensuales |
+| **It-13** | Dashboard completo: todas las tarjetas, progreso semanal/mensual, alertas configurables, síntomas (catálogo + registro) y avisos sanitarios |
+| **It-14** | Exportación JSON, borrado de cuenta (Edge Function), accesibilidad, estados vacíos finales, APK firmado. (El endurecimiento de CORS queda descartado por decisión del propietario, 2026-06-13: las funciones de auth se comparten entre sus 3 proyectos personales — ver RS-04) |
 
 ## Funcionalidades posteriores (sin iteración asignada)
 
-- Offline completo con cola de sincronización.
+- Offline completo con cola de sincronización para el resto de módulos (nutrición: It-10).
 - Recordatorios/notificaciones locales (Capacitor Local Notifications).
 - Vistas SQL agregadas para estadísticas pesadas.
 - Gráficas avanzadas y correlaciones (sueño ↔ síntomas, etc.).
@@ -83,8 +91,8 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 
 | ID | Decisión | Cuándo decidir |
 |---|---|---|
-| DP-01 | ¿Mover creación de perfil/rol a trigger de BD en vez de en `auth-register`? | Antes de It-9 (robustez) |
-| DP-02 | ¿Offline completo con cola de sincronización? | Post-MVP, según uso real |
+| DP-01 | ¿Mover creación de perfil/rol a trigger de BD en vez de en `auth-register`? | Antes de It-14 (robustez) |
+| DP-02 | ~~¿Offline completo con cola de sincronización?~~ **Decidida: sí, solo para nutrición** (ADR-007, 2026-12-16) | — |
 | DP-03 | ~~¿Confirmación de email activada en Supabase Auth?~~ **Decidida: activada** (ADR-003, 2026-06-12) | — |
 | DP-04 | ~~Librería de gráficas (Recharts vs. ligera tipo uPlot)~~ **Decidida: Recharts** (ADR-004, 2026-06-12) | — |
-| DP-05 | ¿Exportación desde cliente o vía Edge Function? | It-9 |
+| DP-05 | ¿Exportación desde cliente o vía Edge Function? | It-14 (el CSV del diario de It-11 se genera en cliente) |

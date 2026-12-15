@@ -8,15 +8,12 @@ import {
   MoonStar,
   Salad,
   ShoppingCart,
-  Utensils,
 } from "lucide-react";
 import Link from "next/link";
 
-// "Hitos" lives right above "Perfil" (owner's decision, It-3). "Recetas",
-// "Catálogo de alimentos", "Lista de la compra" e "Hidratación" sit right under
-// "Alimentación" (It-5/It-6/It-7).
+// "Hitos" lives right above "Perfil" (owner's decision, It-3). The food domain
+// comes first; meals are logged in the Diario tab (It-8 replaced /food).
 const sections = [
-  { href: "/food", label: "Alimentación", icon: Utensils },
   { href: "/recipes", label: "Recetas", icon: BookOpen },
   { href: "/foods", label: "Catálogo de alimentos", icon: Salad },
   { href: "/shopping", label: "Lista de la compra", icon: ShoppingCart },

@@ -1,3 +1,5 @@
+// DEPRECATED (It-8): the nutrition diary (gessalud-diary-entries) replaced
+// /food; script-009 migrates these rows. Kept until the owner retires it.
 // gessalud-food-logs — meal logs (gessalud_food_logs). GET = list · POST =
 // create · PUT = update · DELETE (ADR-006). A meal references a recipe OR a
 // food OR free text; calories are a snapshot stored at log time.

@@ -8,7 +8,7 @@ import { usePageRefresh } from "@/features/shared/data-cache";
 
 const titles: Record<string, string> = {
   "/": "Resumen",
-  "/food": "Alimentación",
+  "/diary": "Diario",
   "/recipes": "Recetas",
   "/foods": "Catálogo de alimentos",
   "/shopping": "Lista de la compra",

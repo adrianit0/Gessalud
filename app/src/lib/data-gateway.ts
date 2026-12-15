@@ -26,14 +26,18 @@ interface EdgeFunctionError {
  * is its own function (URI); the operation is the HTTP method (GET = list,
  * POST = create, PUT = update, PATCH = partial, DELETE = delete). supabase-js
  * attaches the user's JWT, which the function verifies before running.
- * Returns the `data` payload the function produced.
+ * Returns the `data` payload the function produced. `query` adds URL parameters
+ * (e.g. the `since`/`limit` cursor of offline-first sync resources, ADR-007).
  */
 export async function invokeRest<T>(
   functionName: string,
   method: HttpMethod,
   body?: Record<string, unknown>,
+  query?: Record<string, string>,
 ): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(functionName, {
+  const search = query ? new URLSearchParams(query).toString() : "";
+  const target = search ? `${functionName}?${search}` : functionName;
+  const { data, error } = await supabase.functions.invoke(target, {
     method,
     ...(body !== undefined ? { body } : {}),
   });

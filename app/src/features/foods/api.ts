@@ -11,6 +11,22 @@ export interface Food {
   caloriesPending: boolean;
   /** Soft-delete timestamp; non-null means hidden from catalog/selectors. */
   deletedAt: string | null;
+  // Nutrition fields (It-8, script-009), per the same reference as the
+  // calories (1 ud or 100 ml/gr). Optional until It-9 brings their editor.
+  brand?: string | null;
+  servingSize?: number | null;
+  fat?: number | null;
+  carbs?: number | null;
+  protein?: number | null;
+  isFavorite?: boolean;
+}
+
+/** Optional nutrition values accepted when creating a food (It-8). */
+export interface FoodNutritionInput {
+  servingSize?: number | null;
+  fat?: number | null;
+  carbs?: number | null;
+  protein?: number | null;
 }
 
 export class FoodApiError extends Error {
@@ -30,6 +46,16 @@ interface FoodRow {
   calories_reference: number | string | null;
   calories_pending: boolean;
   deleted_at: string | null;
+  brand?: string | null;
+  serving_size?: number | string | null;
+  fat?: number | string | null;
+  carbs?: number | string | null;
+  protein?: number | string | null;
+  is_favorite?: boolean;
+}
+
+function optionalNumber(value: number | string | null | undefined): number | null {
+  return value === null || value === undefined ? null : Number(value);
 }
 
 function toFood(row: FoodRow): Food {
@@ -40,6 +66,12 @@ function toFood(row: FoodRow): Food {
     caloriesReference: row.calories_reference === null ? null : Number(row.calories_reference),
     caloriesPending: row.calories_pending,
     deletedAt: row.deleted_at,
+    brand: row.brand ?? null,
+    servingSize: optionalNumber(row.serving_size),
+    fat: optionalNumber(row.fat),
+    carbs: optionalNumber(row.carbs),
+    protein: optionalNumber(row.protein),
+    isFavorite: row.is_favorite ?? false,
   };
 }
 
@@ -64,7 +96,7 @@ export async function listFoods(): Promise<Food[]> {
   return rows.map(toFood);
 }
 
-export async function addFood(input: FoodInput): Promise<Food> {
+export async function addFood(input: FoodInput & FoodNutritionInput): Promise<Food> {
   return toFood(await call<FoodRow>("POST", { input }));
 }
 

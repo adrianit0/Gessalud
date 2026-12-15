@@ -77,6 +77,19 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_hydration_settings` | It-7 (script-008) | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
 | `gessalud_hydration_logs` | It-7 (script-008) | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
 
+## Tablas del diario nutricional (It-8, `script-009.sql`)
+
+> Offline-first (ADR-007): IDs generados en el dispositivo, `updated_at` lo pone el dispositivo (decide conflictos, gana el más reciente) y `synced_at` lo pone un trigger del servidor (cursor de descarga). Borrado lógico con `deleted_at`. Requiere `script-008.sql` aplicado (migración de `gessalud_food_logs`).
+
+| Tabla | Propósito | Campos clave |
+|---|---|---|
+| `gessalud_diary_entries` | Entradas del diario (sustituye a `gessalud_food_logs`, cuyas filas se migran con el mismo `id`) | `entry_date date`, `meal` (`breakfast`/`lunch`/`afternoon_snack`/`dinner`/`snack`), `food_id?`, `recipe_id?` (on delete set null), `name?`, `quantity?`, `unit?` (`ud`/`ml`/`gr`/`serving`), `servings?`, **copia de valores** `kcal`, `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?`, `entry_time time?`, `note?`, `source` (`manual`/`quick`/`import_mfp`), `created_at`, `updated_at`, `deleted_at?`, `synced_at` |
+| `gessalud_day_notes` | Nota libre por día | PK `(user_id, note_date)`, `note`, `updated_at`, `synced_at`. Nota vacía = sin nota |
+
+`gessalud_foods` gana en It-8: `brand?`, `serving_size?` (en la unidad del alimento), macros por referencia (igual que `calories_reference`: por 1 ud o por 100 ml/gr) `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?` e `is_favorite`.
+
+Funciones SQL: `gessalud_upsert_diary_entries(jsonb)` y `gessalud_upsert_day_notes(jsonb)` (`security invoker`; altas, ediciones y borrados lógicos por lotes, idempotentes, con LWW por `updated_at`).
+
 ## Cálculos derivados (no se almacenan)
 
 - **IMC** = `weight_kg / (height_cm/100)²` — se calcula en cliente con la altura de `gessalud_profile_settings`.

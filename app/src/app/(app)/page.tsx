@@ -11,10 +11,13 @@ import {
   Sprout,
   Utensils,
 } from "lucide-react";
+import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { weeklyActivity } from "@/features/activity/frequency";
-import { formatKcal } from "@/features/foods/calories";
+import { useLocalData } from "@/features/diary/local-data-provider";
+import { formatKcalValue, sumNutrients } from "@/features/diary/nutrition";
+import { listDayEntries } from "@/features/diary/repository";
 import { type Habit } from "@/features/habits/api";
 import { habitDays } from "@/features/habits/streak";
 import { HydrationTracker } from "@/features/hydration/hydration-tracker";
@@ -22,7 +25,6 @@ import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/dur
 import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
 import {
   activityLogsResource,
-  foodLogsResource,
   habitEventsResource,
   habitsResource,
   hydrationLogsResource,
@@ -34,7 +36,7 @@ import {
 } from "@/features/shared/resources";
 import { bmiWhoRange, calculateBmi } from "@/features/weight/bmi";
 import { formatDateEs, formatDeltaKg, formatKg } from "@/features/weight/stats";
-import { daysBetween, isoDateOfTimestamp, todayIsoDate } from "@/lib/dates";
+import { daysBetween, todayIsoDate } from "@/lib/dates";
 
 export default function DashboardPage() {
   const weightsRes = useResource(weightLogsResource);
@@ -44,9 +46,11 @@ export default function DashboardPage() {
   const milestonesRes = useResource(milestonesResource);
   const sleepRes = useResource(sleepLogsResource);
   const activityRes = useResource(activityLogsResource);
-  const foodLogsRes = useResource(foodLogsResource);
   const hydrationSettingsRes = useResource(hydrationSettingsResource);
   const hydrationLogsRes = useResource(hydrationLogsResource);
+  // Nutrition diary (It-8): today's entries from the local database (ADR-007).
+  const { db } = useLocalData();
+  const todayEntries = useLiveQuery(() => listDayEntries(db, todayIsoDate()), [db]) ?? [];
 
   useRegisterPageRefresh(
     weightsRes.refresh,
@@ -56,7 +60,6 @@ export default function DashboardPage() {
     milestonesRes.refresh,
     sleepRes.refresh,
     activityRes.refresh,
-    foodLogsRes.refresh,
     hydrationSettingsRes.refresh,
     hydrationLogsRes.refresh,
   );
@@ -69,7 +72,6 @@ export default function DashboardPage() {
     milestonesRes,
     sleepRes,
     activityRes,
-    foodLogsRes,
     hydrationSettingsRes,
     hydrationLogsRes,
   ];
@@ -84,7 +86,6 @@ export default function DashboardPage() {
   const milestones = milestonesRes.data ?? [];
   const sleepLogs = sleepRes.data ?? [];
   const activityLogs = activityRes.data ?? [];
-  const foodLogs = foodLogsRes.data ?? [];
 
   if (!allLoaded && anyLoading) {
     return (
@@ -128,7 +129,7 @@ export default function DashboardPage() {
     !featuredMilestone &&
     sleepLogs.length === 0 &&
     activityLogs.length === 0 &&
-    foodLogs.length === 0
+    todayEntries.length === 0
   ) {
     // Hydration always has its space on the dashboard, even on a fresh start.
     return (
@@ -167,10 +168,8 @@ export default function DashboardPage() {
 
   const today = todayIsoDate();
 
-  // Alimentación: comidas y calorías de hoy; última comida como respaldo.
-  const todayMeals = foodLogs.filter((log) => isoDateOfTimestamp(log.eatenAt) === today);
-  const todayCalories = todayMeals.reduce((sum, meal) => sum + (meal.calories ?? 0), 0);
-  const lastMeal = foodLogs.length > 0 ? foodLogs[0] : null; // listFoodLogs → newest first
+  // Diario: kcal y entradas de hoy.
+  const todayKcal = sumNutrients(todayEntries).kcal;
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
@@ -319,36 +318,29 @@ export default function DashboardPage() {
         </Link>
       ) : null}
 
-      {todayMeals.length > 0 || lastMeal ? (
-        <Link
-          href="/food"
-          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
-        >
-          <div className="rounded-full bg-surface-raised p-3">
-            <Utensils aria-hidden className="size-5 text-accent" />
-          </div>
-          <div className="flex flex-1 flex-col gap-0.5">
-            <h2 className="text-sm font-medium text-muted">Alimentación</h2>
-            {todayMeals.length > 0 ? (
-              <p className="text-sm font-medium">
-                {todayMeals.length} {todayMeals.length === 1 ? "comida" : "comidas"} hoy
-                {todayCalories > 0 ? (
-                  <span className="text-muted"> · {formatKcal(todayCalories)}</span>
-                ) : null}
-              </p>
-            ) : (
-              <p className="text-sm font-medium">
-                {lastMeal?.description ?? "Comida"}
-                <span className="text-muted">
-                  {" "}
-                  · {formatDateEs(isoDateOfTimestamp(lastMeal!.eatenAt))}
-                </span>
-              </p>
-            )}
-          </div>
-          <ChevronRight aria-hidden className="size-5 text-muted" />
-        </Link>
-      ) : null}
+      <Link
+        href="/diary"
+        className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
+      >
+        <div className="rounded-full bg-surface-raised p-3">
+          <Utensils aria-hidden className="size-5 text-accent" />
+        </div>
+        <div className="flex flex-1 flex-col gap-0.5">
+          <h2 className="text-sm font-medium text-muted">Diario de hoy</h2>
+          {todayEntries.length > 0 ? (
+            <p className="text-sm font-medium">
+              <span className="font-semibold text-accent">{formatKcalValue(todayKcal)}</span> kcal
+              <span className="text-muted">
+                {" "}
+                · {todayEntries.length} {todayEntries.length === 1 ? "entrada" : "entradas"}
+              </span>
+            </p>
+          ) : (
+            <p className="text-sm font-medium">Sin registros · Registrar comida</p>
+          )}
+        </div>
+        <ChevronRight aria-hidden className="size-5 text-muted" />
+      </Link>
 
       <Link
         href="/health"
