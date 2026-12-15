@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { dayLabel } from "@/features/diary/day-label";
 import { entryFormSchema, type EntryFormValues } from "@/features/diary/schemas";
 import { addDays, currentTimeHhmm } from "@/lib/dates";
 
@@ -63,13 +62,6 @@ describe("dates for the diary", () => {
   it("moves across months and years", () => {
     expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
     expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
-  });
-
-  it("labels today, yesterday and tomorrow", () => {
-    expect(dayLabel("2026-12-16", "2026-12-16")).toBe("Hoy");
-    expect(dayLabel("2026-12-15", "2026-12-16")).toBe("Ayer");
-    expect(dayLabel("2026-12-17", "2026-12-16")).toBe("Mañana");
-    expect(dayLabel("2026-12-01", "2026-12-16")).toContain("2026");
   });
 
   it("formats the current time as HH:MM", () => {

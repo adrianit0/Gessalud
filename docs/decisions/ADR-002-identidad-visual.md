@@ -30,6 +30,12 @@ La documentación inicial fijaba "modo claro inicialmente, modo oscuro como evol
 | `success` | `#4ADE80` | Estados positivos | AA sobre background |
 | `warning` | `#FBBF24` | Avisos | AA sobre background |
 | `danger` | `#F87171` | Errores | ≈7:1 sobre background (AA) |
+| `kcal` | `#60A5FA` | Barra de calorías del diario (It-8) | ≥ 3:1 sobre background (no texto, WCAG 1.4.11) |
+| `carbs` | `#2DD4BF` | Barra de carbohidratos | ≥ 3:1 sobre background |
+| `fat` | `#C084FC` | Barra de grasas | ≥ 3:1 sobre background |
+| `protein` | `#FB923C` | Barra de proteínas (distinto de `warning`) | ≥ 3:1 sobre background |
+
+> Ampliación 2026-12-16 (It-8, referencia visual del propietario): colores propios para calorías y macros en las barras del diario. El exceso sobre el objetivo se dibuja **rayado** y se acompaña de texto ("de más" / "por encima"), nunca solo con color.
 
 Reglas de uso:
 - El color nunca es el único canal de información (RAC-04): estados acompañados de texto o icono.

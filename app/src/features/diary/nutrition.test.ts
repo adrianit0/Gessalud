@@ -4,7 +4,7 @@ import {
   formatGramsValue,
   formatKcalValue,
   groupByMeal,
-  macroProgress,
+  barSegments,
   scaleNutrients,
   sumNutrients,
   toInputValue,
@@ -110,8 +110,9 @@ describe("scaleNutrients", () => {
 
 describe("formatting", () => {
   it("shows kcal without decimals and grams with one decimal", () => {
-    expect(formatKcalValue(1650.4)).toBe("1650");
-    expect(formatKcalValue(1650.5)).toBe("1651");
+    expect(formatKcalValue(1650.4)).toBe("1.650");
+    expect(formatKcalValue(1650.5)).toBe("1.651");
+    expect(formatKcalValue(738)).toBe("738");
     expect(formatGramsValue(49)).toBe("49,0");
     expect(formatGramsValue(12.345)).toBe("12,3");
   });
@@ -134,9 +135,16 @@ describe("goals", () => {
     });
   });
 
-  it("reports macro progress, capped bar and over-goal flag", () => {
-    expect(macroProgress(50, 100)).toEqual({ ratio: 0.5, isOver: false });
-    expect(macroProgress(150, 100)).toEqual({ ratio: 1, isOver: true });
-    expect(macroProgress(10, 0)).toEqual({ ratio: 0, isOver: false });
+  it("splits the bar into the part up to the goal and the excess", () => {
+    expect(barSegments(50, 100)).toEqual({ fill: 0.5, over: 0, excess: 0 });
+    expect(barSegments(100, 100)).toEqual({ fill: 1, over: 0, excess: 0 });
+    // 135 g of a 117 g goal: solid up to 117/135, striped for the 18 g excess.
+    const over = barSegments(135, 117);
+    expect(over.fill).toBeCloseTo(117 / 135);
+    expect(over.over).toBeCloseTo(18 / 135);
+    expect(over.fill + over.over).toBeCloseTo(1);
+    expect(over.excess).toBe(18);
+    expect(barSegments(10, 0)).toEqual({ fill: 1, over: 0, excess: 0 });
+    expect(barSegments(-5, 100)).toEqual({ fill: 0, over: 0, excess: 0 });
   });
 });

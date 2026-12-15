@@ -115,17 +115,32 @@ export function scaleNutrients(
   };
 }
 
-/** Progress of a macro against its goal: bar fill (0–1) and whether it is over. */
-export function macroProgress(value: number, goal: number): { ratio: number; isOver: boolean } {
+/**
+ * Segments of a progress bar against a goal. Under the goal the bar fills
+ * `fill` (0–1) of the track. Over the goal the whole track is used: `fill` is
+ * the part up to the goal and `over` the excess (drawn striped), so both stay
+ * visible at any overshoot. `excess` is the amount over the goal (0 if none).
+ */
+export function barSegments(
+  value: number,
+  goal: number,
+): { fill: number; over: number; excess: number } {
+  const safeValue = Math.max(0, value);
   if (!(goal > 0)) {
-    return { ratio: 0, isOver: false };
+    return { fill: safeValue > 0 ? 1 : 0, over: 0, excess: 0 };
   }
-  return { ratio: Math.min(1, Math.max(0, value / goal)), isOver: value > goal };
+  if (safeValue <= goal) {
+    return { fill: safeValue / goal, over: 0, excess: 0 };
+  }
+  return { fill: goal / safeValue, over: (safeValue - goal) / safeValue, excess: safeValue - goal };
 }
 
-/** Kcal without decimals, Spanish locale: 1650.4 → "1650", 12345 → "12.345". */
+/** Kcal without decimals, Spanish locale, always grouped: 1650.4 → "1.650". */
 export function formatKcalValue(value: number): string {
-  return Math.round(value).toLocaleString("es-ES");
+  // `useGrouping: "always"` (es-ES groups only from 5 digits by default).
+  return Math.round(value).toLocaleString("es-ES", {
+    useGrouping: "always",
+  } as Intl.NumberFormatOptions);
 }
 
 /** Grams with one decimal, Spanish locale: 49 → "49,0". */

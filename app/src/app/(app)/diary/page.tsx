@@ -4,7 +4,6 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { UndoToast } from "@/components/undo-toast";
-import { DayNavigator } from "@/features/diary/day-navigator";
 import { DayNoteEditor } from "@/features/diary/day-note-editor";
 import { DaySummary } from "@/features/diary/day-summary";
 import { EntryForm, type EntryFormResult } from "@/features/diary/entry-form";
@@ -21,10 +20,14 @@ import {
   updateEntry,
 } from "@/features/diary/repository";
 import { mealLabels, mealValues, type DiaryEntry, type Meal } from "@/features/diary/schemas";
+import { weekDates } from "@/features/diary/week";
+import { WeekStrip } from "@/features/diary/week-strip";
 import { addFood, FoodApiError, type Food } from "@/features/foods/api";
 import { useRegisterPageRefresh, useUpdateCache } from "@/features/shared/data-cache";
 import { foodsResource } from "@/features/shared/resources";
 import { currentTimeHhmm, todayIsoDate } from "@/lib/dates";
+
+const EMPTY_DATES: ReadonlySet<string> = new Set();
 
 type SheetState = { mode: "create"; meal: Meal } | { mode: "edit"; entry: DiaryEntry } | null;
 
@@ -65,6 +68,18 @@ export default function DiaryPage() {
   const current = dayData?.date === date ? dayData : null;
   const entries = current?.entries;
   const pending = useLiveQuery(() => db.syncQueue.count(), [db]) ?? 0;
+
+  // Days of the visible week with at least one live entry (check marks).
+  const week = weekDates(date);
+  const weekStart = week[0];
+  const weekEnd = week[6];
+  const loggedDates = useLiveQuery(async () => {
+    const rows = await db.diaryEntries
+      .where("entryDate")
+      .between(weekStart, weekEnd, true, true)
+      .toArray();
+    return new Set(rows.filter((row) => !row.deletedAt).map((row) => row.entryDate));
+  }, [db, weekStart, weekEnd]);
 
   // The header "Actualizar" button runs a sync pass for this page.
   useRegisterPageRefresh(requestSync);
@@ -164,7 +179,12 @@ export default function DiaryPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4 pb-24">
-      <DayNavigator date={date} today={today} onChange={setDate} />
+      <WeekStrip
+        date={date}
+        today={today}
+        loggedDates={loggedDates ?? EMPTY_DATES}
+        onChange={setDate}
+      />
 
       {syncError ? (
         <p role="alert" className="rounded-lg bg-warning/10 p-3 text-sm text-warning">

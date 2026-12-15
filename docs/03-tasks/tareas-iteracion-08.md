@@ -27,6 +27,7 @@
 | T8-05 | Registro rápido + edición (cantidad, comida, hora) + borrar con deshacer | Frontend | Impl. completa; verificación del propietario |
 | T8-06 | Navegación ("Diario" en la barra inferior), Resumen lee del Diario, retirada de `/food` | Frontend | Impl. completa; verificación del propietario |
 | T8-07 | Tests | Testing | Done |
+| T8-09 | Rediseño de la cabecera del Diario (referencia del propietario): tira semanal deslizable y barras de calorías/macros con exceso rayado | Frontend | Impl. completa; verificación del propietario |
 | T8-08 | Verificación del propietario (backend real, RLS con dos cuentas, migración) | Verificación | Pending |
 
 ## Backend
@@ -87,6 +88,14 @@
 - **Estado**: `Done`
 - **Hecho cuando**:
   - [x] `npm test` pasa con los casos nuevos: totales y formato, esquema de registro rápido, escalado por cantidad, repositorio y sincronización con `fake-indexeddb`.
+
+### T8-09 · Rediseño de la cabecera del Diario (2026-12-16)
+
+- **Estado**: `Pending`
+- **Descripción** (referencia visual aportada por el propietario): fecha grande arriba ("16 dic ▾", abre el calendario) con flechas de semana y "Hoy"; **tira semanal** lunes→domingo con letra del día, número y círculo con ✓ si el día tiene registros; se elige un día tocándolo y se cambia de semana **deslizando el dedo** (umbral 50 px) o con las flechas (alternativa accesible). Tarjeta de **calorías** con barra azul (`kcal`), "restantes" o "por encima"; **macros en una fila** (carbohidratos `carbs`, grasas `fat`, proteínas `protein`). El **exceso sobre el objetivo se dibuja rayado** tras el objetivo y se indica en texto ("+35,0 g de más"). Tokens nuevos documentados en ADR-002. Kcal con separador de miles (1.262).
+- **Hecho cuando**:
+  - [x] Tests de semana (lunes como inicio, cambio de mes/año), selección, flechas, deslizamiento y barras con exceso.
+  - [ ] Revisado por el propietario en el móvil (deslizar, tocar días, calendario).
 
 ## Verificación (propietario)
 

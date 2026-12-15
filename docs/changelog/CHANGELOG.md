@@ -14,9 +14,10 @@ Formato: una entrada por iteración, la más reciente arriba.
 - **Copia de valores**: cada entrada guarda sus valores nutricionales del momento del registro.
 - **Capa de datos offline-first (ADR-007)**: base local **Dexie** (IndexedDB) por usuario, escrituras locales + cola de sincronización, IDs generados en el dispositivo, borrado lógico, motor de sincronización (subida por lotes, descarga paginada por cursor del servidor, gana el `updated_at` más reciente). Sincroniza al entrar, tras cada cambio y con "Actualizar". La pantalla avisa de cambios pendientes o de errores de sincronización.
 - Backend: `supabase/sql/script-009.sql` (`gessalud_diary_entries`, `gessalud_day_notes`, macros/marca/ración/favorito en `gessalud_foods`, funciones `gessalud_upsert_diary_entries`/`gessalud_upsert_day_notes` con LWW, trigger `synced_at` y **migración de `gessalud_food_logs`**: Comida → Almuerzo, Tentempié/Otro → Aperitivo). Funciones nuevas **`gessalud-diary-entries`** y **`gessalud-day-notes`** (`GET ?since&limit`, `PUT { items }`); `_shared/rest.ts` entrega `query`; `_shared/sync.ts` con tests Deno; `gessalud-foods` acepta y devuelve los campos nuevos.
-- Tests: 175 en total (Vitest) — totales y formato, objetivos, esquema del registro rápido, escalado por cantidad, formulario, repositorio y sincronización con `fake-indexeddb`; 11 tests Deno en `_shared/`.
+- Tests: 183 en total (Vitest) — totales y formato, objetivos, esquema del registro rápido, escalado por cantidad, formulario, repositorio y sincronización con `fake-indexeddb`; 11 tests Deno en `_shared/`.
 
 ### Cambiado
+- **Cabecera del Diario rediseñada** (referencia visual del propietario, T8-09): fecha grande con calendario, **tira semanal** (lunes→domingo, ✓ en días con registros) que se cambia **deslizando el dedo** o con flechas; tarjeta de **calorías con barra azul** y **macros en una fila** con colores propios (tokens `kcal`, `carbs`, `fat`, `protein` en ADR-002). El exceso sobre el objetivo se ve **rayado** y en texto. Kcal con separador de miles.
 - **`/food` retirada**: el Diario la sustituye; "Alimentación" sale de "Más". La tarjeta del Resumen pasa a **"Diario de hoy"** (kcal y entradas de hoy). `gessalud-food-logs` queda marcada como obsoleta (sus filas se migran).
 - Roadmap renumerado; DP-02 decidida (offline solo para nutrición).
 
