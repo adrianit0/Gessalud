@@ -1,4 +1,4 @@
-import { Flame, Plus } from "lucide-react";
+import { Flame } from "lucide-react";
 import type { ActivityLog, ActivityType } from "@/features/activity/api";
 import { completionLabels } from "@/features/activity/schemas";
 import { formatKcalValue } from "@/features/diary/nutrition";
@@ -15,6 +15,7 @@ interface DayActivitiesProps {
 /**
  * Physical activity of the day in the diary (It-9): its kcal burned are added
  * to the day's goal. How it ended and its quality are shown as feedback only.
+ * Same layout as a meal: icon, title, "Registrar" and the logs below.
  */
 export function DayActivities({ logs, types, isFuture, onAdd, onSelect }: DayActivitiesProps) {
   const total = logs.reduce((sum, log) => sum + (log.calories ?? 0), 0);
@@ -26,19 +27,39 @@ export function DayActivities({ logs, types, isFuture, onAdd, onSelect }: DayAct
   return (
     <section
       aria-labelledby="day-activity"
-      className="flex flex-col rounded-xl border border-border bg-surface"
+      className="flex flex-col rounded-2xl border border-border bg-surface"
     >
-      <div className="flex items-center gap-3 px-4 pt-3 pb-2">
-        <div className="flex flex-1 flex-col">
-          <h2 id="day-activity" className="text-base font-semibold">
+      <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-2 py-3 pr-3 pl-4">
+        <span
+          aria-hidden
+          className="mr-1 flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-raised text-protein"
+        >
+          <Flame className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <h3 id="day-activity" className="truncate text-base font-semibold">
             Actividad física
-          </h2>
-          <p className="text-xs text-muted">
-            {logs.length > 0
-              ? `+${formatKcalValue(total)} kcal al objetivo del día`
-              : "Las kcal gastadas se suman a tu objetivo del día"}
+          </h3>
+          <p className="text-sm font-medium">
+            {logs.length > 0 ? `+${formatKcalValue(total)} kcal` : "0 kcal"}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={onAdd}
+          disabled={isFuture}
+          aria-label="Registrar actividad física"
+          className="min-h-11 shrink-0 rounded-full bg-primary px-4 text-sm font-semibold text-white active:bg-primary-strong disabled:opacity-50"
+        >
+          Registrar
+        </button>
+        <p className="col-span-2 col-start-2 text-xs text-muted">
+          {isFuture
+            ? "La actividad se registra el día que la haces, no por adelantado."
+            : logs.length > 0
+              ? "Sumadas al objetivo del día"
+              : "Las kcal gastadas se suman a tu objetivo del día"}
+        </p>
       </div>
 
       {logs.length > 0 ? (
@@ -50,7 +71,6 @@ export function DayActivities({ logs, types, isFuture, onAdd, onSelect }: DayAct
                 onClick={() => onSelect(log)}
                 className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-surface-raised"
               >
-                <Flame aria-hidden className="size-4 shrink-0 text-protein" />
                 <span className="flex flex-1 flex-col">
                   <span className="text-sm font-medium">{typeName(log.activityTypeId)}</span>
                   <span className="text-xs text-muted">
@@ -71,23 +91,6 @@ export function DayActivities({ logs, types, isFuture, onAdd, onSelect }: DayAct
           ))}
         </ul>
       ) : null}
-
-      <div className="border-t border-border p-3">
-        <button
-          type="button"
-          onClick={onAdd}
-          disabled={isFuture}
-          className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border text-sm font-medium disabled:opacity-50"
-        >
-          <Plus aria-hidden className="size-4 text-accent" />
-          Añadir actividad física
-        </button>
-        {isFuture ? (
-          <p className="mt-2 text-center text-xs text-muted">
-            La actividad se registra el día que la haces, no por adelantado.
-          </p>
-        ) : null}
-      </div>
     </section>
   );
 }

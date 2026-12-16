@@ -42,7 +42,7 @@ En local, una fila descargada solo sustituye a la local si **no hay cambio pendi
 
 ### 6. Cuándo se sincroniza
 - It-8: tras cada escritura, al abrir la app y con el botón "Actualizar" de la cabecera. Si no hay red, los cambios quedan en la cola y se reintentan en la siguiente ocasión.
-- It-10: detección de conexión (`@capacitor/network`), reintento automático al volver la red, indicador "Sin conexión · N cambios pendientes" / "Sincronizado" y apertura de la app sin red con la sesión guardada.
+- It-10: detección de conexión (`@capacitor/network`), reintento automático al volver la red, indicador "Sin conexión · N cambios pendientes" / "Sincronizado" (desde 2026-12-16 sin barra visible: el botón Actualizar de la cabecera se pone verde y gira mientras sincroniza) y apertura de la app sin red con la sesión guardada.
 
 ## Consecuencias
 

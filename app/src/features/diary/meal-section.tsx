@@ -1,4 +1,12 @@
-import { Ellipsis, Plus } from "lucide-react";
+import {
+  Coffee,
+  CookingPot,
+  Croissant,
+  Ellipsis,
+  Popcorn,
+  Sandwich,
+  type LucideIcon,
+} from "lucide-react";
 import {
   formatGramsValue,
   formatKcalValue,
@@ -35,26 +43,40 @@ function entryDetail(entry: DiaryEntry): string {
   return parts.join(" · ");
 }
 
-/** One meal of the day: totals, its entries and the "+" button. */
+// Icon and colour (tokens, ADR-002) shown left of each meal's name.
+const mealIcons: Record<Meal, { icon: LucideIcon; tone: string }> = {
+  breakfast: { icon: Coffee, tone: "text-warning" },
+  lunch: { icon: Sandwich, tone: "text-protein" },
+  afternoon_snack: { icon: Croissant, tone: "text-fat" },
+  dinner: { icon: CookingPot, tone: "text-kcal" },
+  snack: { icon: Popcorn, tone: "text-carbs" },
+};
+
+/** One meal of the day: icon, totals, its entries and the "Registrar" button. */
 export function MealSection({ meal, entries, onAdd, onActions, onSelect }: MealSectionProps) {
   const totals = sumNutrients(entries);
   const label = mealLabels[meal];
+  const { icon: Icon, tone } = mealIcons[meal];
 
   return (
     <section
       aria-labelledby={`meal-${meal}`}
       className="flex flex-col rounded-2xl border border-border bg-surface"
     >
-      <div className="flex items-center gap-3 px-4 pt-3 pb-2">
-        <div className="flex flex-1 flex-col">
-          <h2 id={`meal-${meal}`} className="text-base font-semibold">
+      {/* Icon · name and kcal · options · Registrar; macros on their own row
+          under the name, so the narrow (360 px) layout does not wrap them. */}
+      <div className="grid grid-cols-[auto_1fr_auto_auto] items-center gap-x-2 py-3 pr-3 pl-4">
+        <span
+          aria-hidden
+          className={`mr-1 flex size-10 shrink-0 items-center justify-center rounded-full bg-surface-raised ${tone}`}
+        >
+          <Icon className="size-5" />
+        </span>
+        <div className="flex min-w-0 flex-col">
+          <h3 id={`meal-${meal}`} className="truncate text-base font-semibold">
             {label}
-          </h2>
-          <p className="text-xs text-muted">
-            <span className="font-medium text-foreground">{formatKcalValue(totals.kcal)} kcal</span>
-            {" · "}G {formatGramsValue(totals.fat)} · C {formatGramsValue(totals.carbs)} · P{" "}
-            {formatGramsValue(totals.protein)}
-          </p>
+          </h3>
+          <p className="text-sm font-medium">{formatKcalValue(totals.kcal)} kcal</p>
         </div>
         <button
           type="button"
@@ -67,11 +89,15 @@ export function MealSection({ meal, entries, onAdd, onActions, onSelect }: MealS
         <button
           type="button"
           onClick={() => onAdd(meal)}
-          aria-label={`Añadir a ${label}`}
-          className="flex size-11 items-center justify-center rounded-full bg-primary text-white active:bg-primary-strong"
+          aria-label={`Registrar en ${label}`}
+          className="min-h-11 shrink-0 rounded-full bg-primary px-4 text-sm font-semibold text-white active:bg-primary-strong"
         >
-          <Plus aria-hidden className="size-5" />
+          Registrar
         </button>
+        <p className="col-span-3 col-start-2 text-xs text-muted">
+          G {formatGramsValue(totals.fat)} · C {formatGramsValue(totals.carbs)} · P{" "}
+          {formatGramsValue(totals.protein)}
+        </p>
       </div>
 
       {entries.length > 0 ? (

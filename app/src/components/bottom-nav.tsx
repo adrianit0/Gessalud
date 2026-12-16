@@ -76,7 +76,7 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navegación principal"
-      className="sticky bottom-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
+      className="sticky bottom-0 border-t border-border/50 bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
     >
       <ul className="mx-auto flex w-full max-w-md items-center">
         {tabs.map(({ href, label, icon: Icon }) => {

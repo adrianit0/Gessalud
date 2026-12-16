@@ -3,32 +3,34 @@
 /*
  * Gessalud design tokens — ADR-002 (docs/decisions/ADR-002-identidad-visual.md).
  * Permanent dark theme with a blue palette (revised 2026-12-16): navy gradient
- * behind the app, blue-grey cards and a blue primary. No light mode and no
+ * behind the app and grey cards (#495060) with white text and light accents,
+ * so text keeps AA contrast on them. surface-raised is an inset tone, darker
+ * than the card (inputs, pressed rows). No light mode and no
  * prefers-color-scheme switching: the app is always dark. Components must use
  * these tokens only (bg-background, bg-surface, text-foreground, text-muted,
  * bg-primary, text-accent, text-danger, border-border, ...).
  */
 @theme {
   --color-background: #070d1a;
-  --color-surface: #151c2e;
-  --color-surface-raised: #1e2740;
-  --color-border: #2a3552;
-  --color-foreground: #eef2fb;
-  --color-muted: #9aa8c4;
+  --color-surface: #495060;
+  --color-surface-raised: #3d4352;
+  --color-border: #687184;
+  --color-foreground: #ffffff;
+  --color-muted: #d6dce7;
   --color-primary: #2563eb;
   --color-primary-strong: #1d4ed8;
-  --color-accent: #60a5fa;
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
+  --color-accent: #a8d0ff;
+  --color-success: #86efac;
+  --color-warning: #fcd34d;
+  --color-danger: #ffb4b4;
   /* App background gradient: top colour, middle stop, then background. */
   --color-gradient-top: #0b3a8c;
   --color-gradient-mid: #0a1d45;
   /* Nutrition bars (diary, It-8): calories and macros. */
-  --color-kcal: #60a5fa;
-  --color-carbs: #2dd4bf;
-  --color-fat: #c084fc;
-  --color-protein: #fb923c;
+  --color-kcal: #93c5fd;
+  --color-carbs: #5eead4;
+  --color-fat: #d8b4fe;
+  --color-protein: #fdba74;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

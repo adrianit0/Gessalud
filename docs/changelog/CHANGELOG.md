@@ -7,6 +7,9 @@ Formato: una entrada por iteración, la más reciente arriba.
 ### Cambiado
 - Paleta de verde a **azul** (ADR-002 revisado): primario y acento azules, tarjetas gris azulado y **fondo con degradado** azul marino. Cabecera translúcida sobre el degradado y `theme-color` azul.
 - Página «Más»: cada sección con su icono en un círculo de color.
+- Tarjetas en **gris medio** (`#495060`) con texto blanco y acentos claros para mantener el contraste AA; inputs en un tono más oscuro; barra inferior oscura translúcida.
+- Diario: botón **«Registrar»** en lugar de «+» en cada comida y en la actividad física; **icono de color** por comida (Desayuno, Almuerzo, Merienda, Cena, Aperitivo); títulos **«Comidas»**, **«Ejercicio»** y **«Notas»**; **«Copiar el día entero»** pasa al final de la página.
+- **Se quita la barra de sincronización** bajo la cabecera ("Sincronizado", "Sin conexión"…). En su lugar, el botón **Actualizar** de la cabecera se pone verde y gira mientras sincroniza o actualiza la página, y no se puede pulsar hasta que termina; después vuelve a blanco. El estado sigue anunciándose a lectores de pantalla.
 
 ## Iteración 13 — Objetivos calculados con límites de seguridad (código 2026-12-16; pendiente aplicar/desplegar y verificar)
 

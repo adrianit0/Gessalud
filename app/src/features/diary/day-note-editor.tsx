@@ -29,7 +29,7 @@ export function DayNoteEditor({ initialNote, onSave }: DayNoteEditorProps) {
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4">
+    <section className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4">
       <label htmlFor="day-note" className="text-base font-semibold">
         Nota del día
       </label>

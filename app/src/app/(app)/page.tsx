@@ -77,6 +77,8 @@ import { addDays, currentTimeHhmm, isoDateOfTimestamp, todayIsoDate } from "@/li
 const EMPTY_DATES: ReadonlySet<string> = new Set();
 const NO_ENTRIES: DiaryEntry[] = [];
 const HISTORY_DAYS = 90;
+/** "Comidas", "Ejercicio", "Notas": titles over the cards, on the background. */
+const sectionTitle = "mt-2 text-xl font-bold";
 
 type SheetState =
   | { mode: "add"; meal: Meal; time: string }
@@ -443,41 +445,66 @@ export default function DiaryPage() {
             exercisePercent={goals?.exercisePercent}
             isDefaultGoal={!storedGoals?.plan}
           />
-          {mealValues.map((meal) => (
-            <MealSection
-              key={meal}
-              meal={meal}
-              entries={groups[meal]}
-              onAdd={(selected) =>
-                setSheet({ mode: "add", meal: selected, time: currentTimeHhmm() })
-              }
-              onActions={(selected) => setSheet({ mode: "meal", meal: selected })}
-              onSelect={(entry) => setSheet({ mode: "edit", entry })}
-            />
-          ))}
-          <DayActivities
-            logs={dayActivities}
-            types={allActivityTypes}
-            isFuture={date > today}
-            onAdd={() => setSheet({ mode: "activity" })}
-            onSelect={(log) => setSheet({ mode: "activityEdit", log })}
-          />
-          <section
-            aria-label="Copiar el día"
-            className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4"
-          >
-            <h2 className="text-base font-semibold">Copiar el día entero</h2>
-            <CopyFrom
-              date={date}
-              what="el día"
-              onCopy={(fromDate) => handleCopyFrom(fromDate, null)}
+          <section aria-labelledby="diary-meals" className="flex flex-col gap-3">
+            <h2 id="diary-meals" className={sectionTitle}>
+              Comidas
+            </h2>
+            {mealValues.map((meal) => (
+              <MealSection
+                key={meal}
+                meal={meal}
+                entries={groups[meal]}
+                onAdd={(selected) =>
+                  setSheet({ mode: "add", meal: selected, time: currentTimeHhmm() })
+                }
+                onActions={(selected) => setSheet({ mode: "meal", meal: selected })}
+                onSelect={(entry) => setSheet({ mode: "edit", entry })}
+              />
+            ))}
+          </section>
+          <section aria-labelledby="diary-exercise" className="flex flex-col gap-3">
+            <h2 id="diary-exercise" className={sectionTitle}>
+              Ejercicio
+            </h2>
+            <DayActivities
+              logs={dayActivities}
+              types={allActivityTypes}
+              isFuture={date > today}
+              onAdd={() => setSheet({ mode: "activity" })}
+              onSelect={(log) => setSheet({ mode: "activityEdit", log })}
             />
           </section>
         </>
       )}
 
       {current ? (
-        <DayNoteEditor key={date} initialNote={current.note?.note ?? ""} onSave={handleSaveNote} />
+        <section aria-labelledby="diary-notes" className="flex flex-col gap-3">
+          <h2 id="diary-notes" className={sectionTitle}>
+            Notas
+          </h2>
+          <DayNoteEditor
+            key={date}
+            initialNote={current.note?.note ?? ""}
+            onSave={handleSaveNote}
+          />
+        </section>
+      ) : null}
+
+      {/* Rarely used: last on the page. */}
+      {groups !== null ? (
+        <section
+          aria-labelledby="diary-copy-day"
+          className="flex flex-col gap-2 rounded-2xl border border-border bg-surface p-4"
+        >
+          <h2 id="diary-copy-day" className="text-base font-semibold">
+            Copiar el día entero
+          </h2>
+          <CopyFrom
+            date={date}
+            what="el día"
+            onCopy={(fromDate) => handleCopyFrom(fromDate, null)}
+          />
+        </section>
       ) : null}
 
       {sheet?.mode === "add" ? (

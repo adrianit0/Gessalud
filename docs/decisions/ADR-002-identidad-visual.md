@@ -21,21 +21,21 @@ La documentación inicial fijaba "modo claro inicialmente, modo oscuro como evol
 | `background` | `#070D1A` | Fondo base (final del degradado) | — |
 | `gradient-top` | `#0B3A8C` | Arriba del degradado de fondo; también `theme-color` y cabecera (70 %) | — |
 | `gradient-mid` | `#0A1D45` | Parada intermedia del degradado (30 %) | — |
-| `surface` | `#151C2E` | Tarjetas y superficies (gris azulado) | — |
-| `surface-raised` | `#1E2740` | Superficies elevadas, inputs | — |
-| `border` | `#2A3552` | Bordes y separadores | — |
-| `foreground` | `#EEF2FB` | Texto principal | ≈15:1 sobre surface (AA/AAA) |
-| `muted` | `#9AA8C4` | Texto secundario | ≈7:1 sobre surface (AA) |
+| `surface` | `#495060` | Tarjetas, hojas inferiores | — |
+| `surface-raised` | `#3D4352` | Tono hundido dentro de las tarjetas: inputs, fila pulsada, círculos de iconos | — |
+| `border` | `#687184` | Bordes y separadores | — |
+| `foreground` | `#FFFFFF` | Texto principal | ≈8:1 sobre surface (AA/AAA) |
+| `muted` | `#D6DCE7` | Texto secundario | ≈5,9:1 sobre surface (AA) |
 | `primary` | `#2563EB` | Botones y acciones principales | blanco sobre primary ≈5,2:1 (AA) |
 | `primary-strong` | `#1D4ED8` | Hover/pressed del primario | — |
-| `accent` | `#60A5FA` | Enlaces, iconos activos, focos | ≈6,7:1 sobre surface (AA) |
-| `success` | `#4ADE80` | Estados positivos | AA sobre background |
-| `warning` | `#FBBF24` | Avisos | AA sobre background |
-| `danger` | `#F87171` | Errores | ≈7:1 sobre background (AA) |
-| `kcal` | `#60A5FA` | Barra de calorías del diario (It-8) | ≥ 3:1 sobre background (no texto, WCAG 1.4.11) |
-| `carbs` | `#2DD4BF` | Barra de carbohidratos | ≥ 3:1 sobre background |
-| `fat` | `#C084FC` | Barra de grasas | ≥ 3:1 sobre background |
-| `protein` | `#FB923C` | Barra de proteínas (distinto de `warning`) | ≥ 3:1 sobre background |
+| `accent` | `#A8D0FF` | Enlaces, iconos activos, focos | ≈5:1 sobre surface (AA) |
+| `success` | `#86EFAC` | Estados positivos | ≈5,7:1 sobre surface (AA) |
+| `warning` | `#FCD34D` | Avisos | ≈5,6:1 sobre surface (AA) |
+| `danger` | `#FFB4B4` | Errores | ≈4,8:1 sobre surface (AA) |
+| `kcal` | `#93C5FD` | Barra de calorías del diario (It-8) | ≥ 3:1 sobre background (no texto, WCAG 1.4.11) |
+| `carbs` | `#5EEAD4` | Barra de carbohidratos | ≥ 3:1 sobre background |
+| `fat` | `#D8B4FE` | Barra de grasas | ≥ 3:1 sobre background |
+| `protein` | `#FDBA74` | Barra de proteínas (distinto de `warning`) | ≥ 3:1 sobre background |
 
 > Ampliación 2026-12-16 (It-8, referencia visual del propietario): colores propios para calorías y macros en las barras del diario. El exceso sobre el objetivo se dibuja **rayado** y se acompaña de texto ("de más" / "por encima"), nunca solo con color.
 
@@ -59,3 +59,9 @@ Decisión del propietario con una app de nutrición como referencia visual: el v
 - **Fondo con degradado** vertical `gradient-top` → `gradient-mid` → `background`, pintado en una capa fija (`body::before`, no `background-attachment: fixed`, que va a tirones en el WebView de Android). La cabecera es translúcida (`gradient-top` al 70 % con desenfoque) para fundirse con él.
 - **Más color**: los iconos de la página «Más» llevan cada uno un círculo tintado con un token existente (kcal, carbs, fat, protein, success, warning, danger…); el color sigue siendo decorativo, la etiqueta de texto informa.
 - `success` sigue siendo verde: es semántico (estado positivo), no de marca.
+
+### Ajuste 2026-12-16 — tarjetas gris medio `#495060`
+
+El propietario pidió tarjetas más claras (`surface` `#495060`). Para mantener AA sobre ese gris, el texto pasa a blanco, `muted` a `#D6DCE7` y acento, estados y macros a tonos claros (Tailwind 200–300). `surface-raised` pasa a ser un tono **más oscuro** que la tarjeta (inputs y fila pulsada, efecto hundido). La barra inferior usa `background` translúcido para que no compita con las tarjetas.
+
+Diario: cada comida lleva un icono de color a la izquierda (Desayuno taza, Almuerzo sándwich, Merienda cruasán, Cena olla, Aperitivo palomitas) y un botón «Registrar» en vez de «+»; títulos de sección «Comidas», «Ejercicio» y «Notas» sobre el fondo, y «Copiar el día entero» al final de la página.
