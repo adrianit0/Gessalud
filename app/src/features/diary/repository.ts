@@ -160,8 +160,16 @@ export async function saveNutritionGoals(
   input: NutritionGoalsInput,
 ): Promise<NutritionGoals> {
   const current = await db.nutritionGoals.get(GOALS_ID);
+  // Only the current fields: drops the It-12 per-weekday goals of old records.
+  const { kcal, macroMode, carbs, fat, protein, exercisePercent, plan } = input;
   const goals: NutritionGoals = {
-    ...input,
+    kcal,
+    macroMode,
+    carbs,
+    fat,
+    protein,
+    exercisePercent,
+    plan: plan ?? null,
     id: GOALS_ID,
     updatedAt: nextTimestamp(),
     syncedAt: current?.syncedAt ?? null,

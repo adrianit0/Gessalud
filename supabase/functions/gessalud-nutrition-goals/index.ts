@@ -1,5 +1,5 @@
 // gessalud-nutrition-goals — daily kcal and macro goals (gessalud_nutrition_goals),
-// one row per user (It-12). Offline-first sync resource (ADR-007):
+// one row per user (It-12; plan added in It-13, script-015.sql). Offline-first sync resource (ADR-007):
 //   GET ?since=&limit= → the row if it changed after the server cursor.
 //   PUT { items }      → idempotent upsert keyed by user via
 //                        gessalud_upsert_nutrition_goals: the newest updated_at wins.
@@ -8,7 +8,7 @@ import { type Body, expectError, serveResource, unwrap } from "../_shared/rest.t
 import { parseSyncPage, requireItems } from "../_shared/sync.ts";
 
 const COLUMNS =
-  "kcal, macro_mode, carbs, fat, protein, weekdays, exercise_percent, updated_at, synced_at";
+  "kcal, macro_mode, carbs, fat, protein, weekdays, exercise_percent, plan, updated_at, synced_at";
 
 function toRecord(item: Body) {
   return {
@@ -22,6 +22,8 @@ function toRecord(item: Body) {
         ? item.weekdays
         : {},
     exercise_percent: item.exercisePercent,
+    plan:
+      item.plan && typeof item.plan === "object" && !Array.isArray(item.plan) ? item.plan : null,
     updated_at: item.updatedAt,
   };
 }

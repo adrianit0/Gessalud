@@ -2,6 +2,26 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 13 — Objetivos calculados con límites de seguridad (código 2026-12-16; pendiente aplicar/desplegar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-13.md`; especificación `docs/01-specs/objetivos-calculados.md`; ADR-008. Backend: `script-015.sql` y cambio en `gessalud-nutrition-goals`.
+
+### Añadido
+- **Cuestionario de objetivo** en "Objetivos": edad, sexo biológico, altura, peso actual, peso objetivo, plazo en semanas y actividad del día a día (sin deporte), más una confirmación obligatoria de exclusiones (embarazo, lactancia, TCA, enfermedad con dieta pautada).
+- **Cálculo**: metabolismo basal (Mifflin-St Jeor), gasto diario (× factor de actividad), déficit (kg × 7700 / días) y kcal objetivo, mostrados mientras se escribe.
+- **Tres límites de seguridad** sin confirmación que los salte: velocidad (aviso por encima del 0,5 %/semana, bloqueo por encima del 1 %), ingesta mínima (1.500 hombre / 1.200 mujer, nunca < 800) y déficit máximo (min(750, 20 % del gasto)). Solo adultos de 18–80 años e IMC objetivo ≥ 18,5. Mantener peso sí; ganar no.
+- **Propuesta de plazo**: si el plazo no es seguro, botones con el plazo mínimo permitido y el recomendado (mes aproximado, sin prometer fecha).
+- Aviso orientativo visible en la página.
+- Tests: 286 en total — ejemplos de la especificación, cada límite, mantenimiento, IMC, sin margen, y que el plazo mínimo propuesto siempre cumple los tres límites (y una semana menos nunca), y el cuestionario renderizado (bloqueo, propuesta de plazo, confirmación).
+
+### Cambiado
+- Las **kcal del objetivo solo salen del plan**; a mano se reparten los macros (en gramos deben sumar las kcal del plan ± 5 %) y el % de kcal de ejercicio. Al recalcular, los macros conservan sus porcentajes.
+- **Se quitan los objetivos por día de la semana** (podían fijar kcal fuera de los límites). Sin plan, el diario usa el objetivo por defecto (2.000 kcal) aunque antes se hubieran escrito otras kcal.
+- Roadmap: el Dashboard completo pasa a It-14 y la privacidad a It-15.
+
+### Pendiente del propietario
+- Aplicar `script-015.sql` (antes de desplegar la función); desplegar `gessalud-nutrition-goals`; generar la APK; verificar (T13-07).
+
 ## Iteración 12 — Diario nutricional, fase 5: objetivos e informes (código 2026-12-16; pendiente aplicar/desplegar y verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-12.md`. Backend nuevo: `script-014.sql` y la función `gessalud-nutrition-goals`.

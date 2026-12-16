@@ -47,8 +47,8 @@ const goals: NutritionGoalsInput = {
   carbs: 250,
   fat: 70,
   protein: 100,
-  weekdays: {},
   exercisePercent: 100,
+  plan: null,
 };
 
 describe("periods", () => {

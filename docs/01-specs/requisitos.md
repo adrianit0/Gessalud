@@ -47,7 +47,8 @@
 - **HU-086** (It-9): alimentos con macros completos, comidas guardadas, recetas como alimento, buscador con recientes/frecuentes/favoritos, copiar/mover/duplicar.
 - **HU-087** (It-10): usar el diario sin conexión y que se sincronice solo al volver la red.
 - **HU-088** (It-11): importar el historial desde CSV y exportar a CSV.
-- **HU-089** (It-12): objetivos de kcal y macros en g o % (también por día de la semana y con el % de kcal de ejercicio que se suma) e informes semanales/mensuales (medias, días por encima, reparto por comida, alimentos que más kcal aportan).
+- **HU-089** (It-12): objetivos de kcal y macros en g o % (también por día de la semana y con el % de kcal de ejercicio que se suma) e informes semanales/mensuales (medias, días por encima, reparto por comida, alimentos que más kcal aportan). *Las kcal manuales y los objetivos por día los sustituye HU-090 (It-13).*
+- **HU-090** (It-13): Como usuaria, quiero que la app calcule mis kcal diarias a partir de edad, sexo biológico, altura, peso actual y objetivo, plazo y actividad, sin permitirme un plazo que no sea seguro y proponiéndome uno que sí lo sea (`docs/01-specs/objetivos-calculados.md`).
 
 ### Deporte (M3)
 - **HU-030**: Como usuaria, quiero registrar una actividad (pádel, senderismo, gimnasio u otra) con duración, intensidad percibida, fatiga y notas.

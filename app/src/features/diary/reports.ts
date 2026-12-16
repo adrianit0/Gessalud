@@ -128,7 +128,7 @@ export function buildReport(
   const days: DayReport[] = dates.map((date) => {
     const dayEntries = byDate.get(date) ?? [];
     const totals = sumNutrients(dayEntries);
-    const dayGoals = dailyGoalsFor(goals, date, burnedCalories(logsOfDay(activityLogs, date)));
+    const dayGoals = dailyGoalsFor(goals, burnedCalories(logsOfDay(activityLogs, date)));
     const hasEntries = dayEntries.length > 0;
     const counts = hasEntries && date <= today;
     return {

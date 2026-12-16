@@ -139,10 +139,10 @@ export default function DiaryPage() {
   const dayActivities = logsOfDay(activityLogs, date);
   const burnedKcal = burnedCalories(dayActivities);
 
-  // Goals of the viewed day (weekday goal + share of exercise kcal, It-12).
+  // Goals of the viewed day (plan kcal + share of exercise kcal, It-12/It-13).
   const storedGoals = useNutritionGoals();
   const goals = storedGoals ?? null;
-  const dayGoals = dailyGoalsFor(goals, date, burnedKcal);
+  const dayGoals = dailyGoalsFor(goals, burnedKcal);
   const addedKcal = addedExerciseKcal(goals, burnedKcal);
 
   // Results carry their date: while a new day loads, the previous day's data
@@ -441,7 +441,7 @@ export default function DiaryPage() {
             goals={dayGoals}
             burnedKcal={addedKcal}
             exercisePercent={goals?.exercisePercent}
-            isDefaultGoal={storedGoals === null}
+            isDefaultGoal={!storedGoals?.plan}
           />
           {mealValues.map((meal) => (
             <MealSection

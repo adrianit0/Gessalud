@@ -1,13 +1,7 @@
 import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
 import type { SavedMeal, SavedMealItem } from "@/features/diary/saved-meals";
-import {
-  GOALS_ID,
-  isoWeekdays,
-  type GoalTargets,
-  type IsoWeekday,
-  type MacroMode,
-  type NutritionGoals,
-} from "@/features/diary/goals";
+import { GOALS_ID, type MacroMode, type NutritionGoals } from "@/features/diary/goals";
+import { parseWeightPlan } from "@/features/diary/weight-plan";
 import type { DayNote, DiaryEntry, EntrySource, EntryUnit, Meal } from "@/features/diary/schemas";
 
 /**
@@ -68,8 +62,8 @@ interface NutritionGoalsRow {
   carbs: NumericValue;
   fat: NumericValue;
   protein: NumericValue;
-  weekdays: Record<string, unknown> | null;
   exercise_percent: NumericValue;
+  plan: unknown;
   updated_at: string;
   synced_at: string;
 }
@@ -145,29 +139,12 @@ export function toDayNote(row: DayNoteRow): DayNote {
   };
 }
 
-/** A weekday goal from the jsonb column; anything malformed is dropped. */
-function toGoalTargets(value: unknown): GoalTargets | null {
-  if (typeof value !== "object" || value === null) {
-    return null;
-  }
-  const raw = value as Record<string, unknown>;
-  const numbers = [raw.kcal, raw.carbs, raw.fat, raw.protein].map(Number);
-  if (numbers.some((number) => !Number.isFinite(number) || number < 0)) {
-    return null;
-  }
-  const [kcal, carbs, fat, protein] = numbers;
-  const macroMode: MacroMode = raw.macroMode === "grams" ? "grams" : "percent";
-  return { kcal, macroMode, carbs, fat, protein };
-}
-
+/**
+ * The goals row. The per-weekday goals of It-12 (`weekdays` column) are no
+ * longer read (It-13). The plan is checked again against the safety rules:
+ * a malformed or no longer allowed one is dropped.
+ */
 export function toNutritionGoals(row: NutritionGoalsRow): NutritionGoals {
-  const weekdays: Partial<Record<IsoWeekday, GoalTargets>> = {};
-  for (const weekday of isoWeekdays) {
-    const targets = toGoalTargets(row.weekdays?.[weekday]);
-    if (targets) {
-      weekdays[weekday] = targets;
-    }
-  }
   return {
     id: GOALS_ID,
     kcal: toNumber(row.kcal) ?? 0,
@@ -175,8 +152,8 @@ export function toNutritionGoals(row: NutritionGoalsRow): NutritionGoals {
     carbs: toNumber(row.carbs) ?? 0,
     fat: toNumber(row.fat) ?? 0,
     protein: toNumber(row.protein) ?? 0,
-    weekdays,
     exercisePercent: toNumber(row.exercise_percent) ?? 100,
+    plan: parseWeightPlan(row.plan),
     updatedAt: normalizeTimestamp(row.updated_at),
     syncedAt: row.synced_at,
   };

@@ -14,8 +14,10 @@ import { convertTargets, kcalOfMacros, toDailyGoals, type MacroMode } from "@/fe
 import { formatGramsValue, formatKcalValue } from "@/features/diary/nutrition";
 
 interface GoalTargetsFormProps {
-  /** Prefix of the field ids (several forms can live on one page). */
+  /** Prefix of the field ids. */
   idPrefix: string;
+  /** The kcal goal of the plan (or the default one): fixed here. */
+  kcal: number;
   initial: GoalFormValues;
   submitLabel: string;
   onSubmit: (output: GoalFormOutput) => Promise<void>;
@@ -36,12 +38,14 @@ const formatPercent = (value: number) =>
   value.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
 /**
- * A daily goal: kcal and the macros in % of the kcal or in grams. Switching
- * the mode converts the typed values, so the goal stays the same. A live hint
- * shows the other unit. The general goal also sets the share of exercise kcal.
+ * The macro split of the kcal goal, in % of the kcal or in grams, and the
+ * share of exercise kcal. The kcal goal is fixed (it comes from the plan).
+ * Switching the mode converts the typed values, so the goal stays the same.
+ * A live hint shows the other unit.
  */
 export function GoalTargetsForm({
   idPrefix,
+  kcal,
   initial,
   submitLabel,
   onSubmit,
@@ -51,7 +55,7 @@ export function GoalTargetsForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const draft = draftTargets(values);
+  const draft = draftTargets(values, kcal);
   const unit = values.macroMode === "percent" ? "%" : "g";
 
   function set<K extends keyof GoalFormValues>(key: K, value: GoalFormValues[K]) {
@@ -62,7 +66,7 @@ export function GoalTargetsForm({
     if (macroMode === values.macroMode) {
       return;
     }
-    const converted = goalFormValues(convertTargets(draft, macroMode));
+    const converted = goalFormValues(convertTargets(draft, macroMode), 0);
     setValues((current) => ({
       ...current,
       macroMode,
@@ -78,7 +82,7 @@ export function GoalTargetsForm({
     if (isSubmitting) {
       return;
     }
-    const parsed = goalFormSchema.safeParse(values);
+    const parsed = goalFormSchema(kcal).safeParse(values);
     if (!parsed.success) {
       setErrors(fieldErrors(parsed.error));
       return;
@@ -108,17 +112,10 @@ export function GoalTargetsForm({
 
   return (
     <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-      <FormField
-        id={`${idPrefix}-kcal`}
-        label="Objetivo de kcal al día"
-        value={values.kcal}
-        onChange={(value) => set("kcal", value)}
-        inputMode="numeric"
-        error={errors.kcal}
-      />
-
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-sm font-medium">Macros</legend>
+        <legend className="mb-1 text-sm font-medium">
+          Reparto de {formatKcalValue(kcal)} kcal en macros
+        </legend>
         <div
           role="radiogroup"
           aria-label="Unidad de los macros"
@@ -198,22 +195,20 @@ export function GoalTargetsForm({
         ) : null}
       </fieldset>
 
-      {values.exercisePercent !== undefined ? (
-        <div className="flex flex-col gap-1">
-          <FormField
-            id={`${idPrefix}-exercise`}
-            label="% de las kcal de ejercicio que se suman al objetivo"
-            value={values.exercisePercent}
-            onChange={(value) => set("exercisePercent", value)}
-            inputMode="numeric"
-            error={errors.exercisePercent}
-          />
-          <p className="text-xs text-muted">
-            100 % suma todas las kcal gastadas; 0 % deja el objetivo igual aunque hagas ejercicio.
-            Los macros crecen en la misma proporción.
-          </p>
-        </div>
-      ) : null}
+      <div className="flex flex-col gap-1">
+        <FormField
+          id={`${idPrefix}-exercise`}
+          label="% de las kcal de ejercicio que se suman al objetivo"
+          value={values.exercisePercent}
+          onChange={(value) => set("exercisePercent", value)}
+          inputMode="numeric"
+          error={errors.exercisePercent}
+        />
+        <p className="text-xs text-muted">
+          100 % suma todas las kcal gastadas; 0 % deja el objetivo igual aunque hagas ejercicio. Los
+          macros crecen en la misma proporción.
+        </p>
+      </div>
 
       {submitError ? (
         <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">

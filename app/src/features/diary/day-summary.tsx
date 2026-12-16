@@ -11,7 +11,7 @@ import {
 interface DaySummaryProps {
   totals: Totals;
   goals: DailyGoals;
-  /** True while the user has not saved their own goals (It-12). */
+  /** True while the user has no plan: the default 2000 kcal apply (It-13). */
   isDefaultGoal: boolean;
   /** kcal of physical activity already added to `goals` (It-9). */
   burnedKcal?: number;
@@ -85,9 +85,7 @@ export function DaySummary({
           </p>
         ) : null}
         {isDefaultGoal ? (
-          <p className="text-xs text-muted">
-            Objetivo por defecto. Ponlo a tu medida en Objetivos.
-          </p>
+          <p className="text-xs text-muted">Objetivo por defecto. Calcula el tuyo en Objetivos.</p>
         ) : null}
       </section>
 

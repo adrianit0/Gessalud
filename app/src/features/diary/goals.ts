@@ -1,11 +1,15 @@
 /**
- * Daily nutrition goals (It-12). The user sets a kcal goal and the macros in
- * grams or in % of the kcal, optionally a different goal per weekday, and the
- * share of exercise kcal added to the goal. Until they save their own, the
- * default is 2000 kcal split 50 % carbohydrates / 30 % fat / 20 % protein
+ * Daily nutrition goals (It-12, redesigned in It-13). The kcal goal comes only
+ * from the weight plan (questionnaire + safety limits, see weight-plan.ts);
+ * the user sets the macro split in grams or in % of the kcal, and the share of
+ * exercise kcal added to the goal. Until there is a plan, the default is
+ * 2000 kcal split 50 % carbohydrates / 30 % fat / 20 % protein
  * (4 / 9 / 4 kcal per gram), shown as "objetivo por defecto"; not a
- * recommendation.
+ * recommendation. The per-weekday goals of It-12 were removed: they could set
+ * kcal outside the safety limits.
  */
+
+import type { WeightPlan } from "@/features/diary/weight-plan";
 
 /** Goals of one day, in grams (what the diary and the reports compare against). */
 export interface DailyGoals {
@@ -26,19 +30,15 @@ export interface GoalTargets {
   protein: number;
 }
 
-/** ISO weekday as a string key: "1" = Monday … "7" = Sunday. */
-export type IsoWeekday = "1" | "2" | "3" | "4" | "5" | "6" | "7";
-export const isoWeekdays: IsoWeekday[] = ["1", "2", "3", "4", "5", "6", "7"];
-
 /** Only record id: the goals are one record per user (synced, ADR-007). */
 export const GOALS_ID = "goals";
 
 export interface NutritionGoals extends GoalTargets {
   id: typeof GOALS_ID;
-  /** Weekdays with their own goal; the rest use the general one. */
-  weekdays: Partial<Record<IsoWeekday, GoalTargets>>;
   /** % (0–100) of the exercise kcal added to the day's goal. */
   exercisePercent: number;
+  /** The plan the kcal goal comes from; null until the user creates one. */
+  plan: WeightPlan | null;
   updatedAt: string;
   syncedAt: string | null;
 }
@@ -58,9 +58,12 @@ export const DEFAULT_EXERCISE_PERCENT = 100;
 
 export const DEFAULT_NUTRITION_GOALS: NutritionGoalsInput = {
   ...DEFAULT_TARGETS,
-  weekdays: {},
   exercisePercent: DEFAULT_EXERCISE_PERCENT,
+  plan: null,
 };
+
+/** In grams mode the macros must add up to the kcal goal ± 5 %. */
+export const GRAMS_KCAL_TOLERANCE = 0.05;
 
 const KCAL_PER_GRAM = { carbs: 4, fat: 9, protein: 4 } as const;
 const round1 = (value: number) => Math.round(value * 10) / 10;
@@ -126,19 +129,29 @@ export function convertTargets(targets: GoalTargets, macroMode: MacroMode): Goal
   };
 }
 
-/** ISO weekday of a YYYY-MM-DD date (local calendar). */
-export function isoWeekdayOf(isoDate: string): IsoWeekday {
-  const [year, month, day] = isoDate.split("-").map(Number);
-  const weekday = new Date(year, month - 1, day).getDay(); // 0 = Sunday
-  return String(weekday === 0 ? 7 : weekday) as IsoWeekday;
+/** The kcal goal in force: the plan's, or the default one without a plan. */
+export function goalKcal(goals: NutritionGoalsInput | null): number {
+  return goals?.plan?.targetKcal ?? DEFAULT_TARGETS.kcal;
 }
 
-/** The goal that applies to a date: its weekday's own goal, or the general one. */
-export function targetsForDate(goals: NutritionGoalsInput | null, isoDate: string): GoalTargets {
+/** The goal in force: the plan's kcal with the user's macro split. */
+export function currentTargets(goals: NutritionGoalsInput | null): GoalTargets {
   if (!goals) {
     return DEFAULT_TARGETS;
   }
-  return goals.weekdays[isoWeekdayOf(isoDate)] ?? goals;
+  const { macroMode, carbs, fat, protein } = goals;
+  return { kcal: goalKcal(goals), macroMode, carbs, fat, protein };
+}
+
+/**
+ * Goals with a new plan (or none): the kcal goal changes and the macro split
+ * keeps its shares, so grams are scaled to the new kcal.
+ */
+export function withPlan(goals: NutritionGoalsInput, plan: WeightPlan | null): NutritionGoalsInput {
+  const kcal = plan?.targetKcal ?? DEFAULT_TARGETS.kcal;
+  const shares = convertTargets(currentTargets(goals), "percent");
+  const split = convertTargets({ ...shares, kcal }, goals.macroMode);
+  return { ...goals, ...split, kcal, plan };
 }
 
 /** kcal of exercise added to the goal (the configured share of the burned kcal). */
@@ -164,23 +177,10 @@ export function goalsWithExercise(goals: DailyGoals, addedKcal: number): DailyGo
   };
 }
 
-/** Goals of a date in grams, with its share of exercise kcal already added. */
-export function dailyGoalsFor(
-  goals: NutritionGoalsInput | null,
-  isoDate: string,
-  burnedKcal: number,
-): DailyGoals {
+/** Goals of a day in grams, with its share of exercise kcal already added. */
+export function dailyGoalsFor(goals: NutritionGoalsInput | null, burnedKcal: number): DailyGoals {
   return goalsWithExercise(
-    toDailyGoals(targetsForDate(goals, isoDate)),
+    toDailyGoals(currentTargets(goals)),
     addedExerciseKcal(goals, burnedKcal),
   );
-}
-
-/** Short text of a goal, e.g. "2.000 kcal · 50 / 30 / 20 %" or "1.800 kcal · 200 / 60 / 120 g". */
-export function targetsSummary(targets: GoalTargets): string {
-  const kcal = Math.round(targets.kcal).toLocaleString("es-ES");
-  const values = [targets.carbs, targets.fat, targets.protein]
-    .map((value) => value.toLocaleString("es-ES", { maximumFractionDigits: 1 }))
-    .join(" / ");
-  return `${kcal} kcal · ${values} ${targets.macroMode === "percent" ? "%" : "g"}`;
 }

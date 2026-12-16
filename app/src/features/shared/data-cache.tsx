@@ -184,6 +184,17 @@ export function useSetCache(): <T>(resource: Resource<T>, data: T) => void {
 }
 
 /**
+ * Reads a resource's cached value without subscribing to its loading (never
+ * fetches): undefined if no page has loaded it yet. For optional prefills,
+ * e.g. the goals questionnaire taking the height and last weight if known.
+ */
+export function useCachedData<T>(resource: Resource<T>): T | undefined {
+  const { entries } = useCacheContext();
+  const entry = entries[resource.key];
+  return entry?.loaded ? (entry.data as T) : undefined;
+}
+
+/**
  * Updates a resource's cache from its previous value, only if it was already
  * loaded (never triggers a fetch and never invents a partial list). E.g. a food
  * created from the diary is appended to the catalog if /foods was visited.

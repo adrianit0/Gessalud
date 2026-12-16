@@ -96,6 +96,8 @@ Importación (It-11, `script-013.sql`): índice único parcial `uq_gessalud_diar
 
 Objetivos (It-12, `script-014.sql`): `gessalud_nutrition_goals` — **una fila por usuario** (PK `user_id`): `kcal` (2000 por defecto), `macro_mode` (`grams`/`percent`), `carbs`, `fat`, `protein` (gramos o % de las kcal; en % suman 100), `weekdays jsonb` (objetivos propios por día ISO `"1"` lunes … `"7"` domingo, cada uno `{kcal, macroMode, carbs, fat, protein}`; un día sin clave usa el general), `exercise_percent` (0–100, 100 por defecto: % de las kcal de ejercicio que se suman al objetivo), `updated_at`, `synced_at`. Sin borrado. Función `gessalud_upsert_nutrition_goals(jsonb)` con LWW. Los informes (It-12) no guardan nada: se calculan en el dispositivo.
 
+Objetivos calculados (It-13, `script-015.sql`, ADR-008): columna `plan jsonb` (null = sin plan) con las respuestas y el resultado `{age, sex, heightCm, startWeightKg, targetWeightKg, weeks, activity, createdOn, bmr, tdee, dailyDeficit, targetKcal, weeklyLossKg, weeklyLossPercent, zone}`; `kcal` = `plan.targetKcal` (o 2000 sin plan). `weekdays` deja de usarse (la app sube `{}`). La función de upsert guarda también `plan`.
+
 `gessalud_foods` gana en It-8: `brand?`, `serving_size?` (en la unidad del alimento), macros por referencia (igual que `calories_reference`: por 1 ud o por 100 ml/gr) `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?` e `is_favorite`.
 
 Funciones SQL: `gessalud_upsert_diary_entries(jsonb)` y `gessalud_upsert_day_notes(jsonb)` (`security invoker`; altas, ediciones y borrados lógicos por lotes, idempotentes, con LWW por `updated_at`).

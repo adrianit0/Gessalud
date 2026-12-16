@@ -59,8 +59,14 @@ export function useActivityLogs(): ActivityLog[] | undefined {
   );
 }
 
-/** The user's nutrition goals; null until they save their own (It-12). */
+/**
+ * The user's nutrition goals; null until they save their own (It-12). A
+ * record saved before It-13 has no plan: it reads as `plan: null`.
+ */
 export function useNutritionGoals(): NutritionGoals | null | undefined {
   const { db } = useLocalData();
-  return useLiveQuery(async () => (await db.nutritionGoals.get(GOALS_ID)) ?? null, [db]);
+  return useLiveQuery(async () => {
+    const goals = await db.nutritionGoals.get(GOALS_ID);
+    return goals ? { ...goals, plan: goals.plan ?? null } : null;
+  }, [db]);
 }

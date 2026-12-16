@@ -49,7 +49,7 @@ En local, una fila descargada solo sustituye a la local si **no hay cambio pendi
 - **Excepción a ADR-005** para nutrición: esas pantallas no usan `useResource`; la "caché" es Dexie y persiste entre sesiones.
 - **ADR-006 se mantiene**: el cliente sigue sin acceder a PostgREST; solo cambia el contrato de los recursos sincronizables (`GET ?since` + `PUT` por lotes). `serveResource` pasa a entregar los parámetros de la URL (`query`) a los manejadores, sin afectar a las funciones existentes.
 - Las **fotos de receta** (Storage) necesitan conexión; la receta se puede crear sin red y la foto se sube cuando haya conexión (It-10).
-- Al cerrar sesión la base local del usuario se conserva (para volver a entrar sin red); el borrado de cuenta (It-14) la eliminará.
+- Al cerrar sesión la base local del usuario se conserva (para volver a entrar sin red); el borrado de cuenta (It-15) la eliminará.
 
 ## Alternativas consideradas
 
