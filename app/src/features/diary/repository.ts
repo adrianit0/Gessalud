@@ -123,3 +123,32 @@ export async function listDayEntries(db: LocalDb, entryDate: string): Promise<Di
   const entries = await db.diaryEntries.where("entryDate").equals(entryDate).toArray();
   return entries.filter((entry) => !entry.deletedAt);
 }
+
+/**
+ * Deterministic UUID (v5-like, SHA-256) from a text key, so the same imported
+ * row always gets the same id and importing twice never duplicates (It-11).
+ */
+export async function deterministicId(key: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)),
+  ).slice(0, 16);
+  digest[6] = (digest[6] & 0x0f) | 0x50;
+  digest[8] = (digest[8] & 0x3f) | 0x80;
+  const hex = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/** Moves an entry to another date/meal; an imported one becomes "manual" (It-11). */
+export async function moveEntry(
+  db: LocalDb,
+  id: string,
+  entryDate: string,
+  meal: DiaryEntry["meal"],
+): Promise<DiaryEntry> {
+  const current = await db.diaryEntries.get(id);
+  return changeEntry(db, id, {
+    entryDate,
+    meal,
+    ...(current?.source === "import_mfp" ? { source: "manual" as const } : {}),
+  });
+}

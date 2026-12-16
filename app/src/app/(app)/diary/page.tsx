@@ -39,6 +39,7 @@ import {
   createEntry,
   deleteEntry,
   listDayEntries,
+  moveEntry,
   restoreEntry,
   saveDayNote,
   updateEntry,
@@ -279,7 +280,8 @@ export default function DiaryPage() {
   }
 
   async function handleMove(entry: DiaryEntry, toDate: string, toMeal: Meal) {
-    await updateEntry(db, entry.id, { entryDate: toDate, meal: toMeal });
+    // An imported entry becomes "manual" when moved (import key, It-11).
+    await moveEntry(db, entry.id, toDate, toMeal);
     done({
       message: `Movida a ${mealLabels[toMeal].toLowerCase()} del ${shortDateLabel(toDate, today)}`,
       undo: async () => {

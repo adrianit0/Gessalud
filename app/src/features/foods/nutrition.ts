@@ -218,5 +218,9 @@ export function recipeNutrientsPerServing(
 
 /** Accent- and case-insensitive text for searching. */
 export function normalizeSearch(text: string): string {
-  return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
+  return text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
 }

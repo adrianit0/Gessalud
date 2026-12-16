@@ -20,6 +20,7 @@ const moreSection = [
   "/recipes",
   "/foods",
   "/saved-meals",
+  "/data",
   "/shopping",
   "/hydration",
   "/activity",

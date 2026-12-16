@@ -2,6 +2,22 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 11 — Diario nutricional, fase 4: importar y exportar CSV (código 2026-12-16; pendiente aplicar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-11.md`.
+
+### Añadido
+- Página **"Importar y exportar"** (en "Más").
+- **Importar historial de MyFitnessPal**: CSV de **nutrición** (cada fila = total de una comida → una entrada "Importado de MyFitnessPal", `source = import_mfp`, solo kcal, grasa, carbohidratos y proteína) y de **ejercicio** (cada fila → un registro de deporte con minutos y kcal; el deporte se reutiliza por nombre o se crea). Columnas por nombre en español o inglés, BOM, comillas, celdas vacías = 0; equivalencia de comidas (Breakfast/Desayuno, Lunch/Almuerzo, Dinner/Cena, Snacks/Aperitivos → Aperitivo).
+- **Vista previa** antes de importar: tipo, filas, días, rango de fechas, kcal totales, ya importadas y filas omitidas (con su motivo).
+- **Sin duplicados**: IDs deterministas por usuario + fecha + comida (o ejercicio): importar el mismo archivo dos veces no añade nada. En el servidor, índice único parcial (`script-013.sql`). Mover una entrada importada la convierte en manual.
+- **Exportar** un rango de fechas a **CSV resumen** (cabecera exacta de nutrición de MyFitnessPal, un total por fecha y comida; se puede volver a importar) y **CSV detallado** (una fila por alimento). En Android se guarda y se abre el menú de compartir (`@capacitor/filesystem` + `@capacitor/share`).
+- La importación funciona sin conexión: se escribe en el móvil y la sube la sincronización.
+- Tests: 237 en total — lector CSV, cabeceras ES/EN, equivalencia de comidas, filas omitidas, **importar dos veces no añade nada**, ejercicio, IDs deterministas, exportación con cabecera exacta y viaje de ida y vuelta.
+
+### Pendiente del propietario
+- Aplicar `script-013.sql`; `npx cap sync android` (plugins nuevos) y generar la APK; verificar (T11-07).
+
 ## Iteración 10 — Diario nutricional, fase 3: modo sin conexión (código 2026-12-16; pendiente aplicar/desplegar y verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-10.md`; arquitectura en ADR-007 (ampliación It-10).

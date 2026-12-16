@@ -1,4 +1,5 @@
 import {
+  ArrowDownUp,
   Bike,
   BookOpen,
   ChevronRight,
@@ -19,6 +20,7 @@ const sections = [
   { href: "/recipes", label: "Recetas", icon: BookOpen },
   { href: "/foods", label: "Mis alimentos", icon: Salad },
   { href: "/saved-meals", label: "Mis comidas", icon: Soup },
+  { href: "/data", label: "Importar y exportar", icon: ArrowDownUp },
   { href: "/shopping", label: "Lista de la compra", icon: ShoppingCart },
   { href: "/hydration", label: "Hidratación", icon: GlassWater },
   { href: "/activity", label: "Deporte", icon: Bike },

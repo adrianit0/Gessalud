@@ -92,6 +92,8 @@ Deporte (It-9, `script-011.sql`): `gessalud_activity_types` gana `duration_minut
 
 Modo sin conexión (It-10, `script-012.sql`): `gessalud_foods`, `gessalud_recipes`, `gessalud_recipe_ratings`, `gessalud_activity_types` y `gessalud_activity_logs` ganan `updated_at` (lo pone el dispositivo; en recetas se retira el trigger que lo fijaba), `synced_at` (trigger) y, salvo alimentos y valoraciones, `deleted_at` (borrado lógico). Funciones `gessalud_upsert_foods`, `_recipes` (reemplaza ingredientes y pasos si gana), `_recipe_ratings` (solo altas), `_activity_types` y `_activity_logs`; alimentos y deportes con nombre repetido reciben sufijo ` (2)`.
 
+Importación (It-11, `script-013.sql`): índice único parcial `uq_gessalud_diary_entries_import_mfp` sobre `gessalud_diary_entries (user_id, entry_date, meal) where source = 'import_mfp'`. Las filas importadas (entradas, registros y deportes creados) usan IDs deterministas (SHA-256 de usuario + origen + fecha + comida/ejercicio).
+
 `gessalud_foods` gana en It-8: `brand?`, `serving_size?` (en la unidad del alimento), macros por referencia (igual que `calories_reference`: por 1 ud o por 100 ml/gr) `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?` e `is_favorite`.
 
 Funciones SQL: `gessalud_upsert_diary_entries(jsonb)` y `gessalud_upsert_day_notes(jsonb)` (`security invoker`; altas, ediciones y borrados lógicos por lotes, idempotentes, con LWW por `updated_at`).

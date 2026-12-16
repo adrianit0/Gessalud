@@ -75,7 +75,8 @@ El proyecto sigue **Spec Driven Development**: ninguna funcionalidad importante 
 - ⏸️ It-7 (alimentación + hidratación): código hecho; verificaciones aparcadas por la prioridad del diario.
 - ☑ It-8: **diario nutricional, fase 1 de 5** (kcal y macros, offline-first con Dexie — ADR-007) — `docs/03-tasks/tareas-iteracion-08.md`.
 - ☑ It-9: **diario, fase 2 de 5** (mis alimentos con macros, comidas guardadas, recetas, recientes/favoritos, copiar/mover) — `docs/03-tasks/tareas-iteracion-09.md`.
-- 🔄 It-10 (en curso): **diario, fase 3 de 5 — modo sin conexión** (nutrición y deporte offline, sincronización automática, indicador) — `docs/03-tasks/tareas-iteracion-10.md`.
+- ☑ It-10: **diario, fase 3 de 5 — modo sin conexión** (nutrición y deporte offline, sincronización automática, indicador) — `docs/03-tasks/tareas-iteracion-10.md`.
+- 🔄 It-11 (en curso): **diario, fase 4 de 5 — importar y exportar CSV** (historial de MyFitnessPal sin duplicados, CSV resumen y detallado) — `docs/03-tasks/tareas-iteracion-11.md`.
 
 ## Primeros pasos (desarrollo)
 

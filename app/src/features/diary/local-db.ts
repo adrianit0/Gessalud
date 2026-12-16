@@ -142,3 +142,22 @@ export async function writeRecord<K extends SyncTable>(
     await db.syncQueue.put({ table, key, updatedAt: record.updatedAt });
   });
 }
+
+/** Bulk version of `writeRecord` (imports): one transaction for all records. */
+export async function writeRecords<K extends SyncTable>(
+  db: LocalDb,
+  table: K,
+  records: SyncRecordMap[K][],
+  keyOf: (record: SyncRecordMap[K]) => string,
+): Promise<void> {
+  if (records.length === 0) {
+    return;
+  }
+  const target = db.table<SyncRecordMap[K], string>(table);
+  await db.transaction("rw", target, db.syncQueue, async () => {
+    await target.bulkPut(records);
+    await db.syncQueue.bulkPut(
+      records.map((record) => ({ table, key: keyOf(record), updatedAt: record.updatedAt })),
+    );
+  });
+}
