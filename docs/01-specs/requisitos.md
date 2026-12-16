@@ -47,7 +47,7 @@
 - **HU-086** (It-9): alimentos con macros completos, comidas guardadas, recetas como alimento, buscador con recientes/frecuentes/favoritos, copiar/mover/duplicar.
 - **HU-087** (It-10): usar el diario sin conexión y que se sincronice solo al volver la red.
 - **HU-088** (It-11): importar el historial desde CSV y exportar a CSV.
-- **HU-089** (It-12): objetivos de kcal y macros (por día de la semana) e informes semanales/mensuales.
+- **HU-089** (It-12): objetivos de kcal y macros en g o % (también por día de la semana y con el % de kcal de ejercicio que se suma) e informes semanales/mensuales (medias, días por encima, reparto por comida, alimentos que más kcal aportan).
 
 ### Deporte (M3)
 - **HU-030**: Como usuaria, quiero registrar una actividad (pádel, senderismo, gimnasio u otra) con duración, intensidad percibida, fatiga y notas.

@@ -36,10 +36,10 @@ function defaultsLabel(type: ActivityType): string {
  * Offline-first since It-10 (local database, ADR-007); deleting is a soft delete.
  */
 export default function ActivityTypesPage() {
-  const { db, userId, requestSync } = useLocalData();
+  const { db, userId, requestSync, refresh } = useLocalData();
   const allTypes = useActivityTypes();
   const logs = useActivityLogs() ?? [];
-  useRegisterPageRefresh(requestSync);
+  useRegisterPageRefresh(refresh);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);

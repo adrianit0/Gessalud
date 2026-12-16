@@ -29,8 +29,8 @@ function plural(count: number, one: string, many: string): string {
  * written locally and uploaded by the sync.
  */
 export default function DataTransferPage() {
-  const { db, userId, requestSync } = useLocalData();
-  useRegisterPageRefresh(requestSync);
+  const { db, userId, requestSync, refresh } = useLocalData();
+  useRegisterPageRefresh(refresh);
   const [today] = useState(todayIsoDate);
   const fileRef = useRef<HTMLInputElement>(null);
 

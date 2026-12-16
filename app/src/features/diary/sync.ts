@@ -7,9 +7,11 @@ import {
 import {
   pullDayNotes,
   pullDiaryEntries,
+  pullNutritionGoals,
   pullSavedMeals,
   pushDayNotes,
   pushDiaryEntries,
+  pushNutritionGoals,
   pushSavedMeals,
 } from "@/features/diary/api";
 import type {
@@ -54,6 +56,7 @@ export const SYNC_ORDER: SyncTable[] = [
   "savedMeals",
   "diaryEntries",
   "dayNotes",
+  "nutritionGoals",
 ];
 
 export interface ResourceApi<T> {
@@ -74,6 +77,7 @@ export const serverSyncApi: SyncApi = {
   savedMeals: { pull: pullSavedMeals, push: pushSavedMeals },
   diaryEntries: { pull: pullDiaryEntries, push: pushDiaryEntries },
   dayNotes: { pull: pullDayNotes, push: pushDayNotes },
+  nutritionGoals: { pull: pullNutritionGoals, push: pushNutritionGoals },
   uploadPhoto: uploadPendingPhoto,
 };
 
@@ -236,9 +240,10 @@ async function pullResource<K extends SyncTable>(
     if (page.length > 0) {
       await applyRemote(db, table, page);
       cursor = page[page.length - 1].syncedAt ?? cursor;
-      await db.syncState.put({ resource: table, cursor });
       received += page.length;
     }
+    // Saved even when nothing came: it records that this resource was pulled.
+    await db.syncState.put({ resource: table, cursor });
     if (page.length < PAGE_SIZE) {
       return received;
     }
@@ -251,8 +256,14 @@ export interface SyncResult {
   photos: number;
 }
 
-/** One full sync pass: push everything pending (in order), then pull. */
-export async function syncAll(db: LocalDb, api: SyncApi = serverSyncApi): Promise<SyncResult> {
+/**
+ * Uploads everything pending, in order. Only the resources with changes are
+ * called, so with nothing pending it makes no request at all.
+ */
+export async function pushAll(
+  db: LocalDb,
+  api: SyncApi = serverSyncApi,
+): Promise<Omit<SyncResult, "pulled">> {
   let pushed = 0;
   let photos = 0;
   for (const table of SYNC_ORDER) {
@@ -261,6 +272,21 @@ export async function syncAll(db: LocalDb, api: SyncApi = serverSyncApi): Promis
     }
     pushed += await pushResource(db, api, table);
   }
+  return { pushed, photos };
+}
+
+/** True once every resource has been downloaded at least once on this device. */
+export async function hasPulledAll(db: LocalDb): Promise<boolean> {
+  return (await db.syncState.count()) >= SYNC_ORDER.length;
+}
+
+/**
+ * One full sync pass: push everything pending (in order), then pull every
+ * resource (one request each). Reserved for the first use on a device and the
+ * "Actualizar" button, to save Edge Function invocations.
+ */
+export async function syncAll(db: LocalDb, api: SyncApi = serverSyncApi): Promise<SyncResult> {
+  const { pushed, photos } = await pushAll(db, api);
   let pulled = 0;
   for (const table of SYNC_ORDER) {
     pulled += await pullResource(db, api, table);

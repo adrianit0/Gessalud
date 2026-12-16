@@ -7,11 +7,13 @@ import { useState } from "react";
 import { usePageRefresh } from "@/features/shared/data-cache";
 
 const titles: Record<string, string> = {
-  "/": "Resumen",
-  "/diary": "Diario",
+  "/": "Diario",
+  "/summary": "Resumen",
   "/recipes": "Recetas",
   "/foods": "Mis alimentos",
   "/saved-meals": "Mis comidas",
+  "/goals": "Objetivos",
+  "/reports": "Informes",
   "/data": "Importar y exportar",
   "/shopping": "Lista de la compra",
   "/hydration": "Hidratación",

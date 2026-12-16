@@ -13,16 +13,29 @@ import {
 import { useSession } from "@/features/auth/session-provider";
 import { isOnline, subscribeConnection } from "@/features/diary/connectivity";
 import { openLocalDb, type LocalDb } from "@/features/diary/local-db";
-import { isNetworkError, pendingChanges, syncAll } from "@/features/diary/sync";
+import {
+  hasPulledAll,
+  isNetworkError,
+  pendingChanges,
+  pushAll,
+  syncAll,
+} from "@/features/diary/sync";
 
 /**
- * Offline-first data (ADR-007; automatic since It-10). Opens the signed-in
- * user's local database and runs the sync engine:
- *   - on entering the app, after every write (`requestSync`),
- *   - when the connection comes back and when the app comes back to the front,
- *   - every minute while there are pending changes and connection.
- * Runs are serialized; a request during a run queues one more pass. Without
- * connection nothing is attempted and the changes wait in the queue.
+ * Offline-first data (ADR-007; automatic since It-10, economical since It-12).
+ * Opens the signed-in user's local database and runs the sync engine. Every
+ * request is an Edge Function invocation shared with other apps' quota, so
+ * the engine only talks to the server when there is something to do:
+ *   - upload (`requestSync`): after every write, when the connection comes
+ *     back and every few minutes while changes are pending. It calls only the
+ *     resources with pending changes; with none, nothing is sent.
+ *   - full pass (`refresh`, upload + download of every resource): with the
+ *     header "Actualizar" button, and once on the first use on a device
+ *     (empty local database).
+ * Returning to the app (focus, visibility) syncs nothing.
+ * Runs are serialized; a request during a run queues one more pass (a full
+ * one if any queued request asked for it). Without connection nothing is
+ * attempted and the changes wait in the queue.
  */
 
 export type SyncStatus = "offline" | "syncing" | "error" | "issues" | "pending" | "synced";
@@ -30,7 +43,10 @@ export type SyncStatus = "offline" | "syncing" | "error" | "issues" | "pending" 
 interface LocalDataContextValue {
   db: LocalDb;
   userId: string;
+  /** Uploads the pending changes (call it after every write). */
   requestSync: () => Promise<void>;
+  /** Uploads and downloads everything (the "Actualizar" button). */
+  refresh: () => Promise<void>;
   isSyncing: boolean;
   online: boolean;
   /** Records (and photos) waiting to be uploaded. */
@@ -44,7 +60,10 @@ interface LocalDataContextValue {
 
 const LocalDataContext = createContext<LocalDataContextValue | null>(null);
 
-const RETRY_MS = 60_000;
+/** Retry of pending uploads (e.g. the server was unreachable). */
+const RETRY_MS = 5 * 60_000;
+
+type SyncMode = "push" | "full";
 
 export function LocalDataProvider({ children }: { children: React.ReactNode }) {
   const { userId: sessionUserId } = useSession();
@@ -57,48 +76,63 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
   const [online, setOnline] = useState(true);
   const onlineRef = useRef(true);
   const running = useRef<Promise<void> | null>(null);
-  const again = useRef(false);
+  const queued = useRef<SyncMode | null>(null);
 
   const pending = useLiveQuery(() => pendingChanges(db), [db]) ?? 0;
   const issues = useLiveQuery(() => db.syncIssues.count(), [db]) ?? 0;
 
-  const requestSync = useCallback((): Promise<void> => {
-    if (!onlineRef.current) {
-      return Promise.resolve(); // offline: the queue waits for the connection
-    }
-    if (running.current) {
-      again.current = true;
-      return running.current;
-    }
-    const run = async () => {
-      setIsSyncing(true);
-      try {
-        do {
-          again.current = false;
-          try {
-            await syncAll(db);
-            setSyncError(null);
-          } catch (error) {
-            if (isNetworkError(error)) {
-              setSyncError(null); // lost connection mid-sync: changes stay pending
-            } else {
-              setSyncError(error instanceof Error ? error.message : "Error de sincronización");
-            }
-            again.current = false;
-          }
-        } while (again.current);
-      } finally {
-        running.current = null;
-        setIsSyncing(false);
+  const runSync = useCallback(
+    (mode: SyncMode): Promise<void> => {
+      if (!onlineRef.current) {
+        return Promise.resolve(); // offline: the queue waits for the connection
       }
-    };
-    running.current = run();
-    return running.current;
-  }, [db]);
+      if (running.current) {
+        queued.current = queued.current === "full" || mode === "full" ? "full" : "push";
+        return running.current;
+      }
+      const run = async () => {
+        let next: SyncMode | null = mode;
+        try {
+          while (next) {
+            const current: SyncMode = next;
+            queued.current = null;
+            try {
+              if (current === "full") {
+                setIsSyncing(true);
+                await syncAll(db);
+              } else if ((await pendingChanges(db)) > 0) {
+                setIsSyncing(true);
+                await pushAll(db);
+              }
+              setSyncError(null);
+            } catch (error) {
+              if (isNetworkError(error)) {
+                setSyncError(null); // lost connection mid-sync: changes stay pending
+              } else {
+                setSyncError(error instanceof Error ? error.message : "Error de sincronización");
+              }
+              queued.current = null;
+            }
+            next = queued.current;
+          }
+        } finally {
+          running.current = null;
+          setIsSyncing(false);
+        }
+      };
+      running.current = run();
+      return running.current;
+    },
+    [db],
+  );
 
-  // Connection: initial state, changes (sync when it comes back) and return to
-  // the app. This is the sync engine, not a page fetch (ADR-005 still holds
-  // for the online modules).
+  const requestSync = useCallback(() => runSync("push"), [runSync]);
+  const refresh = useCallback(() => runSync("full"), [runSync]);
+
+  // Connection: initial state and changes (upload what is pending when it
+  // comes back). On entering the app: the first full download if this device
+  // never had one, otherwise only the pending uploads. This is the sync
+  // engine, not a page fetch (ADR-005 still holds for the online modules).
   useEffect(() => {
     let active = true;
     const update = (connected: boolean) => {
@@ -111,30 +145,21 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
         void requestSync();
       }
     };
-    void isOnline().then((connected) => {
+    void isOnline().then(async (connected) => {
       onlineRef.current = connected;
       if (active) {
         setOnline(connected);
       }
-      void requestSync();
+      void ((await hasPulledAll(db)) ? requestSync() : refresh());
     });
     const unsubscribe = subscribeConnection(update);
-    const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        void isOnline()
-          .then(update)
-          .then(() => requestSync());
-      }
-    };
-    document.addEventListener("visibilitychange", onVisible);
     return () => {
       active = false;
       unsubscribe();
-      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [requestSync]);
+  }, [db, requestSync, refresh]);
 
-  // Retry every minute while something is pending.
+  // Retry the upload every few minutes while something is pending.
   useEffect(() => {
     if (pending === 0 || !online) {
       return;
@@ -160,6 +185,7 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
       db,
       userId,
       requestSync,
+      refresh,
       isSyncing,
       online,
       pending,
@@ -167,7 +193,7 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
       syncError,
       status,
     }),
-    [db, userId, requestSync, isSyncing, online, pending, issues, syncError, status],
+    [db, userId, requestSync, refresh, isSyncing, online, pending, issues, syncError, status],
   );
   return <LocalDataContext.Provider value={value}>{children}</LocalDataContext.Provider>;
 }

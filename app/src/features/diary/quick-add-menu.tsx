@@ -1,45 +1,59 @@
-import { Flame, Zap } from "lucide-react";
-import type { QuickAddKind } from "@/features/diary/quick-add";
+import { Flame, GlassWater, MoonStar, Scale, Zap } from "lucide-react";
+import type { QuickAddOption } from "@/features/diary/quick-add";
 
 interface QuickAddMenuProps {
-  onSelect: (kind: QuickAddKind) => void;
+  onSelect: (option: QuickAddOption) => void;
 }
 
-const options = [
-  {
-    kind: "food",
-    label: "Registrar alimento",
-    icon: Zap,
-    circle: "bg-kcal",
-  },
-  {
-    kind: "activity",
-    label: "Registrar ejercicio",
-    icon: Flame,
-    circle: "bg-protein",
-  },
+const main = [
+  { option: "food", label: "Registrar alimento", icon: Zap, circle: "bg-kcal" },
+  { option: "activity", label: "Registrar ejercicio", icon: Flame, circle: "bg-protein" },
+] as const;
+
+const secondary = [
+  { option: "water", label: "Agua", icon: GlassWater, circle: "bg-carbs" },
+  { option: "weight", label: "Peso", icon: Scale, circle: "bg-accent" },
+  { option: "sleep", label: "Sueño", icon: MoonStar, circle: "bg-fat" },
 ] as const;
 
 /**
- * Content of the bottom bar "+" sheet: quick log of a food (left) and of
- * physical activity (right). Both open in the diary.
+ * Content of the bottom bar "+" sheet: food (left) and physical activity
+ * (right) as the main options, and water, weight and sleep below.
  */
 export function QuickAddMenu({ onSelect }: QuickAddMenuProps) {
   return (
-    <div className="grid grid-cols-2 gap-3">
-      {options.map(({ kind, label, icon: Icon, circle }) => (
-        <button
-          key={kind}
-          type="button"
-          onClick={() => onSelect(kind)}
-          className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-xl bg-surface-raised p-4 text-center active:bg-border"
-        >
-          <span className={`flex size-12 items-center justify-center rounded-full ${circle}`}>
-            <Icon aria-hidden className="size-6 text-background" strokeWidth={2.5} />
-          </span>
-          <span className="text-base font-medium">{label}</span>
-        </button>
-      ))}
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-3">
+        {main.map(({ option, label, icon: Icon, circle }) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onSelect(option)}
+            className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-xl bg-surface-raised p-4 text-center active:bg-border"
+          >
+            <span className={`flex size-12 items-center justify-center rounded-full ${circle}`}>
+              <Icon aria-hidden className="size-6 text-background" strokeWidth={2.5} />
+            </span>
+            <span className="text-base font-medium">{label}</span>
+          </button>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-3">
+        {secondary.map(({ option, label, icon: Icon, circle }) => (
+          <button
+            key={option}
+            type="button"
+            onClick={() => onSelect(option)}
+            aria-label={`Registrar ${label.toLowerCase()}`}
+            className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl bg-surface-raised p-3 text-center active:bg-border"
+          >
+            <span className={`flex size-10 items-center justify-center rounded-full ${circle}`}>
+              <Icon aria-hidden className="size-5 text-background" strokeWidth={2.5} />
+            </span>
+            <span className="text-sm font-medium">{label}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

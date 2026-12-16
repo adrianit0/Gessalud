@@ -5,14 +5,16 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
-import { requestQuickAdd, type QuickAddKind } from "@/features/diary/quick-add";
+import { quickAddRoute, requestQuickAdd, type QuickAddOption } from "@/features/diary/quick-add";
 import { QuickAddMenu } from "@/features/diary/quick-add-menu";
+import { QuickWater } from "@/features/hydration/quick-water";
+import { QuickWeight } from "@/features/weight/quick-weight";
 
-// Tabs: Diario, Resumen and Más (groups the rest of the modules), plus the
-// "+" quick add button.
+// Tabs: Diario (home), Resumen and Más (groups the rest of the modules), plus
+// the "+" quick add button.
 const tabs = [
-  { href: "/diary", label: "Diario", icon: NotebookPen },
-  { href: "/", label: "Resumen", icon: LayoutDashboard },
+  { href: "/", label: "Diario", icon: NotebookPen },
+  { href: "/summary", label: "Resumen", icon: LayoutDashboard },
   { href: "/more", label: "Más", icon: Ellipsis },
 ];
 
@@ -22,6 +24,8 @@ const moreSection = [
   "/recipes",
   "/foods",
   "/saved-meals",
+  "/goals",
+  "/reports",
   "/data",
   "/shopping",
   "/hydration",
@@ -37,8 +41,8 @@ const moreSection = [
 export function BottomNav() {
   const pathname = usePathname();
   const router = useRouter();
-  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-  const closeQuickAdd = useCallback(() => setIsQuickAddOpen(false), []);
+  const [sheet, setSheet] = useState<"menu" | "water" | "weight" | null>(null);
+  const closeSheet = useCallback(() => setSheet(null), []);
 
   function isActive(href: string) {
     if (href === "/more") {
@@ -47,13 +51,26 @@ export function BottomNav() {
     return pathname === href;
   }
 
-  /** The diary opens the chosen form (on the viewed day, or today). */
-  function handleQuickAdd(kind: QuickAddKind) {
-    setIsQuickAddOpen(false);
-    requestQuickAdd(kind);
-    if (pathname !== "/diary") {
-      router.push("/diary");
+  /**
+   * Water and weight open here; food and activity open in the diary (on the
+   * viewed day, or today) and sleep in its page.
+   */
+  function handleQuickAdd(option: QuickAddOption) {
+    if (option === "water" || option === "weight") {
+      setSheet(option);
+      return;
     }
+    setSheet(null);
+    requestQuickAdd(option);
+    const route = quickAddRoute(option);
+    if (pathname !== route) {
+      router.push(route);
+    }
+  }
+
+  function openHydration() {
+    setSheet(null);
+    router.push("/hydration");
   }
 
   return (
@@ -87,7 +104,7 @@ export function BottomNav() {
         <li className="flex flex-1 justify-center">
           <button
             type="button"
-            onClick={() => setIsQuickAddOpen(true)}
+            onClick={() => setSheet("menu")}
             aria-label="Registro rápido"
             aria-haspopup="dialog"
             className="flex size-14 items-center justify-center rounded-full bg-primary text-foreground shadow-lg active:bg-primary-strong"
@@ -97,9 +114,19 @@ export function BottomNav() {
         </li>
       </ul>
 
-      {isQuickAddOpen ? (
-        <BottomSheet title="Registro rápido" onClose={closeQuickAdd}>
+      {sheet === "menu" ? (
+        <BottomSheet title="Registro rápido" onClose={closeSheet}>
           <QuickAddMenu onSelect={handleQuickAdd} />
+        </BottomSheet>
+      ) : null}
+      {sheet === "water" ? (
+        <BottomSheet title="Registrar agua" onClose={closeSheet}>
+          <QuickWater onConfigure={openHydration} />
+        </BottomSheet>
+      ) : null}
+      {sheet === "weight" ? (
+        <BottomSheet title="Registrar peso" onClose={closeSheet}>
+          <QuickWeight onSaved={closeSheet} />
         </BottomSheet>
       ) : null}
     </nav>

@@ -2,6 +2,7 @@
 
 import { useLiveQuery } from "dexie-react-hooks";
 import type { ActivityLog, ActivityType } from "@/features/activity/api";
+import { GOALS_ID, type NutritionGoals } from "@/features/diary/goals";
 import { useLocalData } from "@/features/diary/local-data-provider";
 import type { Food } from "@/features/foods/api";
 import type { Recipe } from "@/features/recipes/api";
@@ -56,4 +57,10 @@ export function useActivityLogs(): ActivityLog[] | undefined {
         .sort((a, b) => b.performedAt.localeCompare(a.performedAt)),
     [db],
   );
+}
+
+/** The user's nutrition goals; null until they save their own (It-12). */
+export function useNutritionGoals(): NutritionGoals | null | undefined {
+  const { db } = useLocalData();
+  return useLiveQuery(async () => (await db.nutritionGoals.get(GOALS_ID)) ?? null, [db]);
 }

@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   clearQuickAdd,
+  isDiaryQuickAdd,
   mealForTime,
   peekQuickAdd,
+  quickAddRoute,
   requestQuickAdd,
   subscribeQuickAdd,
 } from "@/features/diary/quick-add";
@@ -28,6 +30,18 @@ describe("quick add request", () => {
     unsubscribe();
     requestQuickAdd("activity");
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("quick add targets", () => {
+  it("food and activity open in the diary (home), sleep in its page", () => {
+    expect(isDiaryQuickAdd("food")).toBe(true);
+    expect(isDiaryQuickAdd("activity")).toBe(true);
+    expect(isDiaryQuickAdd("sleep")).toBe(false);
+    expect(isDiaryQuickAdd(null)).toBe(false);
+    expect(quickAddRoute("food")).toBe("/");
+    expect(quickAddRoute("activity")).toBe("/");
+    expect(quickAddRoute("sleep")).toBe("/sleep");
   });
 });
 

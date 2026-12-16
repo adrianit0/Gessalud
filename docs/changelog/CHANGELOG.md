@@ -2,6 +2,27 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 12 — Diario nutricional, fase 5: objetivos e informes (código 2026-12-16; pendiente aplicar/desplegar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-12.md`. Backend nuevo: `script-014.sql` y la función `gessalud-nutrition-goals`.
+
+### Añadido
+- Página **"Objetivos"** (en "Más" y desde la tarjeta de calorías del diario): kcal al día y macros **en %** (deben sumar 100) **o en gramos**; al cambiar de modo los valores se convierten y una pista muestra la otra unidad. **Objetivo propio por día de la semana** (opcional). **% de las kcal de ejercicio** que se suman al objetivo (100 % por defecto).
+- El **diario** usa el objetivo del día (su día de la semana + la parte del ejercicio); "Objetivo por defecto" solo mientras no se guarde uno.
+- Página **"Informes"** (en "Más"): semana o mes, con flechas. Media diaria de kcal y macros, días registrados, **días por encima del objetivo**, **gráfico de kcal por día** frente al objetivo, **reparto de kcal por comida** y los **10 alimentos que más kcal aportan**, más el detalle por día. Los días futuros se listan como planificados y no cuentan; los totales importados no cuentan como alimentos.
+- Todo funciona sin conexión: los objetivos se sincronizan como el resto (ADR-007, ampliación It-12) y los informes se calculan en el móvil.
+- Tests: 264 en total — objetivos (por defecto, día de la semana, % de ejercicio, conversión g ↔ %, validación), informes (periodos, medias, días por encima, totales = suma de entradas, ejercicio, reparto, alimentos) y sincronización de objetivos sin conexión.
+- **Registro rápido** ("+"): además de alimento y ejercicio, **Agua** (contador de hoy en la propia hoja), **Peso** (formulario en la hoja) y **Sueño** (abre Sueño con el formulario).
+
+### Cambiado
+- La **pantalla de inicio es el Diario** (`/`); el Resumen pasa a `/summary` (`/diary` redirige a `/`).
+- **Sincronización económica** (ahorro de invocaciones de Edge Functions): volver a la app o cambiar de pestaña ya no sincroniza; tras un cambio solo se sube ese recurso; la descarga de todo solo ocurre con "Actualizar" o la primera vez en un dispositivo; el reintento de pendientes pasa de 1 a 5 min. Lo cambiado en otro dispositivo aparece al pulsar "Actualizar".
+- Los componentes que leen el mismo recurso online a la vez comparten una sola petición (antes la página de agua pedía cada dato dos veces).
+- Tests: 269 en total (subida sin llamadas si no hay cambios, primera descarga recordada, petición compartida, destinos del registro rápido).
+
+### Pendiente del propietario
+- Aplicar `script-014.sql`; desplegar `gessalud-nutrition-goals`; generar la APK; verificar (T12-08).
+
 ## Iteración 11 — Diario nutricional, fase 4: importar y exportar CSV (código 2026-12-16; pendiente aplicar y verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-11.md`.

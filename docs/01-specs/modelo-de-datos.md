@@ -94,6 +94,8 @@ Modo sin conexión (It-10, `script-012.sql`): `gessalud_foods`, `gessalud_recipe
 
 Importación (It-11, `script-013.sql`): índice único parcial `uq_gessalud_diary_entries_import_mfp` sobre `gessalud_diary_entries (user_id, entry_date, meal) where source = 'import_mfp'`. Las filas importadas (entradas, registros y deportes creados) usan IDs deterministas (SHA-256 de usuario + origen + fecha + comida/ejercicio).
 
+Objetivos (It-12, `script-014.sql`): `gessalud_nutrition_goals` — **una fila por usuario** (PK `user_id`): `kcal` (2000 por defecto), `macro_mode` (`grams`/`percent`), `carbs`, `fat`, `protein` (gramos o % de las kcal; en % suman 100), `weekdays jsonb` (objetivos propios por día ISO `"1"` lunes … `"7"` domingo, cada uno `{kcal, macroMode, carbs, fat, protein}`; un día sin clave usa el general), `exercise_percent` (0–100, 100 por defecto: % de las kcal de ejercicio que se suman al objetivo), `updated_at`, `synced_at`. Sin borrado. Función `gessalud_upsert_nutrition_goals(jsonb)` con LWW. Los informes (It-12) no guardan nada: se calculan en el dispositivo.
+
 `gessalud_foods` gana en It-8: `brand?`, `serving_size?` (en la unidad del alimento), macros por referencia (igual que `calories_reference`: por 1 ud o por 100 ml/gr) `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?` e `is_favorite`.
 
 Funciones SQL: `gessalud_upsert_diary_entries(jsonb)` y `gessalud_upsert_day_notes(jsonb)` (`security invoker`; altas, ediciones y borrados lógicos por lotes, idempotentes, con LWW por `updated_at`).

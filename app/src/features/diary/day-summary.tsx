@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { GoalBar, type GoalBarColor } from "@/components/goal-bar";
 import type { DailyGoals } from "@/features/diary/goals";
 import {
@@ -10,10 +11,12 @@ import {
 interface DaySummaryProps {
   totals: Totals;
   goals: DailyGoals;
-  /** True while the goals are the provisional defaults (until It-12). */
+  /** True while the user has not saved their own goals (It-12). */
   isDefaultGoal: boolean;
-  /** kcal burned in physical activity, already added to `goals` (It-9). */
+  /** kcal of physical activity already added to `goals` (It-9). */
   burnedKcal?: number;
+  /** Share of the burned kcal that was added (It-12); 100 by default. */
+  exercisePercent?: number;
 }
 
 const macros: { key: "carbs" | "fat" | "protein"; label: string; color: GoalBarColor }[] = [
@@ -27,7 +30,13 @@ const macros: { key: "carbs" | "fat" | "protein"; label: string; color: GoalBarC
  * one row with carbohydrates, fat and protein, each with its own color. The
  * part over the goal is striped and also stated in text.
  */
-export function DaySummary({ totals, goals, isDefaultGoal, burnedKcal = 0 }: DaySummaryProps) {
+export function DaySummary({
+  totals,
+  goals,
+  isDefaultGoal,
+  burnedKcal = 0,
+  exercisePercent = 100,
+}: DaySummaryProps) {
   const kcal = barSegments(totals.kcal, goals.kcal);
   const remaining = goals.kcal - totals.kcal;
 
@@ -37,9 +46,17 @@ export function DaySummary({ totals, goals, isDefaultGoal, burnedKcal = 0 }: Day
         aria-labelledby="summary-kcal"
         className="flex flex-col gap-3 rounded-2xl border border-border bg-surface p-4"
       >
-        <h2 id="summary-kcal" className="text-sm font-medium text-muted">
-          Calorías
-        </h2>
+        <div className="-my-2 flex items-center justify-between">
+          <h2 id="summary-kcal" className="text-sm font-medium text-muted">
+            Calorías
+          </h2>
+          <Link
+            href="/goals"
+            className="flex min-h-11 items-center text-sm font-medium text-accent"
+          >
+            Objetivos
+          </Link>
+        </div>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <p>
             <span className="text-3xl font-bold">{formatKcalValue(totals.kcal)}</span>{" "}
@@ -62,12 +79,14 @@ export function DaySummary({ totals, goals, isDefaultGoal, burnedKcal = 0 }: Day
           <p className="text-xs text-muted">
             Incluye{" "}
             <span className="font-semibold text-protein">+{formatKcalValue(burnedKcal)}</span> kcal
-            de actividad física; los macros crecen en proporción.
+            de actividad física
+            {exercisePercent < 100 ? ` (${exercisePercent} % de lo gastado)` : ""}; los macros
+            crecen en proporción.
           </p>
         ) : null}
         {isDefaultGoal ? (
           <p className="text-xs text-muted">
-            Objetivo por defecto. Podrás configurar el tuyo más adelante.
+            Objetivo por defecto. Ponlo a tu medida en Objetivos.
           </p>
         ) : null}
       </section>

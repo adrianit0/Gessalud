@@ -24,9 +24,9 @@ function mealTotals(meal: SavedMeal) {
  * Local-first (ADR-007).
  */
 export default function SavedMealsPage() {
-  const { db, requestSync } = useLocalData();
+  const { db, requestSync, refresh } = useLocalData();
   const meals = useLiveQuery(() => listSavedMeals(db), [db]);
-  useRegisterPageRefresh(requestSync);
+  useRegisterPageRefresh(refresh);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState("");

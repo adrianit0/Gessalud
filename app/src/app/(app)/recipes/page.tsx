@@ -88,10 +88,10 @@ async function resolveSteps(
  * with rating, send to the shopping list (online). Reads the local database.
  */
 export default function RecipesPage() {
-  const { db, userId, requestSync } = useLocalData();
+  const { db, userId, requestSync, refresh } = useLocalData();
   const localRecipes = useRecipes();
   const localFoods = useFoods();
-  useRegisterPageRefresh(requestSync);
+  useRegisterPageRefresh(refresh);
 
   const recipes = localRecipes ?? [];
   const allFoods = localFoods ?? [];

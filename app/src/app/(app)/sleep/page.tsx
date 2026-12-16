@@ -1,9 +1,10 @@
 "use client";
 
 import { MoonStar, Pencil, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SleepBarChart } from "@/components/charts/sleep-bar-chart";
 import { EmptyState } from "@/components/empty-state";
+import { clearQuickAdd, peekQuickAdd, subscribeQuickAdd } from "@/features/diary/quick-add";
 import {
   addSleepLog,
   addSleepTag,
@@ -48,9 +49,26 @@ export default function SleepPage() {
   const logs = sortLogs(logsRes.data ?? []);
   const tags = tagsRes.data ?? [];
 
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  // Quick add from the bottom bar opens the form: a new night, or completing
+  // the one registered at bedtime.
+  const [showCreateForm, setShowCreateForm] = useState(() => peekQuickAdd() === "sleep");
   const [editingLog, setEditingLog] = useState<SleepLog | null>(null);
-  const [forceComplete, setForceComplete] = useState(false);
+  const [forceComplete, setForceComplete] = useState(() => peekQuickAdd() === "sleep");
+
+  useEffect(() => {
+    if (peekQuickAdd() === "sleep") {
+      clearQuickAdd();
+    }
+    return subscribeQuickAdd((kind) => {
+      if (kind !== "sleep") {
+        return;
+      }
+      clearQuickAdd();
+      setEditingLog(null);
+      setShowCreateForm(true);
+      setForceComplete(true);
+    });
+  }, []);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 

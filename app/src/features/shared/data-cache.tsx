@@ -32,6 +32,8 @@ interface CacheEntry {
 interface CacheContextValue {
   entries: Record<string, CacheEntry>;
   setData: (key: string, data: unknown) => void;
+  /** Runs `fetch`, or joins the request already in flight for that key. */
+  fetchShared: (key: string, fetch: () => Promise<unknown>) => Promise<unknown>;
 }
 
 type RefreshFn = () => Promise<void>;
@@ -67,6 +69,19 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     setEntries((prev) => ({ ...prev, [key]: { data, loaded: true } }));
   }, []);
 
+  // Several components may read the same resource on one page (e.g. the
+  // water page and its tracker): they share a single request per key.
+  const inFlight = useRef(new Map<string, Promise<unknown>>());
+  const fetchShared = useCallback((key: string, fetch: () => Promise<unknown>) => {
+    const running = inFlight.current.get(key);
+    if (running) {
+      return running;
+    }
+    const request = fetch().finally(() => inFlight.current.delete(key));
+    inFlight.current.set(key, request);
+    return request;
+  }, []);
+
   const refreshRef = useRef<RefreshFn | null>(null);
   const [canRefresh, setCanRefresh] = useState(false);
   const register = useCallback((fn: RefreshFn | null) => {
@@ -78,7 +93,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <CacheContext.Provider value={{ entries, setData }}>
+    <CacheContext.Provider value={{ entries, setData, fetchShared }}>
       <RefreshContext.Provider value={{ register, refresh, canRefresh }}>
         {children}
       </RefreshContext.Provider>
@@ -113,7 +128,7 @@ export interface ResourceState<T> {
  */
 export function useResource<T>(resource: Resource<T>): ResourceState<T> {
   const { key, fetch } = resource;
-  const { entries, setData: setCache } = useCacheContext();
+  const { entries, setData: setCache, fetchShared } = useCacheContext();
   const entry = entries[key];
   const loaded = entry?.loaded ?? false;
 
@@ -125,14 +140,14 @@ export function useResource<T>(resource: Resource<T>): ResourceState<T> {
     setIsLoading(true);
     setError(null);
     try {
-      const result = await fetch();
+      const result = (await fetchShared(key, fetch)) as T;
       setCache(key, result);
     } catch (caught) {
       setError(toLoadErrorMessage(caught));
     } finally {
       setIsLoading(false);
     }
-  }, [key, fetch, setCache]);
+  }, [key, fetch, setCache, fetchShared]);
 
   // First entry only: fetch if the resource is not cached yet.
   const didInit = useRef(false);

@@ -49,6 +49,22 @@ describe("useResource", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
+  it("dos consumidores montados a la vez comparten una sola petición", async () => {
+    const fetch = vi.fn().mockResolvedValue([7]);
+    const resource: Resource<number[]> = { key: "shared", fetch };
+
+    render(
+      <AppDataProvider>
+        <Consumer resource={resource} label="a" />
+        <Consumer resource={resource} label="b" />
+      </AppDataProvider>,
+    );
+
+    await waitFor(() => expect(screen.getByTestId("b-data")).toHaveTextContent("[7]"));
+    expect(screen.getByTestId("a-data")).toHaveTextContent("[7]");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it("refresh vuelve a pedir los datos", async () => {
     const fetch = vi.fn().mockResolvedValueOnce([1]).mockResolvedValueOnce([1, 2, 3]);
     const resource: Resource<number[]> = { key: "refresh", fetch };

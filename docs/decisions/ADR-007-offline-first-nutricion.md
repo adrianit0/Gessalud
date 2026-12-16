@@ -69,3 +69,17 @@ Decisiones detalladas en `docs/03-tasks/tareas-iteracion-10.md` (D10-1..D10-9):
 - **Conexión**: `@capacitor/network` (eventos del navegador como respaldo). Se sincroniza al volver la red, al volver a la app, tras cada cambio y cada 60 s si hay pendientes. Sin red no se intenta.
 - **Indicador** global bajo la cabecera y **entrada sin red** con el último usuario conocido cuando el token ha caducado (`session-provider.tsx`).
 - Las funciones `gessalud-foods`, `gessalud-recipes`, `gessalud-recipe-ratings`, `gessalud-activity-types` y `gessalud-activity-logs` pasan a `GET ?since` + `PUT { items }` (helper `_shared/sync-resource.ts`); se retiran sus `POST`/`PATCH`/`DELETE`.
+
+## Ampliación It-12 (2026-12-16): objetivos
+
+- **Nuevo recurso** `nutritionGoals` (tabla local `nutritionGoals`, versión 4 de Dexie; función `gessalud-nutrition-goals`; `script-014.sql`): **un registro por usuario** con id local fijo `goals` (en el servidor la clave es `user_id`). Va el último en el orden de subida (no depende de nada ni nada depende de él). LWW como el resto.
+- Los **informes** no son un recurso: se calculan en el dispositivo a partir de las tablas locales, así que funcionan sin conexión.
+
+## Ampliación It-12 (2026-12-16): sincronización económica
+
+Cada petición es una invocación de Edge Function, y el plan gratuito de Supabase (500.000 al mes) se comparte con otras apps del mismo proyecto. Una pasada completa son 9 descargas (una por recurso), y antes se lanzaba al volver a la app (cambio de pestaña o de foco), tras cada cambio y cada minuto. Sustituye a lo que dicen la sección 6 y la ampliación It-10 sobre *cuándo* se sincroniza:
+
+- **Subida** (`requestSync`): tras cada cambio, al volver la red y cada 5 min mientras haya pendientes. Solo llama a los recursos con cambios; si no hay ninguno, no hace ninguna petición.
+- **Pasada completa** (subida + descarga de todo, `refresh`): solo con el botón **"Actualizar"** de la cabecera y **la primera vez en un dispositivo** (hasta que cada recurso se ha descargado una vez; el cursor se guarda aunque el recurso venga vacío).
+- **Volver a la app no sincroniza nada.** Consecuencia: lo que se cambie en otro dispositivo no aparece hasta pulsar "Actualizar".
+- En los módulos online (ADR-005), varios componentes que leen el mismo recurso a la vez comparten **una sola petición** (antes, p. ej., la página de agua y su contador pedían cada uno lo suyo).

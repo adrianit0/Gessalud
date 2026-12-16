@@ -9,13 +9,17 @@ import {
   listDayEntries,
   restoreEntry,
   saveDayNote,
+  saveNutritionGoals,
   updateEntry,
 } from "@/features/diary/repository";
+import { DEFAULT_NUTRITION_GOALS, GOALS_ID } from "@/features/diary/goals";
 import type { NewEntryInput } from "@/features/diary/schemas";
 import {
   applyRemote,
+  hasPulledAll,
   keyOf,
   PAGE_SIZE,
+  pushAll,
   SYNC_ORDER,
   syncAll,
   type ResourceApi,
@@ -60,6 +64,8 @@ class FakeServer {
   stores = new Map<SyncTable, Map<string, Row>>();
   photos = new Map<string, Blob>();
   calls: string[] = [];
+  /** Downloads requested, by resource (one Edge Function call each). */
+  pulls: string[] = [];
   offline = false;
   /** Records a resource refuses (e.g. a constraint), by key. */
   refuse = new Set<string>();
@@ -99,6 +105,7 @@ class FakeServer {
         if (this.offline) {
           throw this.networkError();
         }
+        this.pulls.push(table);
         return [...this.store(table).values()]
           .filter((row) => since === null || (row.syncedAt ?? "") > since)
           .sort((a, b) => ((a.syncedAt ?? "") < (b.syncedAt ?? "") ? -1 : 1))
@@ -358,5 +365,61 @@ describe("syncAll", () => {
     const result = await syncAll(db, server.api());
     expect(result.pulled).toBe(PAGE_SIZE + 3);
     expect(await db.diaryEntries.count()).toBe(PAGE_SIZE + 3);
+  });
+});
+
+describe("nutrition goals sync (It-12)", () => {
+  it("saves goals offline, uploads them later and the newest edit wins", async () => {
+    const server = new FakeServer();
+    const db = freshDb();
+    server.offline = true;
+    await saveNutritionGoals(db, { ...DEFAULT_NUTRITION_GOALS, kcal: 1800 });
+    await syncAll(db, server.api()).catch(() => undefined);
+    expect(await db.syncQueue.count()).toBe(1);
+
+    server.offline = false;
+    await syncAll(db, server.api());
+    expect(server.store("nutritionGoals").get(GOALS_ID)).toMatchObject({ kcal: 1800 });
+    expect(await db.syncQueue.count()).toBe(0);
+
+    // Another device saved older goals: they do not overwrite the newer ones.
+    server.write("nutritionGoals", {
+      ...DEFAULT_NUTRITION_GOALS,
+      id: GOALS_ID,
+      kcal: 2500,
+      updatedAt: "2000-01-01T00:00:00.000Z",
+      syncedAt: null,
+    });
+    await syncAll(db, server.api());
+    expect((await db.nutritionGoals.get(GOALS_ID))?.kcal).toBe(1800);
+  });
+});
+
+describe("economical sync (fewer Edge Function calls)", () => {
+  it("pushAll calls nothing when there is nothing pending", async () => {
+    const server = new FakeServer();
+    const db = freshDb();
+    await pushAll(db, server.api());
+    expect(server.calls).toEqual([]);
+    expect(server.pulls).toEqual([]);
+  });
+
+  it("pushAll uploads only the resources with changes and downloads nothing", async () => {
+    const server = new FakeServer();
+    const db = freshDb();
+    await createEntry(db, input);
+    await pushAll(db, server.api());
+    expect(server.calls).toEqual(["diaryEntries"]);
+    expect(server.pulls).toEqual([]);
+    expect(await db.syncQueue.count()).toBe(0);
+  });
+
+  it("remembers the first full download, even of empty resources", async () => {
+    const server = new FakeServer();
+    const db = freshDb();
+    expect(await hasPulledAll(db)).toBe(false);
+    await syncAll(db, server.api());
+    expect(server.pulls).toEqual(SYNC_ORDER);
+    expect(await hasPulledAll(db)).toBe(true);
   });
 });

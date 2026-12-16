@@ -2,6 +2,7 @@ import {
   ArrowDownUp,
   Bike,
   BookOpen,
+  ChartColumn,
   ChevronRight,
   CircleUserRound,
   Dumbbell,
@@ -13,6 +14,7 @@ import {
   ShoppingCart,
   Soup,
   Sprout,
+  Target,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -23,6 +25,8 @@ const sections = [
   { href: "/recipes", label: "Recetas", icon: BookOpen },
   { href: "/foods", label: "Mis alimentos", icon: Salad },
   { href: "/saved-meals", label: "Mis comidas", icon: Soup },
+  { href: "/goals", label: "Objetivos", icon: Target },
+  { href: "/reports", label: "Informes", icon: ChartColumn },
   { href: "/data", label: "Importar y exportar", icon: ArrowDownUp },
   { href: "/shopping", label: "Lista de la compra", icon: ShoppingCart },
   { href: "/hydration", label: "Hidratación", icon: GlassWater },

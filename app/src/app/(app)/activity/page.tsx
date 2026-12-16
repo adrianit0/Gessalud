@@ -30,10 +30,10 @@ import { isoDateOfTimestamp } from "@/lib/dates";
  * writes the local database (ADR-007).
  */
 export default function ActivityPage() {
-  const { db, userId, requestSync } = useLocalData();
+  const { db, userId, requestSync, refresh } = useLocalData();
   const allTypes = useActivityTypes();
   const allLogs = useActivityLogs();
-  useRegisterPageRefresh(requestSync);
+  useRegisterPageRefresh(refresh);
   const types = allTypes ?? [];
   const logs = allLogs ?? [];
 

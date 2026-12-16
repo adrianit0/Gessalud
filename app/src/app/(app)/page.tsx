@@ -1,353 +1,583 @@
 "use client";
 
-import {
-  Bike,
-  ChevronRight,
-  Flag,
-  LayoutDashboard,
-  MoonStar,
-  Plus,
-  Scale,
-  Sprout,
-  Utensils,
-} from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
-import Link from "next/link";
-import { EmptyState } from "@/components/empty-state";
-import { weeklyActivity } from "@/features/activity/frequency";
-import { useLocalData } from "@/features/diary/local-data-provider";
-import { useActivityLogs } from "@/features/diary/local-hooks";
-import { formatKcalValue, sumNutrients } from "@/features/diary/nutrition";
-import { listDayEntries } from "@/features/diary/repository";
-import { type Habit } from "@/features/habits/api";
-import { habitDays } from "@/features/habits/streak";
-import { HydrationTracker } from "@/features/hydration/hydration-tracker";
-import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
-import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { useCallback, useEffect, useState } from "react";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { UndoToast } from "@/components/undo-toast";
+import type { ActivityLog, ActivityType } from "@/features/activity/api";
+import { ActivityForm, activityLogToFormValues } from "@/features/activity/activity-form";
+import { burnedCalories, logsOfDay } from "@/features/activity/calories";
 import {
-  habitEventsResource,
-  habitsResource,
-  hydrationLogsResource,
-  hydrationSettingsResource,
-  milestonesResource,
-  profileSettingsResource,
-  sleepLogsResource,
-  weightLogsResource,
-} from "@/features/shared/resources";
-import { bmiWhoRange, calculateBmi } from "@/features/weight/bmi";
-import { formatDateEs, formatDeltaKg, formatKg } from "@/features/weight/stats";
-import { daysBetween, todayIsoDate } from "@/lib/dates";
+  createActivityLog,
+  createActivityType,
+  deleteActivityLog,
+  restoreActivityLog,
+  updateActivityLog,
+} from "@/features/activity/repository";
+import type { ActivityLogInput, ActivityTypeInput } from "@/features/activity/schemas";
+import { AddSheet } from "@/features/diary/add-sheet";
+import { DayActivities } from "@/features/diary/day-activities";
+import { CopyFrom } from "@/features/diary/copy-from";
+import { DayNoteEditor } from "@/features/diary/day-note-editor";
+import { DaySummary } from "@/features/diary/day-summary";
+import { EntryActions } from "@/features/diary/entry-actions";
+import { EntryForm, type EntryFormResult } from "@/features/diary/entry-form";
+import { copyOfEntry } from "@/features/diary/from-catalog";
+import { addedExerciseKcal, dailyGoalsFor } from "@/features/diary/goals";
+import { useLocalData } from "@/features/diary/local-data-provider";
+import {
+  useActivityLogs,
+  useActivityTypes,
+  useFoods,
+  useNutritionGoals,
+  useRecipes,
+} from "@/features/diary/local-hooks";
+import { MealActions } from "@/features/diary/meal-actions";
+import {
+  clearQuickAdd,
+  isDiaryQuickAdd,
+  mealForTime,
+  peekQuickAdd,
+  subscribeQuickAdd,
+  type QuickAddKind,
+} from "@/features/diary/quick-add";
+import { MealSection, entryDisplayName } from "@/features/diary/meal-section";
+import { groupByMeal, sumNutrients } from "@/features/diary/nutrition";
+import {
+  createEntries,
+  createEntry,
+  deleteEntry,
+  listDayEntries,
+  moveEntry,
+  restoreEntry,
+  saveDayNote,
+  updateEntry,
+} from "@/features/diary/repository";
+import {
+  createSavedMeal,
+  deleteSavedMeal,
+  itemFromEntry,
+  listSavedMeals,
+} from "@/features/diary/saved-meals";
+import {
+  mealLabels,
+  mealValues,
+  type DiaryEntry,
+  type Meal,
+  type NewEntryInput,
+} from "@/features/diary/schemas";
+import { shortDateLabel, weekDates } from "@/features/diary/week";
+import { WeekStrip } from "@/features/diary/week-strip";
+import type { Food } from "@/features/foods/api";
+import { createFood } from "@/features/foods/repository";
+import type { FoodInput } from "@/features/foods/schemas";
+import { useRegisterPageRefresh } from "@/features/shared/data-cache";
+import { addDays, currentTimeHhmm, isoDateOfTimestamp, todayIsoDate } from "@/lib/dates";
 
-export default function DashboardPage() {
-  const weightsRes = useResource(weightLogsResource);
-  const settingsRes = useResource(profileSettingsResource);
-  const habitsRes = useResource(habitsResource);
-  const eventsRes = useResource(habitEventsResource);
-  const milestonesRes = useResource(milestonesResource);
-  const sleepRes = useResource(sleepLogsResource);
-  const hydrationSettingsRes = useResource(hydrationSettingsResource);
-  const hydrationLogsRes = useResource(hydrationLogsResource);
-  // Nutrition diary (It-8): today's entries from the local database (ADR-007).
-  const { db } = useLocalData();
-  const localActivityLogs = useActivityLogs();
-  const todayEntries = useLiveQuery(() => listDayEntries(db, todayIsoDate()), [db]) ?? [];
+const EMPTY_DATES: ReadonlySet<string> = new Set();
+const NO_ENTRIES: DiaryEntry[] = [];
+const HISTORY_DAYS = 90;
 
-  useRegisterPageRefresh(
-    weightsRes.refresh,
-    settingsRes.refresh,
-    habitsRes.refresh,
-    eventsRes.refresh,
-    milestonesRes.refresh,
-    sleepRes.refresh,
-    hydrationSettingsRes.refresh,
-    hydrationLogsRes.refresh,
+type SheetState =
+  | { mode: "add"; meal: Meal; time: string }
+  | { mode: "quick"; meal: Meal; time: string }
+  | { mode: "edit"; entry: DiaryEntry }
+  | { mode: "meal"; meal: Meal }
+  | { mode: "activity" }
+  | { mode: "activityEdit"; log: ActivityLog }
+  | null;
+
+interface UndoState {
+  message: string;
+  undo: () => Promise<void>;
+}
+
+function foodErrorMessage(error: unknown): string {
+  if (error instanceof Error && error.name === "DuplicateNameError") {
+    return `La comida está guardada, pero no se creó el alimento: ${error.message}`;
+  }
+  return "La comida está guardada, pero no se ha podido crear el alimento.";
+}
+
+/** Sheet opened by the bottom bar "+" button (quick add). */
+function quickAddSheet(kind: QuickAddKind | null): SheetState {
+  if (kind === "food") {
+    const time = currentTimeHhmm();
+    return { mode: "quick", meal: mealForTime(time), time };
+  }
+  return kind === "activity" ? { mode: "activity" } : null;
+}
+
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
+/**
+ * Nutrition diary (It-8 + It-9): one day with its 5 meals, totals and goal
+ * summary; add from my foods, saved meals and recipes (Recientes, Frecuentes,
+ * Favoritos) or quick log; edit, move, copy, duplicate and delete with undo;
+ * copy a meal or the whole day from another date; day note; physical activity
+ * (It-9). Everything reads the local database reactively and writes
+ * local-first, so it works offline (ADR-007, It-10).
+ */
+export default function DiaryPage() {
+  const { db, userId, requestSync, refresh } = useLocalData();
+  const [today] = useState(todayIsoDate);
+  const [date, setDate] = useState(today);
+  // A quick add asked for before navigating here opens on mount.
+  const [sheet, setSheet] = useState<SheetState>(() => quickAddSheet(peekQuickAdd()));
+  const [undo, setUndo] = useState<UndoState | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  // Catalog for the "Añadir" sheet (local database, It-10).
+  const foods = useFoods();
+  const recipes = useRecipes();
+
+  // Physical activity: its kcal burned raise the day's goal.
+  const allActivityTypes = useActivityTypes() ?? [];
+  const activityLogs = useActivityLogs() ?? [];
+  const dayActivities = logsOfDay(activityLogs, date);
+  const burnedKcal = burnedCalories(dayActivities);
+
+  // Goals of the viewed day (weekday goal + share of exercise kcal, It-12).
+  const storedGoals = useNutritionGoals();
+  const goals = storedGoals ?? null;
+  const dayGoals = dailyGoalsFor(goals, date, burnedKcal);
+  const addedKcal = addedExerciseKcal(goals, burnedKcal);
+
+  // Results carry their date: while a new day loads, the previous day's data
+  // is never shown (nor used to seed the note editor).
+  const dayData = useLiveQuery(
+    async () => ({
+      date,
+      entries: await listDayEntries(db, date),
+      note: (await db.dayNotes.get(date)) ?? null,
+    }),
+    [db, date],
   );
+  const current = dayData?.date === date ? dayData : null;
+  const entries = current?.entries;
+  const savedMeals = useLiveQuery(() => listSavedMeals(db), [db]) ?? [];
 
-  const resources = [
-    weightsRes,
-    settingsRes,
-    habitsRes,
-    eventsRes,
-    milestonesRes,
-    sleepRes,
-    hydrationSettingsRes,
-    hydrationLogsRes,
-  ];
-  const allLoaded = resources.every((resource) => resource.loaded);
-  const anyLoading = resources.some((resource) => resource.isLoading);
-  const firstError = resources.find((resource) => resource.error)?.error ?? null;
+  // Recientes / Frecuentes: last 90 days, only read while the sheet is open.
+  const isAdding = sheet?.mode === "add";
+  const history =
+    useLiveQuery(
+      () =>
+        isAdding
+          ? db.diaryEntries
+              .where("entryDate")
+              .between(addDays(today, -HISTORY_DAYS), "9999-12-31", true, true)
+              .toArray()
+          : Promise.resolve(NO_ENTRIES),
+      [db, isAdding, today],
+    ) ?? NO_ENTRIES;
 
-  const logs = weightsRes.data ?? [];
-  const heightCm = settingsRes.data?.heightCm ?? null;
-  const habits = habitsRes.data ?? [];
-  const habitEvents = eventsRes.data ?? [];
-  const milestones = milestonesRes.data ?? [];
-  const sleepLogs = sleepRes.data ?? [];
-  // Physical activity lives in the local database since It-10 (ADR-007).
-  const activityLogs = localActivityLogs ?? [];
+  // Days of the visible week with at least one live entry (check marks).
+  const week = weekDates(date);
+  const weekStart = week[0];
+  const weekEnd = week[6];
+  const loggedDates = useLiveQuery(async () => {
+    const rows = await db.diaryEntries
+      .where("entryDate")
+      .between(weekStart, weekEnd, true, true)
+      .toArray();
+    return new Set(rows.filter((row) => !row.deletedAt).map((row) => row.entryDate));
+  }, [db, weekStart, weekEnd]);
 
-  if (!allLoaded && anyLoading) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-8">
-        <p className="text-sm text-muted">Cargando resumen…</p>
-      </div>
+  // The header "Actualizar" button runs a full sync pass (upload + download).
+  useRegisterPageRefresh(refresh);
+
+  // Quick add from the bottom bar: the pending request is consumed here, and
+  // later requests (with the diary open) open their sheet on the viewed day.
+  useEffect(() => {
+    if (isDiaryQuickAdd(peekQuickAdd())) {
+      clearQuickAdd();
+    }
+    return subscribeQuickAdd((kind) => {
+      if (!isDiaryQuickAdd(kind)) {
+        return; // sleep: its page opens it
+      }
+      clearQuickAdd();
+      setSheet(quickAddSheet(kind));
+    });
+  }, []);
+
+  const closeSheet = useCallback(() => setSheet(null), []);
+  const dismissUndo = useCallback(() => setUndo(null), []);
+
+  /** Closes the sheet, offers an undo if given and uploads the change. */
+  function done(undoState?: UndoState) {
+    setSheet(null);
+    setNotice(null);
+    if (undoState) {
+      setUndo(undoState);
+    }
+    void requestSync();
+  }
+
+  /** Creates entries and offers to undo them (soft delete). */
+  async function addWithUndo(inputs: NewEntryInput[], message: string) {
+    const created = await createEntries(db, inputs);
+    done({
+      message,
+      undo: async () => {
+        for (const entry of created) {
+          await deleteEntry(db, entry.id);
+        }
+      },
+    });
+  }
+
+  async function handleAddEntries(inputs: NewEntryInput[]) {
+    const message =
+      inputs.length === 1
+        ? `«${inputs[0].name ?? "Entrada"}» añadido`
+        : `${plural(inputs.length, "alimento añadido", "alimentos añadidos")}`;
+    await addWithUndo(inputs, message);
+  }
+
+  async function handleCreateFood(input: FoodInput): Promise<Food> {
+    const food = await createFood(db, input);
+    void requestSync();
+    return food;
+  }
+
+  async function handleQuickLog(result: EntryFormResult) {
+    const entry = await createEntry(db, {
+      entryDate: date,
+      meal: result.meal,
+      foodId: null,
+      recipeId: null,
+      name: result.name,
+      quantity: null,
+      unit: null,
+      servings: null,
+      kcal: result.kcal,
+      fat: result.fat,
+      satFat: null,
+      carbs: result.carbs,
+      sugar: null,
+      fiber: null,
+      protein: result.protein,
+      salt: null,
+      entryTime: result.time,
+      note: null,
+      source: "quick",
+    });
+    done();
+
+    if (result.saveAsFood && result.name) {
+      try {
+        // Saved per unit (1 ud = the values just logged), so it can be reused.
+        const food = await createFood(db, {
+          name: result.name,
+          unit: "ud",
+          caloriesReference: result.kcal,
+          caloriesPending: false,
+          servingSize: 1,
+          fat: result.fat,
+          carbs: result.carbs,
+          protein: result.protein,
+        });
+        await updateEntry(db, entry.id, { foodId: food.id, quantity: 1, unit: "ud" });
+        void requestSync();
+      } catch (error) {
+        setNotice(foodErrorMessage(error));
+      }
+    }
+  }
+
+  async function handleEdit(entry: DiaryEntry, result: EntryFormResult) {
+    await updateEntry(db, entry.id, {
+      meal: result.meal,
+      name: result.name,
+      kcal: result.kcal,
+      fat: result.fat,
+      carbs: result.carbs,
+      protein: result.protein,
+      ...result.extras,
+      quantity: entry.quantity !== null ? (result.quantity ?? entry.quantity) : null,
+      entryTime: result.time,
+    });
+    done();
+  }
+
+  async function handleDelete(entry: DiaryEntry) {
+    await deleteEntry(db, entry.id);
+    done({
+      message: `«${entryDisplayName(entry)}» borrada`,
+      undo: async () => {
+        await restoreEntry(db, entry.id);
+      },
+    });
+  }
+
+  async function handleDuplicate(entry: DiaryEntry) {
+    await addWithUndo(
+      [copyOfEntry(entry, entry.entryDate, entry.meal)],
+      `«${entryDisplayName(entry)}» duplicada`,
     );
   }
 
-  if (!allLoaded && firstError) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-        <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {firstError}
-        </p>
-        <button
-          type="button"
-          onClick={() => resources.forEach((resource) => void resource.refresh())}
-          className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
-        >
-          Reintentar
-        </button>
-      </div>
+  async function handleMove(entry: DiaryEntry, toDate: string, toMeal: Meal) {
+    // An imported entry becomes "manual" when moved (import key, It-11).
+    await moveEntry(db, entry.id, toDate, toMeal);
+    done({
+      message: `Movida a ${mealLabels[toMeal].toLowerCase()} del ${shortDateLabel(toDate, today)}`,
+      undo: async () => {
+        await updateEntry(db, entry.id, { entryDate: entry.entryDate, meal: entry.meal });
+      },
+    });
+  }
+
+  async function handleCopy(entry: DiaryEntry, toDate: string, toMeal: Meal) {
+    await addWithUndo(
+      [copyOfEntry(entry, toDate, toMeal)],
+      `Copiada a ${mealLabels[toMeal].toLowerCase()} del ${shortDateLabel(toDate, today)}`,
     );
   }
 
-  const activeHabits = habits.filter((habit) => habit.isActive);
-  const featuredMilestone = milestones.find((milestone) => milestone.isFeatured) ?? null;
-  // listSleepLogs returns newest night first.
-  const incompleteSleep = sleepLogs.find((log) => !log.isComplete) ?? null;
-  const latestCompleteSleep = sleepLogs.find((log) => log.isComplete) ?? null;
-  const latestSleepMinutes = latestCompleteSleep
-    ? estimatedSleepMinutes(latestCompleteSleep.bedtime, latestCompleteSleep.wakeTime)
-    : null;
-  const currentWeek = weeklyActivity(activityLogs, 1)[0];
-  const hasActivityThisWeek = currentWeek.sessions > 0;
-
-  if (
-    logs.length === 0 &&
-    activeHabits.length === 0 &&
-    !featuredMilestone &&
-    sleepLogs.length === 0 &&
-    activityLogs.length === 0 &&
-    todayEntries.length === 0
-  ) {
-    // Hydration always has its space on the dashboard, even on a fresh start.
-    return (
-      <div className="flex flex-1 flex-col gap-4 p-4">
-        <HydrationTracker />
-        <EmptyState
-          icon={LayoutDashboard}
-          title="Aún no hay nada que resumir"
-          description="Bebe agua desde aquí y, cuando registres tu peso, sueño, actividad o comidas, verás tu estado general de un vistazo."
-        >
-          <Link
-            href="/health"
-            className="mt-1 flex min-h-11 items-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
-          >
-            <Plus aria-hidden className="size-4" />
-            Registrar peso
-          </Link>
-        </EmptyState>
-      </div>
+  /** Copies the entries of `fromDate` (one meal, or the whole day) into the viewed date. */
+  async function handleCopyFrom(fromDate: string, meal: Meal | null) {
+    const source = (await listDayEntries(db, fromDate)).filter(
+      (entry) => meal === null || entry.meal === meal,
+    );
+    if (source.length === 0) {
+      setSheet(null);
+      setNotice(
+        `No hay registros ${meal ? `en ${mealLabels[meal].toLowerCase()} ` : ""}del ${shortDateLabel(fromDate, today)} para copiar.`,
+      );
+      return;
+    }
+    await addWithUndo(
+      source.map((entry) => copyOfEntry(entry, date, entry.meal)),
+      `${plural(source.length, "entrada copiada", "entradas copiadas")} del ${shortDateLabel(fromDate, today)}`,
     );
   }
 
-  // listWeightLogs returns newest first.
-  const latest = logs.length > 0 ? logs[0] : null;
-  const previous = logs.length > 1 ? logs[1] : null;
-  const bmi = latest ? calculateBmi(latest.weightKg, heightCm) : null;
+  async function handleSaveAsMeal(meal: Meal, name: string) {
+    const mealEntries = (entries ?? []).filter((entry) => entry.meal === meal);
+    const saved = await createSavedMeal(db, name, mealEntries.map(itemFromEntry));
+    done({
+      message: `Comida «${saved.name}» guardada`,
+      undo: async () => {
+        await deleteSavedMeal(db, saved.id);
+      },
+    });
+  }
 
-  // The "main" habit is the active one with the longest streak.
-  const mainHabit = activeHabits.reduce<{ habit: Habit; days: number } | null>((best, habit) => {
-    const days = habitDays(
-      habit,
-      habitEvents.filter((event) => event.habitTrackerId === habit.id),
+  async function handleCreateActivityType(input: ActivityTypeInput): Promise<ActivityType> {
+    const created = await createActivityType(db, userId, input);
+    void requestSync();
+    return created;
+  }
+
+  async function handleAddActivity(input: ActivityLogInput) {
+    const created = await createActivityLog(db, input);
+    void requestSync();
+    setSheet(null);
+    const loggedDate = isoDateOfTimestamp(created.performedAt);
+    setNotice(
+      loggedDate === date ? null : `Actividad registrada el ${shortDateLabel(loggedDate, today)}.`,
     );
-    return best === null || days > best.days ? { habit, days } : best;
-  }, null);
+  }
 
-  const today = todayIsoDate();
+  async function handleUpdateActivity(log: ActivityLog, input: ActivityLogInput) {
+    await updateActivityLog(db, log.id, input);
+    done();
+  }
 
-  // Diario: kcal y entradas de hoy.
-  const todayKcal = sumNutrients(todayEntries).kcal;
+  async function handleDeleteActivity(log: ActivityLog) {
+    await deleteActivityLog(db, log.id);
+    done({
+      message: "Actividad eliminada",
+      undo: async () => {
+        await restoreActivityLog(db, log.id);
+      },
+    });
+  }
+
+  async function handleUndo() {
+    if (!undo) {
+      return;
+    }
+    await undo.undo();
+    setUndo(null);
+    void requestSync();
+  }
+
+  async function handleSaveNote(note: string) {
+    await saveDayNote(db, date, note);
+    void requestSync();
+  }
+
+  const groups = entries ? groupByMeal(entries) : null;
+  const totals = sumNutrients(entries ?? []);
 
   return (
-    <div className="flex flex-1 flex-col gap-4 p-4">
-      {/* Hydration has its own interactive space at the top of the dashboard. */}
-      <HydrationTracker />
+    <div className="flex flex-1 flex-col gap-4 p-4 pb-24">
+      <WeekStrip
+        date={date}
+        today={today}
+        loggedDates={loggedDates ?? EMPTY_DATES}
+        onChange={setDate}
+      />
 
-      {latest ? (
+      {notice ? (
+        <p role="alert" className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
+          {notice}
+        </p>
+      ) : null}
+
+      {groups === null ? (
+        <p role="status" className="py-8 text-center text-sm text-muted">
+          Cargando diario…
+        </p>
+      ) : (
         <>
-          <Link
-            href="/health"
-            className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
+          <DaySummary
+            totals={totals}
+            goals={dayGoals}
+            burnedKcal={addedKcal}
+            exercisePercent={goals?.exercisePercent}
+            isDefaultGoal={storedGoals === null}
+          />
+          {mealValues.map((meal) => (
+            <MealSection
+              key={meal}
+              meal={meal}
+              entries={groups[meal]}
+              onAdd={(selected) =>
+                setSheet({ mode: "add", meal: selected, time: currentTimeHhmm() })
+              }
+              onActions={(selected) => setSheet({ mode: "meal", meal: selected })}
+              onSelect={(entry) => setSheet({ mode: "edit", entry })}
+            />
+          ))}
+          <DayActivities
+            logs={dayActivities}
+            types={allActivityTypes}
+            isFuture={date > today}
+            onAdd={() => setSheet({ mode: "activity" })}
+            onSelect={(log) => setSheet({ mode: "activityEdit", log })}
+          />
+          <section
+            aria-label="Copiar el día"
+            className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4"
           >
-            <div className="rounded-full bg-surface-raised p-3">
-              <Scale aria-hidden className="size-5 text-accent" />
-            </div>
-            <div className="flex flex-1 flex-col gap-0.5">
-              <h2 className="text-sm font-medium text-muted">Peso actual</h2>
-              <p className="text-xl font-semibold">{formatKg(latest.weightKg)}</p>
-              {bmi !== null ? (
-                <p className="text-xs text-muted">
-                  IMC {bmi.toLocaleString("es-ES")} · {bmiWhoRange(bmi)}
-                </p>
-              ) : (
-                <p className="text-xs text-muted">
-                  Configura tu altura en el perfil para ver el IMC.
-                </p>
-              )}
-              {previous ? (
-                <p className="text-xs text-muted">
-                  {formatDeltaKg(latest.weightKg - previous.weightKg)} desde el registro anterior
-                </p>
-              ) : null}
-            </div>
-            <ChevronRight aria-hidden className="size-5 text-muted" />
-          </Link>
-
-          <Link
-            href="/health"
-            className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
-          >
-            <div className="flex flex-1 flex-col gap-0.5">
-              <h2 className="text-sm font-medium text-muted">Último registro</h2>
-              <p className="text-sm font-medium">{formatDateEs(latest.recordedAt)}</p>
-              {latest.note ? <p className="text-xs text-muted">{latest.note}</p> : null}
-            </div>
-            <ChevronRight aria-hidden className="size-5 text-muted" />
-          </Link>
+            <h2 className="text-base font-semibold">Copiar el día entero</h2>
+            <CopyFrom
+              date={date}
+              what="el día"
+              onCopy={(fromDate) => handleCopyFrom(fromDate, null)}
+            />
+          </section>
         </>
+      )}
+
+      {current ? (
+        <DayNoteEditor key={date} initialNote={current.note?.note ?? ""} onSave={handleSaveNote} />
       ) : null}
 
-      {mainHabit ? (
-        <Link
-          href="/habits"
-          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
-        >
-          <div className="rounded-full bg-surface-raised p-3">
-            <Sprout aria-hidden className="size-5 text-accent" />
-          </div>
-          <div className="flex flex-1 flex-col gap-0.5">
-            <h2 className="text-sm font-medium text-muted">Hábito</h2>
-            <p className="text-sm font-medium">{mainHabit.habit.name}</p>
-            <p className="text-xs text-muted">
-              <span className="font-semibold text-accent">{mainHabit.days}</span>{" "}
-              {mainHabit.days === 1 ? "día acumulado" : "días acumulados"}
-            </p>
-          </div>
-          <ChevronRight aria-hidden className="size-5 text-muted" />
-        </Link>
+      {sheet?.mode === "add" ? (
+        <BottomSheet title={`Añadir a ${mealLabels[sheet.meal]}`} onClose={closeSheet}>
+          <AddSheet
+            date={date}
+            meal={sheet.meal}
+            defaultTime={sheet.time}
+            foods={foods}
+            recipes={recipes}
+            savedMeals={savedMeals}
+            history={history}
+            onAddEntries={handleAddEntries}
+            onQuickLog={handleQuickLog}
+            onCreateFood={handleCreateFood}
+          />
+        </BottomSheet>
       ) : null}
 
-      {featuredMilestone ? (
-        <Link
-          href="/milestones"
-          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
-        >
-          <div className="rounded-full bg-surface-raised p-3">
-            <Flag aria-hidden className="size-5 text-accent" />
-          </div>
-          <div className="flex flex-1 flex-col gap-0.5">
-            <h2 className="text-sm font-medium text-muted">Hito destacado</h2>
-            <p className="text-sm font-medium">{featuredMilestone.title}</p>
-            <p className="text-xs text-muted">
-              <span className="font-semibold text-accent">
-                {daysBetween(featuredMilestone.occurredAt, today)}
-              </span>{" "}
-              días desde entonces
-            </p>
-          </div>
-          <ChevronRight aria-hidden className="size-5 text-muted" />
-        </Link>
+      {sheet?.mode === "quick" ? (
+        <BottomSheet title="Registrar alimento" onClose={closeSheet}>
+          <EntryForm initialMeal={sheet.meal} defaultTime={sheet.time} onSubmit={handleQuickLog} />
+        </BottomSheet>
       ) : null}
 
-      {incompleteSleep ? (
-        <Link
-          href="/sleep"
-          className="flex items-center gap-3 rounded-xl border border-warning/40 bg-warning/10 p-4"
-        >
-          <div className="rounded-full bg-surface-raised p-3">
-            <MoonStar aria-hidden className="size-5 text-warning" />
-          </div>
-          <div className="flex flex-1 flex-col gap-0.5">
-            <h2 className="text-sm font-medium text-warning">Completar noche</h2>
-            <p className="text-sm font-medium">
-              Marca cómo has dormido la noche del {formatDateEs(incompleteSleep.sleepDate)}.
-            </p>
-          </div>
-          <ChevronRight aria-hidden className="size-5 text-warning" />
-        </Link>
-      ) : latestCompleteSleep ? (
-        <Link
-          href="/sleep"
-          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
-        >
-          <div className="rounded-full bg-surface-raised p-3">
-            <MoonStar aria-hidden className="size-5 text-accent" />
-          </div>
-          <div className="flex flex-1 flex-col gap-0.5">
-            <h2 className="text-sm font-medium text-muted">Último sueño</h2>
-            <p className="text-sm font-medium">
-              {latestSleepMinutes !== null
-                ? formatSleepDuration(latestSleepMinutes)
-                : "Sin duración"}
-            </p>
-            <p className="text-xs text-muted">{formatDateEs(latestCompleteSleep.sleepDate)}</p>
-          </div>
-          <ChevronRight aria-hidden className="size-5 text-muted" />
-        </Link>
+      {sheet?.mode === "edit" ? (
+        <BottomSheet title={entryDisplayName(sheet.entry)} onClose={closeSheet}>
+          <EntryForm
+            entry={sheet.entry}
+            initialMeal={sheet.entry.meal}
+            onSubmit={(result) => handleEdit(sheet.entry, result)}
+            onDelete={() => void handleDelete(sheet.entry)}
+          />
+          <EntryActions
+            entry={sheet.entry}
+            onDuplicate={() => handleDuplicate(sheet.entry)}
+            onMove={(toDate, toMeal) => handleMove(sheet.entry, toDate, toMeal)}
+            onCopy={(toDate, toMeal) => handleCopy(sheet.entry, toDate, toMeal)}
+          />
+        </BottomSheet>
       ) : null}
 
-      {hasActivityThisWeek ? (
-        <Link
-          href="/activity"
-          className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
-        >
-          <div className="rounded-full bg-surface-raised p-3">
-            <Bike aria-hidden className="size-5 text-accent" />
-          </div>
-          <div className="flex flex-1 flex-col gap-0.5">
-            <h2 className="text-sm font-medium text-muted">Actividad esta semana</h2>
-            <p className="text-sm font-medium">
-              <span className="font-semibold text-accent">{currentWeek.sessions}</span>{" "}
-              {currentWeek.sessions === 1 ? "sesión" : "sesiones"}
-            </p>
-          </div>
-          <ChevronRight aria-hidden className="size-5 text-muted" />
-        </Link>
+      {sheet?.mode === "meal" ? (
+        <BottomSheet title={`Opciones de ${mealLabels[sheet.meal]}`} onClose={closeSheet}>
+          <MealActions
+            date={date}
+            meal={sheet.meal}
+            entryCount={groups?.[sheet.meal].length ?? 0}
+            onCopyFrom={(fromDate) => handleCopyFrom(fromDate, sheet.meal)}
+            onSaveAsMeal={(name) => handleSaveAsMeal(sheet.meal, name)}
+          />
+        </BottomSheet>
       ) : null}
 
-      <Link
-        href="/diary"
-        className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4"
-      >
-        <div className="rounded-full bg-surface-raised p-3">
-          <Utensils aria-hidden className="size-5 text-accent" />
-        </div>
-        <div className="flex flex-1 flex-col gap-0.5">
-          <h2 className="text-sm font-medium text-muted">Diario de hoy</h2>
-          {todayEntries.length > 0 ? (
-            <p className="text-sm font-medium">
-              <span className="font-semibold text-accent">{formatKcalValue(todayKcal)}</span> kcal
-              <span className="text-muted">
-                {" "}
-                · {todayEntries.length} {todayEntries.length === 1 ? "entrada" : "entradas"}
-              </span>
-            </p>
-          ) : (
-            <p className="text-sm font-medium">Sin registros · Registrar comida</p>
-          )}
-        </div>
-        <ChevronRight aria-hidden className="size-5 text-muted" />
-      </Link>
+      {sheet?.mode === "activity" ? (
+        <BottomSheet title="Añadir actividad física" onClose={closeSheet}>
+          <ActivityForm
+            types={allActivityTypes.filter((type) => type.deletedAt === null)}
+            onCreateType={handleCreateActivityType}
+            defaultDate={date > today ? today : date}
+            submitLabel="Registrar"
+            submittingLabel="Registrando…"
+            onSubmit={handleAddActivity}
+            onCancel={closeSheet}
+          />
+        </BottomSheet>
+      ) : null}
 
-      <Link
-        href="/health"
-        className="flex min-h-11 items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-white active:bg-primary-strong"
-      >
-        <Plus aria-hidden className="size-4" />
-        Registrar peso
-      </Link>
+      {sheet?.mode === "activityEdit" ? (
+        <BottomSheet title="Editar actividad física" onClose={closeSheet}>
+          <ActivityForm
+            key={sheet.log.id}
+            types={allActivityTypes.filter(
+              (type) => type.deletedAt === null || type.id === sheet.log.activityTypeId,
+            )}
+            onCreateType={handleCreateActivityType}
+            initial={activityLogToFormValues(sheet.log)}
+            submitLabel="Guardar cambios"
+            submittingLabel="Guardando…"
+            onSubmit={(input) => handleUpdateActivity(sheet.log, input)}
+            onCancel={closeSheet}
+          />
+          <button
+            type="button"
+            onClick={() => void handleDeleteActivity(sheet.log)}
+            className="mt-3 min-h-11 w-full rounded-lg border border-danger/40 px-6 text-sm font-medium text-danger"
+          >
+            Eliminar actividad
+          </button>
+        </BottomSheet>
+      ) : null}
+
+      {undo ? (
+        <UndoToast
+          key={undo.message}
+          message={undo.message}
+          onUndo={() => void handleUndo()}
+          onDismiss={dismissUndo}
+        />
+      ) : null}
     </div>
   );
 }

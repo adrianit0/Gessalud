@@ -1,3 +1,4 @@
+import { GOALS_ID, type NutritionGoals, type NutritionGoalsInput } from "@/features/diary/goals";
 import { writeRecord, type LocalDb } from "@/features/diary/local-db";
 import type { DayNote, DiaryEntry, EntryChanges, NewEntryInput } from "@/features/diary/schemas";
 
@@ -151,4 +152,20 @@ export async function moveEntry(
     meal,
     ...(current?.source === "import_mfp" ? { source: "manual" as const } : {}),
   });
+}
+
+/** Saves the user's nutrition goals (one record, synced, It-12). */
+export async function saveNutritionGoals(
+  db: LocalDb,
+  input: NutritionGoalsInput,
+): Promise<NutritionGoals> {
+  const current = await db.nutritionGoals.get(GOALS_ID);
+  const goals: NutritionGoals = {
+    ...input,
+    id: GOALS_ID,
+    updatedAt: nextTimestamp(),
+    syncedAt: current?.syncedAt ?? null,
+  };
+  await writeRecord(db, "nutritionGoals", GOALS_ID, goals);
+  return goals;
 }

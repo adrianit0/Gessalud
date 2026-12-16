@@ -1,11 +1,26 @@
 import type { Meal } from "@/features/diary/schemas";
 
 /**
- * Quick add from the bottom bar "+" button: the bar asks for a form and the
- * diary opens it. The request waits here while the app navigates to the
- * diary, so it works from any page (and when the diary is already open).
+ * Quick add from the bottom bar "+" button. Water and weight open in a sheet
+ * of the bar itself; food and activity open in the diary and sleep in its
+ * page: the bar asks for the form and that page opens it. The request waits
+ * here while the app navigates, so it works from any page (and when the page
+ * is already open).
  */
-export type QuickAddKind = "food" | "activity";
+export type QuickAddKind = "food" | "activity" | "sleep";
+
+/** Everything the "+" menu offers. */
+export type QuickAddOption = QuickAddKind | "water" | "weight";
+
+/** Forms the diary opens (the rest belong to other pages). */
+export function isDiaryQuickAdd(kind: QuickAddKind | null): kind is "food" | "activity" {
+  return kind === "food" || kind === "activity";
+}
+
+/** Route of the page that opens each quick add form. */
+export function quickAddRoute(kind: QuickAddKind): string {
+  return kind === "sleep" ? "/sleep" : "/";
+}
 
 type Listener = (kind: QuickAddKind) => void;
 

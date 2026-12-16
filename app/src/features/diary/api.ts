@@ -1,5 +1,13 @@
 import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
 import type { SavedMeal, SavedMealItem } from "@/features/diary/saved-meals";
+import {
+  GOALS_ID,
+  isoWeekdays,
+  type GoalTargets,
+  type IsoWeekday,
+  type MacroMode,
+  type NutritionGoals,
+} from "@/features/diary/goals";
 import type { DayNote, DiaryEntry, EntrySource, EntryUnit, Meal } from "@/features/diary/schemas";
 
 /**
@@ -50,6 +58,18 @@ interface DiaryEntryRow {
 interface DayNoteRow {
   note_date: string;
   note: string;
+  updated_at: string;
+  synced_at: string;
+}
+
+interface NutritionGoalsRow {
+  kcal: NumericValue;
+  macro_mode: MacroMode;
+  carbs: NumericValue;
+  fat: NumericValue;
+  protein: NumericValue;
+  weekdays: Record<string, unknown> | null;
+  exercise_percent: NumericValue;
   updated_at: string;
   synced_at: string;
 }
@@ -120,6 +140,43 @@ export function toDayNote(row: DayNoteRow): DayNote {
   return {
     noteDate: row.note_date,
     note: row.note,
+    updatedAt: normalizeTimestamp(row.updated_at),
+    syncedAt: row.synced_at,
+  };
+}
+
+/** A weekday goal from the jsonb column; anything malformed is dropped. */
+function toGoalTargets(value: unknown): GoalTargets | null {
+  if (typeof value !== "object" || value === null) {
+    return null;
+  }
+  const raw = value as Record<string, unknown>;
+  const numbers = [raw.kcal, raw.carbs, raw.fat, raw.protein].map(Number);
+  if (numbers.some((number) => !Number.isFinite(number) || number < 0)) {
+    return null;
+  }
+  const [kcal, carbs, fat, protein] = numbers;
+  const macroMode: MacroMode = raw.macroMode === "grams" ? "grams" : "percent";
+  return { kcal, macroMode, carbs, fat, protein };
+}
+
+export function toNutritionGoals(row: NutritionGoalsRow): NutritionGoals {
+  const weekdays: Partial<Record<IsoWeekday, GoalTargets>> = {};
+  for (const weekday of isoWeekdays) {
+    const targets = toGoalTargets(row.weekdays?.[weekday]);
+    if (targets) {
+      weekdays[weekday] = targets;
+    }
+  }
+  return {
+    id: GOALS_ID,
+    kcal: toNumber(row.kcal) ?? 0,
+    macroMode: row.macro_mode === "grams" ? "grams" : "percent",
+    carbs: toNumber(row.carbs) ?? 0,
+    fat: toNumber(row.fat) ?? 0,
+    protein: toNumber(row.protein) ?? 0,
+    weekdays,
+    exercisePercent: toNumber(row.exercise_percent) ?? 100,
     updatedAt: normalizeTimestamp(row.updated_at),
     syncedAt: row.synced_at,
   };
@@ -201,4 +258,28 @@ export async function pushSavedMeals(meals: SavedMeal[]): Promise<void> {
     deletedAt,
   }));
   await call<null>("gessalud-saved-meals", "PUT", { items });
+}
+
+export async function pullNutritionGoals(
+  since: string | null,
+  limit: number,
+): Promise<NutritionGoals[]> {
+  const rows = await call<NutritionGoalsRow[]>(
+    "gessalud-nutrition-goals",
+    "GET",
+    undefined,
+    pageQuery(since, limit),
+  );
+  return rows.map(toNutritionGoals);
+}
+
+export async function pushNutritionGoals(records: NutritionGoals[]): Promise<void> {
+  // One record per user: the server keys it by user, so the local id stays here.
+  const items = records.map((record) => {
+    const item: Partial<NutritionGoals> = { ...record };
+    delete item.id;
+    delete item.syncedAt;
+    return item;
+  });
+  await call<null>("gessalud-nutrition-goals", "PUT", { items });
 }

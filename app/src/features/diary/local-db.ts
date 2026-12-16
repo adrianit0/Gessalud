@@ -1,6 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import type { ActivityLog, ActivityType } from "@/features/activity/api";
 import type { SavedMeal } from "@/features/diary/saved-meals";
+import type { NutritionGoals } from "@/features/diary/goals";
 import type { DayNote, DiaryEntry } from "@/features/diary/schemas";
 import type { Food } from "@/features/foods/api";
 import type { LocalRecipe, RecipeRating } from "@/features/recipes/api";
@@ -18,6 +19,7 @@ export interface SyncRecordMap {
   savedMeals: SavedMeal;
   diaryEntries: DiaryEntry;
   dayNotes: DayNote;
+  nutritionGoals: NutritionGoals;
 }
 
 /** Local tables that sync with the server. */
@@ -72,6 +74,7 @@ export interface SyncIssue {
 export class LocalDb extends Dexie {
   diaryEntries!: Table<DiaryEntry, string>;
   dayNotes!: Table<DayNote, string>;
+  nutritionGoals!: Table<NutritionGoals, string>;
   savedMeals!: Table<SavedMeal, string>;
   foods!: Table<Food, string>;
   recipes!: Table<LocalRecipe, string>;
@@ -105,6 +108,10 @@ export class LocalDb extends Dexie {
       activityLogs: "id",
       pendingUploads: "path",
       syncIssues: "[table+key]",
+    });
+    // It-12: nutrition goals (one record per user).
+    this.version(4).stores({
+      nutritionGoals: "id",
     });
   }
 }

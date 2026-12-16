@@ -42,10 +42,10 @@ function caloriesLabel(food: Food): string {
  * nutrition, search and favorites. Reads and writes the local database.
  */
 export default function FoodsPage() {
-  const { db, requestSync } = useLocalData();
+  const { db, requestSync, refresh } = useLocalData();
   const allFoods = useFoods();
-  // The header "Actualizar" button runs a sync pass.
-  useRegisterPageRefresh(requestSync);
+  // The header "Actualizar" button runs a full sync pass (upload + download).
+  useRegisterPageRefresh(refresh);
 
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
