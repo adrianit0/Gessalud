@@ -12,6 +12,8 @@ interface DaySummaryProps {
   goals: DailyGoals;
   /** True while the goals are the provisional defaults (until It-12). */
   isDefaultGoal: boolean;
+  /** kcal burned in physical activity, already added to `goals` (It-9). */
+  burnedKcal?: number;
 }
 
 const macros: { key: "carbs" | "fat" | "protein"; label: string; color: GoalBarColor }[] = [
@@ -25,7 +27,7 @@ const macros: { key: "carbs" | "fat" | "protein"; label: string; color: GoalBarC
  * one row with carbohydrates, fat and protein, each with its own color. The
  * part over the goal is striped and also stated in text.
  */
-export function DaySummary({ totals, goals, isDefaultGoal }: DaySummaryProps) {
+export function DaySummary({ totals, goals, isDefaultGoal, burnedKcal = 0 }: DaySummaryProps) {
   const kcal = barSegments(totals.kcal, goals.kcal);
   const remaining = goals.kcal - totals.kcal;
 
@@ -56,6 +58,13 @@ export function DaySummary({ totals, goals, isDefaultGoal }: DaySummaryProps) {
           )}
         </div>
         <GoalBar value={totals.kcal} goal={goals.kcal} color="kcal" size="lg" />
+        {burnedKcal > 0 ? (
+          <p className="text-xs text-muted">
+            Incluye{" "}
+            <span className="font-semibold text-protein">+{formatKcalValue(burnedKcal)}</span> kcal
+            de actividad física; los macros crecen en proporción.
+          </p>
+        ) : null}
         {isDefaultGoal ? (
           <p className="text-xs text-muted">
             Objetivo por defecto. Podrás configurar el tuyo más adelante.

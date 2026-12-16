@@ -96,8 +96,11 @@ describe("FoodForm", () => {
     await user.type(screen.getByLabelText("Nombre del alimento"), "Avena");
     await user.type(screen.getByLabelText("Tamaño de la ración (g, opcional)"), "40");
     await user.click(screen.getByRole("button", { name: "Por ración" }));
-    await user.type(screen.getByLabelText("kcal por ración"), "150");
     await user.type(screen.getByLabelText("Proteína (g)"), "5,2");
+    // The kcal were filled from the protein (21); set the label's real value.
+    expect(screen.getByLabelText("kcal por ración")).toHaveValue("21");
+    await user.clear(screen.getByLabelText("kcal por ración"));
+    await user.type(screen.getByLabelText("kcal por ración"), "150");
     // Live conversion to the other basis.
     expect(screen.getByText("Por 100 g:")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Crear" }));
@@ -115,8 +118,12 @@ describe("FoodForm", () => {
     render(<FoodForm submitLabel="Crear" submittingLabel="Creando…" onSubmit={onSubmit} />);
 
     await user.type(screen.getByLabelText("Nombre del alimento"), "Galleta");
-    await user.type(screen.getByLabelText("kcal por 100 gr"), "100");
     await user.type(screen.getByLabelText("Carbohidratos (g)"), "60");
+    // Auto-filled kcal match the macros: no warning yet.
+    expect(screen.getByLabelText("kcal por 100 gr")).toHaveValue("240");
+    expect(screen.queryByText(/no cuadran con los macros/)).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText("kcal por 100 gr"));
+    await user.type(screen.getByLabelText("kcal por 100 gr"), "100");
     expect(screen.getByText(/no cuadran con los macros/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Crear" }));
     await waitFor(() => expect(onSubmit).toHaveBeenCalled());

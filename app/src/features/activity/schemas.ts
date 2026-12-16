@@ -27,6 +27,32 @@ const optionalStars = z
     "Introduce una valoración entre 1 y 5",
   );
 
+/** Optional whole minutes (1–1440); "" → null. */
+const optionalMinutes = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = (value ?? "").trim();
+    return trimmed === "" ? null : Number(trimmed.replace(",", "."));
+  })
+  .refine(
+    (value) => value === null || (Number.isInteger(value) && value >= 1 && value <= 1440),
+    "Introduce los minutos (1 a 1440)",
+  );
+
+/** Optional kcal burned (0–10.000, decimals allowed); "" → null. */
+const optionalKcal = z
+  .string()
+  .optional()
+  .transform((value) => {
+    const trimmed = (value ?? "").trim();
+    return trimmed === "" ? null : Number(trimmed.replace(",", "."));
+  })
+  .refine(
+    (value) => value === null || (Number.isFinite(value) && value >= 0 && value <= 10000),
+    "Introduce unas kcal válidas (0 a 10.000)",
+  );
+
 export const activityLogSchema = z.object({
   activityTypeId: z.string().min(1, "Elige un tipo de actividad"),
   performedAt: z
@@ -38,12 +64,21 @@ export const activityLogSchema = z.object({
   completion: z.enum(completionValues, { message: "Elige cómo terminó la actividad" }),
   quality: optionalStars,
   note: optionalText,
+  // It-9: duration and kcal burned. How it ended and the quality never change
+  // the kcal: they are feedback only.
+  durationMinutes: optionalMinutes,
+  calories: optionalKcal,
 });
 
-export type ActivityLogInput = z.infer<typeof activityLogSchema>;
+export type ActivityLogInput = z.output<typeof activityLogSchema>;
 
 export const activityTypeSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(40, "Máximo 40 caracteres"),
+  durationMinutes: optionalMinutes,
+  calories: optionalKcal.refine(
+    (value) => value === null || Number.isInteger(value),
+    "Introduce las kcal sin decimales",
+  ),
 });
 
-export type ActivityTypeInput = z.infer<typeof activityTypeSchema>;
+export type ActivityTypeInput = z.output<typeof activityTypeSchema>;

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { fieldErrors } from "@/features/auth/schemas";
 import { FormField } from "@/components/form-field";
 import { scaleNutrients, toInputValue } from "@/features/diary/nutrition";
+import { autoKcalText } from "@/features/foods/nutrition";
 import { parseDecimal } from "@/features/foods/schemas";
 import {
   entryFormSchema,
@@ -66,6 +67,21 @@ export function EntryForm({ entry, initialMeal, defaultTime, onSubmit, onDelete 
     setFat(toInputValue(scaled.fat));
     setCarbs(toInputValue(scaled.carbs));
     setProtein(toInputValue(scaled.protein));
+  }
+
+  /**
+   * Editing a macro recalculates the kcal (4/4/9 kcal per gram of pure
+   * macronutrient). The kcal input can still be changed by hand afterwards;
+   * editing the kcal never touches the macros.
+   */
+  function handleMacroChange(key: "fat" | "carbs" | "protein", value: string) {
+    const next = { fat, carbs, protein, [key]: value };
+    const setters = { fat: setFat, carbs: setCarbs, protein: setProtein };
+    setters[key](value);
+    const auto = autoKcalText(next.fat, next.carbs, next.protein);
+    if (auto !== null) {
+      setKcal(auto);
+    }
   }
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -159,11 +175,16 @@ export function EntryForm({ entry, initialMeal, defaultTime, onSubmit, onDelete 
         <legend className="mb-1 text-sm font-medium">
           Macros (g) <span className="font-normal text-muted">· opcionales</span>
         </legend>
+        <p id="entry-macros-hint" className="col-span-3 -mt-1 text-xs text-muted">
+          Gramos de cada macronutriente, no el peso del alimento. Al cambiarlos, las kcal se
+          calculan solas (4 kcal/g carbohidratos y proteína, 9 kcal/g grasa); luego puedes
+          ajustarlas.
+        </p>
         <FormField
           id="entry-fat"
           label="Grasa"
           value={fat}
-          onChange={setFat}
+          onChange={(value) => handleMacroChange("fat", value)}
           inputMode="decimal"
           error={errors.fat}
         />
@@ -171,7 +192,7 @@ export function EntryForm({ entry, initialMeal, defaultTime, onSubmit, onDelete 
           id="entry-carbs"
           label="Carbohidratos"
           value={carbs}
-          onChange={setCarbs}
+          onChange={(value) => handleMacroChange("carbs", value)}
           inputMode="decimal"
           error={errors.carbs}
         />
@@ -179,7 +200,7 @@ export function EntryForm({ entry, initialMeal, defaultTime, onSubmit, onDelete 
           id="entry-protein"
           label="Proteína"
           value={protein}
-          onChange={setProtein}
+          onChange={(value) => handleMacroChange("protein", value)}
           inputMode="decimal"
           error={errors.protein}
         />

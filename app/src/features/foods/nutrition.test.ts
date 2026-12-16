@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { EMPTY_FOOD_NUTRITION, type Food } from "@/features/foods/api";
 import {
+  autoKcalText,
   defaultPortion,
   foodNutrientsFor,
   kcalMismatch,
@@ -142,6 +143,19 @@ describe("recipeNutrientsPerServing", () => {
       foods,
     );
     expect(perServing.complete).toBe(false);
+  });
+});
+
+describe("autoKcalText (4/4/9)", () => {
+  it("adds 4 kcal/g of carbohydrate and protein and 9 kcal/g of fat, without decimals", () => {
+    expect(autoKcalText("7", "60", "13")).toBe("355");
+    expect(autoKcalText("7,3", "", "")).toBe("66");
+    expect(autoKcalText("", "12,5", "")).toBe("50");
+  });
+
+  it("leaves the kcal alone when no macro is valid", () => {
+    expect(autoKcalText("", "", "")).toBeNull();
+    expect(autoKcalText("abc", "-1", "")).toBeNull();
   });
 });
 

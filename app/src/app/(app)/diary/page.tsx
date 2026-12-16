@@ -4,14 +4,26 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { UndoToast } from "@/components/undo-toast";
+import {
+  addActivityLog,
+  addActivityType,
+  deleteActivityLog,
+  updateActivityLog,
+  type ActivityLog,
+  type ActivityType,
+} from "@/features/activity/api";
+import { ActivityForm, activityLogToFormValues } from "@/features/activity/activity-form";
+import { burnedCalories, logsOfDay } from "@/features/activity/calories";
+import type { ActivityLogInput, ActivityTypeInput } from "@/features/activity/schemas";
 import { AddSheet } from "@/features/diary/add-sheet";
+import { DayActivities } from "@/features/diary/day-activities";
 import { CopyFrom } from "@/features/diary/copy-from";
 import { DayNoteEditor } from "@/features/diary/day-note-editor";
 import { DaySummary } from "@/features/diary/day-summary";
 import { EntryActions } from "@/features/diary/entry-actions";
 import { EntryForm, type EntryFormResult } from "@/features/diary/entry-form";
 import { copyOfEntry } from "@/features/diary/from-catalog";
-import { DEFAULT_GOALS } from "@/features/diary/goals";
+import { DEFAULT_GOALS, goalsWithExercise } from "@/features/diary/goals";
 import { useLocalData } from "@/features/diary/local-data-provider";
 import { MealActions } from "@/features/diary/meal-actions";
 import { MealSection, entryDisplayName } from "@/features/diary/meal-section";
@@ -43,8 +55,13 @@ import { WeekStrip } from "@/features/diary/week-strip";
 import { addFood, FoodApiError, type Food } from "@/features/foods/api";
 import type { FoodInput } from "@/features/foods/schemas";
 import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
-import { foodsResource, recipesResource } from "@/features/shared/resources";
-import { addDays, currentTimeHhmm, todayIsoDate } from "@/lib/dates";
+import {
+  activityLogsResource,
+  activityTypesResource,
+  foodsResource,
+  recipesResource,
+} from "@/features/shared/resources";
+import { addDays, currentTimeHhmm, isoDateOfTimestamp, todayIsoDate } from "@/lib/dates";
 
 const EMPTY_DATES: ReadonlySet<string> = new Set();
 const NO_ENTRIES: DiaryEntry[] = [];
@@ -54,6 +71,8 @@ type SheetState =
   | { mode: "add"; meal: Meal; time: string }
   | { mode: "edit"; entry: DiaryEntry }
   | { mode: "meal"; meal: Meal }
+  | { mode: "activity" }
+  | { mode: "activityEdit"; log: ActivityLog }
   | null;
 
 interface UndoState {
@@ -95,6 +114,14 @@ export default function DiaryPage() {
   const recipesRes = useResource(recipesResource);
   const catalogError =
     (!foodsRes.loaded && foodsRes.error) || (!recipesRes.loaded && recipesRes.error) || null;
+
+  // Physical activity (online, ADR-005): its kcal burned raise the day's goal.
+  const activityTypesRes = useResource(activityTypesResource);
+  const activityLogsRes = useResource(activityLogsResource);
+  const activityTypes = activityTypesRes.data ?? [];
+  const dayActivities = logsOfDay(activityLogsRes.data ?? [], date);
+  const burnedKcal = burnedCalories(dayActivities);
+  const activityUnavailable = !activityTypesRes.loaded && !activityTypesRes.isLoading;
 
   // Results carry their date: while a new day loads, the previous day's data
   // is never shown (nor used to seed the note editor).
@@ -138,7 +165,13 @@ export default function DiaryPage() {
   }, [db, weekStart, weekEnd]);
 
   // The header "Actualizar" button syncs the diary and reloads the catalog.
-  useRegisterPageRefresh(requestSync, foodsRes.refresh, recipesRes.refresh);
+  useRegisterPageRefresh(
+    requestSync,
+    foodsRes.refresh,
+    recipesRes.refresh,
+    activityTypesRes.refresh,
+    activityLogsRes.refresh,
+  );
 
   const closeSheet = useCallback(() => setSheet(null), []);
   const dismissUndo = useCallback(() => setUndo(null), []);
@@ -310,6 +343,50 @@ export default function DiaryPage() {
     });
   }
 
+  function sortedLogs(logs: ActivityLog[]): ActivityLog[] {
+    return logs.slice().sort((a, b) => b.performedAt.localeCompare(a.performedAt));
+  }
+
+  async function handleCreateActivityType(input: ActivityTypeInput): Promise<ActivityType> {
+    const created = await addActivityType(input);
+    activityTypesRes.setData(
+      [...activityTypes, created].sort((a, b) => a.name.localeCompare(b.name, "es")),
+    );
+    return created;
+  }
+
+  async function handleAddActivity(input: ActivityLogInput) {
+    const created = await addActivityLog(input);
+    activityLogsRes.setData(sortedLogs([created, ...(activityLogsRes.data ?? [])]));
+    setSheet(null);
+    const loggedDate = isoDateOfTimestamp(created.performedAt);
+    setNotice(
+      loggedDate === date ? null : `Actividad registrada el ${shortDateLabel(loggedDate, today)}.`,
+    );
+  }
+
+  async function handleUpdateActivity(log: ActivityLog, input: ActivityLogInput) {
+    const updated = await updateActivityLog(log.id, input);
+    activityLogsRes.setData(
+      sortedLogs((activityLogsRes.data ?? []).map((item) => (item.id === log.id ? updated : item))),
+    );
+    setSheet(null);
+  }
+
+  async function handleDeleteActivity(log: ActivityLog) {
+    if (!window.confirm("¿Eliminar esta actividad? Sus kcal dejarán de sumarse al objetivo.")) {
+      return;
+    }
+    try {
+      await deleteActivityLog(log.id);
+      activityLogsRes.setData((activityLogsRes.data ?? []).filter((item) => item.id !== log.id));
+      setSheet(null);
+    } catch {
+      setSheet(null);
+      setNotice("No se pudo eliminar la actividad. Comprueba tu conexión.");
+    }
+  }
+
   async function handleUndo() {
     if (!undo) {
       return;
@@ -359,7 +436,12 @@ export default function DiaryPage() {
         </p>
       ) : (
         <>
-          <DaySummary totals={totals} goals={DEFAULT_GOALS} isDefaultGoal />
+          <DaySummary
+            totals={totals}
+            goals={goalsWithExercise(DEFAULT_GOALS, burnedKcal)}
+            burnedKcal={burnedKcal}
+            isDefaultGoal
+          />
           {mealValues.map((meal) => (
             <MealSection
               key={meal}
@@ -372,6 +454,14 @@ export default function DiaryPage() {
               onSelect={(entry) => setSheet({ mode: "edit", entry })}
             />
           ))}
+          <DayActivities
+            logs={dayActivities}
+            types={activityTypes}
+            isFuture={date > today}
+            unavailable={activityUnavailable}
+            onAdd={() => setSheet({ mode: "activity" })}
+            onSelect={(log) => setSheet({ mode: "activityEdit", log })}
+          />
           <section
             aria-label="Copiar el día"
             className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4"
@@ -434,6 +524,42 @@ export default function DiaryPage() {
             onCopyFrom={(fromDate) => handleCopyFrom(fromDate, sheet.meal)}
             onSaveAsMeal={(name) => handleSaveAsMeal(sheet.meal, name)}
           />
+        </BottomSheet>
+      ) : null}
+
+      {sheet?.mode === "activity" ? (
+        <BottomSheet title="Añadir actividad física" onClose={closeSheet}>
+          <ActivityForm
+            types={activityTypes}
+            onCreateType={handleCreateActivityType}
+            defaultDate={date}
+            submitLabel="Registrar"
+            submittingLabel="Registrando…"
+            onSubmit={handleAddActivity}
+            onCancel={closeSheet}
+          />
+        </BottomSheet>
+      ) : null}
+
+      {sheet?.mode === "activityEdit" ? (
+        <BottomSheet title="Editar actividad física" onClose={closeSheet}>
+          <ActivityForm
+            key={sheet.log.id}
+            types={activityTypes}
+            onCreateType={handleCreateActivityType}
+            initial={activityLogToFormValues(sheet.log)}
+            submitLabel="Guardar cambios"
+            submittingLabel="Guardando…"
+            onSubmit={(input) => handleUpdateActivity(sheet.log, input)}
+            onCancel={closeSheet}
+          />
+          <button
+            type="button"
+            onClick={() => void handleDeleteActivity(sheet.log)}
+            className="mt-3 min-h-11 w-full rounded-lg border border-danger/40 px-6 text-sm font-medium text-danger"
+          >
+            Eliminar actividad
+          </button>
         </BottomSheet>
       ) : null}
 

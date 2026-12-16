@@ -23,6 +23,7 @@ const moreSection = [
   "/shopping",
   "/hydration",
   "/activity",
+  "/activity-types",
   "/sleep",
   "/milestones",
   "/profile",

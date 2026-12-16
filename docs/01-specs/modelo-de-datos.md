@@ -88,6 +88,8 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 
 `gessalud_saved_meals` (It-9, `script-010.sql`): comidas guardadas — `id` (UUID del dispositivo), `name`, `items jsonb` (cada ítem: `foodId?`, `recipeId?`, `name`, `quantity?`, `unit?`, `servings?` y copia de valores), `created_at`, `updated_at`, `deleted_at`, `synced_at`; función `gessalud_upsert_saved_meals(jsonb)`. Los ítems van en JSON para sincronizarse como un registro completo.
 
+Deporte (It-9, `script-011.sql`): `gessalud_activity_types` gana `duration_minutes?` y `calories?` (valores por defecto de una sesión, solo tipos propios); `gessalud_activity_logs` gana `calories?` (kcal gastadas, copia) y acota `duration_minutes` a 1–1440. El diario suma esas kcal al objetivo del día.
+
 `gessalud_foods` gana en It-8: `brand?`, `serving_size?` (en la unidad del alimento), macros por referencia (igual que `calories_reference`: por 1 ud o por 100 ml/gr) `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?` e `is_favorite`.
 
 Funciones SQL: `gessalud_upsert_diary_entries(jsonb)` y `gessalud_upsert_day_notes(jsonb)` (`security invoker`; altas, ediciones y borrados lógicos por lotes, idempotentes, con LWW por `updated_at`).

@@ -11,11 +11,14 @@ Formato: una entrada por iteración, la más reciente arriba.
 - **Añadir al diario** (botón "+" de cada comida): buscador sobre **mis alimentos, comidas guardadas y recetas** (sin tildes ni mayúsculas), pestañas **Recientes / Frecuentes / Favoritos** (calculadas en el dispositivo con los últimos 90 días), botón "+" directo en cada fila (≤ 3 toques), **selector de ración** (g/ml, 100 g/ml, unidad o la ración definida, × número) con **valores recalculados en vivo**, registro rápido y "Nuevo alimento" sin salir del panel.
 - **Comidas guardadas**: "Guardar como comida" en las opciones (···) de cada comida del diario; se añaden con un toque (cada alimento se recalcula con sus valores actuales si sigue existiendo). Página **"Mis comidas"** en "Más" para renombrar o borrar. Funcionan sin conexión (Dexie + `gessalud_saved_meals`, ítems en JSON).
 - **Recetas como alimento**: valores por ración (kcal y macros) calculados desde sus ingredientes; visibles en el recetario.
+- **Kcal automáticas desde los macros** (D9-8): en el registro rápido, la edición de entradas y "Mis alimentos", al cambiar grasa, carbohidratos o proteína las kcal se calculan solas (4/4/9 kcal por gramo de macronutriente puro); después se pueden ajustar a mano sin tocar los macros.
+- **Deporte mejorado** (D9-9..D9-11): los deportes propios tienen **duración aproximada y kcal gastadas**; el formulario de actividad añade **Duración (min)** y **Kcal gastadas** en una fila bajo la nota (se rellenan al elegir el deporte y las kcal se ajustan al cambiar la duración). Cómo terminó y la calidad no cambian las kcal. Nueva página **"Mis deportes"** (en "Más" y desde Deporte) para crear, editar y borrar tipos propios. Backend: `script-011.sql`; `gessalud-activity-types` gana `PUT`/`DELETE`.
+- **Actividad física en el Diario**: sección tras Aperitivo con **"Añadir actividad física"** (mismo formulario que Deporte, con la fecha del día abierto). Las kcal gastadas **se suman al objetivo** del día y los objetivos de **macros crecen en proporción**; el resumen indica cuántas kcal vienen de la actividad.
 - **Copiar y mover**: en cada entrada, **Duplicar** y **Mover o copiar** a otra fecha y comida; en cada comida y en el día entero, **"Copiar desde ayer"** y **"Copiar desde…"**. Todo con **Deshacer**.
-- Tests: 209 en total (Vitest) — raciones, conversiones, aviso de kcal, recetas, entradas desde el catálogo, **editar un alimento no cambia días pasados**, recientes/frecuentes, comidas guardadas (Dexie) y componentes del panel Añadir y del formulario.
+- Tests: 219 en total (Vitest) — kcal de actividad y objetivo con ejercicio, kcal automáticas 4/4/9, raciones, conversiones, aviso de kcal, recetas, entradas desde el catálogo, **editar un alimento no cambia días pasados**, recientes/frecuentes, comidas guardadas (Dexie) y componentes del panel Añadir y del formulario.
 
 ### Pendiente del propietario
-- Aplicar `script-010.sql`; desplegar `gessalud-saved-meals` y `gessalud-foods`; verificar (T9-09).
+- Aplicar `script-010.sql` y `script-011.sql`; desplegar `gessalud-saved-meals`, `gessalud-foods`, `gessalud-activity-types` y `gessalud-activity-logs`; verificar (T9-09).
 
 ## Iteración 8 — Diario nutricional, fase 1 (código 2026-12-16; pendiente aplicar/desplegar y verificar)
 

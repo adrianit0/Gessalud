@@ -36,8 +36,10 @@ describe("EntryForm", () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     render(<EntryForm initialMeal="dinner" defaultTime="21:30" onSubmit={onSubmit} />);
 
-    await userEvent.type(screen.getByLabelText("Kcal"), "650");
+    // Macros first (they fill the kcal), then the kcal adjusted by hand.
     await userEvent.type(screen.getByLabelText("Proteína"), "32,5");
+    await userEvent.clear(screen.getByLabelText("Kcal"));
+    await userEvent.type(screen.getByLabelText("Kcal"), "650");
     await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
 
     expect(onSubmit).toHaveBeenCalledWith(
@@ -49,6 +51,29 @@ describe("EntryForm", () => {
         time: "21:30",
         saveAsFood: false,
       }),
+    );
+  });
+
+  it("fills the kcal from the macros (4/4/9) and leaves the macros alone when kcal change", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<EntryForm initialMeal="lunch" onSubmit={onSubmit} />);
+
+    await userEvent.type(screen.getByLabelText("Grasa"), "10");
+    expect(screen.getByLabelText("Kcal")).toHaveValue("90");
+    await userEvent.type(screen.getByLabelText("Carbohidratos"), "50");
+    expect(screen.getByLabelText("Kcal")).toHaveValue("290");
+    await userEvent.type(screen.getByLabelText("Proteína"), "20,5");
+    expect(screen.getByLabelText("Kcal")).toHaveValue("372"); // 90 + 200 + 82
+
+    await userEvent.clear(screen.getByLabelText("Kcal"));
+    await userEvent.type(screen.getByLabelText("Kcal"), "380");
+    expect(screen.getByLabelText("Grasa")).toHaveValue("10");
+    expect(screen.getByLabelText("Carbohidratos")).toHaveValue("50");
+    expect(screen.getByLabelText("Proteína")).toHaveValue("20,5");
+
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({ kcal: 380, fat: 10, carbs: 50, protein: 20.5 }),
     );
   });
 

@@ -3,7 +3,8 @@
 import { Plus, Star } from "lucide-react";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
-import { ActivityApiError, type ActivityType } from "@/features/activity/api";
+import { ActivityApiError, type ActivityLog, type ActivityType } from "@/features/activity/api";
+import { caloriesForDuration } from "@/features/activity/calories";
 import {
   activityLogSchema,
   activityTypeSchema,
@@ -11,9 +12,11 @@ import {
   completionValues,
   todayIsoDate,
   type ActivityLogInput,
+  type ActivityTypeInput,
   type Completion,
 } from "@/features/activity/schemas";
 import { fieldErrors } from "@/features/auth/schemas";
+import { isoDateOfTimestamp } from "@/lib/dates";
 
 export interface ActivityFormValues {
   activityTypeId: string;
@@ -21,27 +24,52 @@ export interface ActivityFormValues {
   completion: "" | Completion;
   quality: string;
   note: string;
+  /** Minutes (It-9). */
+  durationMinutes: string;
+  /** kcal burned (It-9). */
+  calories: string;
 }
 
 interface ActivityFormProps {
   types: ActivityType[];
   /** Creates a custom type and returns it so the form can select it. */
-  onCreateType: (name: string) => Promise<ActivityType>;
+  onCreateType: (input: ActivityTypeInput) => Promise<ActivityType>;
   /** Initial values when editing; omit for the quick-add form. */
   initial?: ActivityFormValues;
+  /** Date for a new activity (e.g. the day open in the diary); default today. */
+  defaultDate?: string;
   submitLabel: string;
   submittingLabel: string;
   onSubmit: (input: ActivityLogInput) => Promise<void>;
   onCancel?: () => void;
 }
 
-function emptyValues(): ActivityFormValues {
+function emptyValues(date?: string): ActivityFormValues {
   return {
     activityTypeId: "",
-    performedAt: todayIsoDate(),
+    performedAt: date ?? todayIsoDate(),
     completion: "",
     quality: "0",
     note: "",
+    durationMinutes: "",
+    calories: "",
+  };
+}
+
+function toText(value: number | null): string {
+  return value === null ? "" : String(value).replace(".", ",");
+}
+
+/** Form values of a saved activity log (for editing). */
+export function activityLogToFormValues(log: ActivityLog): ActivityFormValues {
+  return {
+    activityTypeId: log.activityTypeId,
+    performedAt: isoDateOfTimestamp(log.performedAt),
+    completion: log.completion ?? "",
+    quality: log.quality?.toString() ?? "0",
+    note: log.note ?? "",
+    durationMinutes: toText(log.durationMinutes),
+    calories: toText(log.calories),
   };
 }
 
@@ -49,18 +77,21 @@ export function ActivityForm({
   types,
   onCreateType,
   initial,
+  defaultDate,
   submitLabel,
   submittingLabel,
   onSubmit,
   onCancel,
 }: ActivityFormProps) {
-  const [values, setValues] = useState<ActivityFormValues>(initial ?? emptyValues());
+  const [values, setValues] = useState<ActivityFormValues>(initial ?? emptyValues(defaultDate));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const [showNewType, setShowNewType] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
+  const [newTypeMinutes, setNewTypeMinutes] = useState("");
+  const [newTypeKcal, setNewTypeKcal] = useState("");
   const [newTypeError, setNewTypeError] = useState<string | null>(null);
   const [isCreatingType, setIsCreatingType] = useState(false);
 
@@ -69,20 +100,54 @@ export function ActivityForm({
   }
 
   const stars = Number(values.quality) || 0;
+  const selectedType = types.find((type) => type.id === values.activityTypeId);
+
+  /** Choosing a type fills its default duration and kcal (editable). */
+  function selectType(type: ActivityType | undefined, id: string) {
+    setValues((current) => ({
+      ...current,
+      activityTypeId: id,
+      ...(type && (type.durationMinutes !== null || type.calories !== null)
+        ? { durationMinutes: toText(type.durationMinutes), calories: toText(type.calories) }
+        : {}),
+    }));
+  }
+
+  /** Changing the minutes rescales the kcal from the type's default session. */
+  function changeDuration(value: string) {
+    setValues((current) => {
+      const minutes = Number(value.trim().replace(",", "."));
+      const kcal = selectedType ? caloriesForDuration(selectedType, minutes) : null;
+      return {
+        ...current,
+        durationMinutes: value,
+        ...(kcal !== null ? { calories: String(kcal) } : {}),
+      };
+    });
+  }
 
   async function handleCreateType() {
-    const parsed = activityTypeSchema.safeParse({ name: newTypeName });
+    const parsed = activityTypeSchema.safeParse({
+      name: newTypeName,
+      durationMinutes: newTypeMinutes,
+      calories: newTypeKcal,
+    });
     if (!parsed.success) {
-      setNewTypeError(fieldErrors(parsed.error).name ?? "Nombre no válido");
+      const typeErrors = fieldErrors(parsed.error);
+      setNewTypeError(
+        typeErrors.name ?? typeErrors.durationMinutes ?? typeErrors.calories ?? "Datos no válidos",
+      );
       return;
     }
     setNewTypeError(null);
     setIsCreatingType(true);
     try {
-      const created = await onCreateType(parsed.data.name);
-      set("activityTypeId", created.id);
+      const created = await onCreateType(parsed.data);
+      selectType(created, created.id);
       setShowNewType(false);
       setNewTypeName("");
+      setNewTypeMinutes("");
+      setNewTypeKcal("");
     } catch (error) {
       setNewTypeError(
         error instanceof ActivityApiError && error.isNetworkError
@@ -109,7 +174,7 @@ export function ActivityForm({
     try {
       await onSubmit(parsed.data);
       if (!initial) {
-        setValues(emptyValues());
+        setValues(emptyValues(defaultDate));
       }
     } catch (error) {
       setFormError(
@@ -131,7 +196,12 @@ export function ActivityForm({
         <select
           id="activityTypeId"
           value={values.activityTypeId}
-          onChange={(event) => set("activityTypeId", event.target.value)}
+          onChange={(event) =>
+            selectType(
+              types.find((type) => type.id === event.target.value),
+              event.target.value,
+            )
+          }
           aria-invalid={Boolean(errors.activityTypeId)}
           className="min-h-11 rounded-lg border border-border bg-surface-raised px-3 text-base text-foreground outline-none focus:border-accent aria-[invalid=true]:border-danger"
         >
@@ -158,6 +228,22 @@ export function ActivityForm({
               placeholder="Ej.: natación"
               className="min-h-11 rounded-lg border border-border bg-surface px-3 text-base text-foreground outline-none focus:border-accent"
             />
+            <div className="grid grid-cols-2 gap-2">
+              <FormField
+                id="newTypeMinutes"
+                label="Duración (min)"
+                inputMode="numeric"
+                value={newTypeMinutes}
+                onChange={setNewTypeMinutes}
+              />
+              <FormField
+                id="newTypeKcal"
+                label="Kcal gastadas"
+                inputMode="numeric"
+                value={newTypeKcal}
+                onChange={setNewTypeKcal}
+              />
+            </div>
             {newTypeError ? <p className="text-sm text-danger">{newTypeError}</p> : null}
             <div className="flex gap-2">
               <button
@@ -264,6 +350,31 @@ export function ActivityForm({
           rows={2}
           className="rounded-lg border border-border bg-surface-raised px-3 py-2 text-base text-foreground outline-none focus:border-accent"
         />
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <div className="grid grid-cols-2 gap-3">
+          <FormField
+            id="durationMinutes"
+            label="Duración (min)"
+            inputMode="numeric"
+            value={values.durationMinutes}
+            onChange={changeDuration}
+            error={errors.durationMinutes}
+          />
+          <FormField
+            id="calories"
+            label="Kcal gastadas"
+            inputMode="decimal"
+            value={values.calories}
+            onChange={(value) => set("calories", value)}
+            error={errors.calories}
+          />
+        </div>
+        <p className="text-xs text-muted">
+          Se suman al objetivo de kcal del día en el diario. Cómo terminó y la calidad no las
+          cambian.
+        </p>
       </div>
 
       {formError ? (

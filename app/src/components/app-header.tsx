@@ -15,6 +15,7 @@ const titles: Record<string, string> = {
   "/shopping": "Lista de la compra",
   "/hydration": "Hidratación",
   "/activity": "Deporte",
+  "/activity-types": "Mis deportes",
   "/sleep": "Sueño",
   "/health": "Salud",
   "/habits": "Hábitos",

@@ -6,6 +6,7 @@ import { FormField } from "@/components/form-field";
 import { fieldErrors } from "@/features/auth/schemas";
 import { FoodApiError, type Food } from "@/features/foods/api";
 import {
+  autoKcalText,
   estimatedKcal,
   formatAmount,
   kcalMismatch,
@@ -141,6 +142,25 @@ export function FoodForm({
 
   function set<K extends keyof FoodFormValues>(key: K, value: FoodFormValues[K]) {
     setValues((current) => ({ ...current, [key]: value }));
+  }
+
+  /**
+   * Nutrient inputs. Editing fat, carbohydrates or protein recalculates the
+   * kcal (4/4/9 kcal per gram of pure macronutrient, in the same basis as the
+   * values typed); saturated fat and sugar are already part of fat and
+   * carbohydrates, so they never add kcal. The kcal stay editable by hand.
+   */
+  function setNutrient(key: NutrientKey, value: string) {
+    setValues((current) => {
+      const next = { ...current, [key]: value };
+      if ((key === "fat" || key === "carbs" || key === "protein") && !current.caloriesPending) {
+        const auto = autoKcalText(next.fat, next.carbs, next.protein);
+        if (auto !== null) {
+          next.caloriesReference = auto;
+        }
+      }
+      return next;
+    });
   }
 
   const short = unitShortLabels[values.unit];
@@ -332,6 +352,11 @@ export function FoodForm({
         Se pondrá más tarde
       </label>
 
+      <p className="-mb-2 text-xs text-muted">
+        Gramos de cada macronutriente, no el peso del alimento. Al cambiar grasa, carbohidratos o
+        proteína, las kcal se calculan solas (4 kcal/g carbohidratos y proteína, 9 kcal/g grasa);
+        luego puedes ajustarlas.
+      </p>
       <div className="grid grid-cols-2 gap-3">
         {nutrientFields.map(({ key, label }) => (
           <FormField
@@ -340,7 +365,7 @@ export function FoodForm({
             label={`${label} (g)`}
             inputMode="decimal"
             value={values[key as NutrientKey]}
-            onChange={(value) => set(key as NutrientKey, value)}
+            onChange={(value) => setNutrient(key as NutrientKey, value)}
             error={errors[key]}
           />
         ))}

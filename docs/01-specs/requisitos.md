@@ -156,6 +156,8 @@
 - [ ] (It-11) Importar el mismo CSV dos veces no añade nada la segunda vez.
 
 ### M3 Deporte
+- [ ] (It-9) Mis deportes propios guardan duración aproximada y kcal gastadas, y los gestiono (crear, editar, borrar) en "Mis deportes".
+- [ ] (It-9) Al registrar una actividad (en Deporte o desde el Diario) indico duración y kcal; las kcal se suman al objetivo del día y los macros crecen en proporción; cómo terminó y la calidad no las cambian.
 - [ ] Puedo registrar actividad con tipo, duración, intensidad (1–10), fatiga y notas.
 - [ ] Veo frecuencia semanal (sesiones y minutos) de las últimas 4 semanas.
 

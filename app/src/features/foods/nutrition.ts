@@ -1,5 +1,5 @@
 import type { Food } from "@/features/foods/api";
-import type { Unit } from "@/features/foods/schemas";
+import { parseDecimal, type Unit } from "@/features/foods/schemas";
 import type { Nutrients } from "@/features/diary/schemas";
 
 /**
@@ -114,6 +114,26 @@ export function toServing(
 /** kcal implied by the macros: 4 × carbohydrates + 4 × protein + 9 × fat. */
 export function estimatedKcal(fat: number | null, carbs: number | null, protein: number | null) {
   return 4 * (carbs ?? 0) + 4 * (protein ?? 0) + 9 * (fat ?? 0);
+}
+
+function macroInput(text: string): number | null {
+  const value = parseDecimal(text);
+  return value !== null && Number.isFinite(value) && value >= 0 ? value : null;
+}
+
+/**
+ * kcal to fill in automatically when a macro input changes (It-9): 4 kcal per
+ * gram of carbohydrate or protein and 9 per gram of fat. The grams are of the
+ * pure macronutrient, not the food's weight. Returns the text for the kcal
+ * input (no decimals), or null when no macro has a valid value (then the kcal
+ * input is left as it is). The kcal input stays editable afterwards.
+ */
+export function autoKcalText(fat: string, carbs: string, protein: string): string | null {
+  const values = [macroInput(fat), macroInput(carbs), macroInput(protein)];
+  if (values.every((value) => value === null)) {
+    return null;
+  }
+  return String(Math.round(estimatedKcal(values[0], values[1], values[2])));
 }
 
 /**

@@ -1,6 +1,7 @@
 "use client";
 
-import { Bike, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Bike, ChevronRight, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
 import {
@@ -12,9 +13,13 @@ import {
   type ActivityLog,
   type ActivityType,
 } from "@/features/activity/api";
-import { ActivityForm, type ActivityFormValues } from "@/features/activity/activity-form";
+import { ActivityForm, activityLogToFormValues } from "@/features/activity/activity-form";
 import { weeklyActivity } from "@/features/activity/frequency";
-import { completionLabels, type ActivityLogInput } from "@/features/activity/schemas";
+import {
+  completionLabels,
+  type ActivityLogInput,
+  type ActivityTypeInput,
+} from "@/features/activity/schemas";
 import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
 import { activityLogsResource, activityTypesResource } from "@/features/shared/resources";
 import { formatDateEs } from "@/features/weight/stats";
@@ -22,16 +27,6 @@ import { isoDateOfTimestamp } from "@/lib/dates";
 
 function sortLogs(logs: ActivityLog[]): ActivityLog[] {
   return logs.slice().sort((a, b) => b.performedAt.localeCompare(a.performedAt));
-}
-
-function toFormValues(log: ActivityLog): ActivityFormValues {
-  return {
-    activityTypeId: log.activityTypeId,
-    performedAt: isoDateOfTimestamp(log.performedAt),
-    completion: log.completion ?? "",
-    quality: log.quality?.toString() ?? "0",
-    note: log.note ?? "",
-  };
 }
 
 export default function ActivityPage() {
@@ -50,8 +45,8 @@ export default function ActivityPage() {
     return types.find((type) => type.id === id)?.name ?? "Actividad";
   }
 
-  async function handleCreateType(name: string): Promise<ActivityType> {
-    const created = await addActivityType(name);
+  async function handleCreateType(input: ActivityTypeInput): Promise<ActivityType> {
+    const created = await addActivityType(input);
     typesRes.setData(
       [...(typesRes.data ?? []), created].sort((a, b) => a.name.localeCompare(b.name, "es")),
     );
@@ -137,6 +132,15 @@ export default function ActivityPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
+      <Link
+        href="/activity-types"
+        className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium"
+      >
+        <Bike aria-hidden className="size-4 text-accent" />
+        <span className="flex-1">Mis deportes: duración y kcal</span>
+        <ChevronRight aria-hidden className="size-4 text-muted" />
+      </Link>
+
       {editingLog ? (
         <section className="rounded-xl border border-border bg-surface p-4">
           <h2 className="text-sm font-medium text-muted">Editar actividad</h2>
@@ -145,7 +149,7 @@ export default function ActivityPage() {
               key={editingLog.id}
               types={types}
               onCreateType={handleCreateType}
-              initial={toFormValues(editingLog)}
+              initial={activityLogToFormValues(editingLog)}
               submitLabel="Guardar cambios"
               submittingLabel="Guardando…"
               onSubmit={handleUpdate}
@@ -218,6 +222,8 @@ export default function ActivityPage() {
                     <p className="text-xs text-muted">
                       {formatDateEs(isoDateOfTimestamp(log.performedAt))}
                       {log.completion ? ` · ${completionLabels[log.completion]}` : ""}
+                      {log.durationMinutes ? ` · ${log.durationMinutes} min` : ""}
+                      {log.calories !== null ? ` · ${Math.round(log.calories)} kcal` : ""}
                     </p>
                     {log.quality !== null ? (
                       <span

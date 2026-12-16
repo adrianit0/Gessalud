@@ -1,11 +1,15 @@
 import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
-import type { ActivityLogInput, Completion } from "@/features/activity/schemas";
+import type { ActivityLogInput, ActivityTypeInput, Completion } from "@/features/activity/schemas";
 
 export interface ActivityType {
   id: string;
   /** null = global (seed), otherwise the owner of a custom type. */
   userId: string | null;
   name: string;
+  /** Approximate duration of a session, in minutes (own types; It-9). */
+  durationMinutes: number | null;
+  /** kcal burned in that duration (own types; It-9). */
+  calories: number | null;
 }
 
 export interface ActivityLog {
@@ -16,6 +20,9 @@ export interface ActivityLog {
   completion: Completion | null;
   quality: number | null;
   note: string | null;
+  durationMinutes: number | null;
+  /** kcal burned (added to the diary's goal for that day; It-9). */
+  calories: number | null;
 }
 
 export class ActivityApiError extends Error {
@@ -28,10 +35,18 @@ export class ActivityApiError extends Error {
   }
 }
 
+type NumericValue = number | string | null | undefined;
+
+function optionalNumber(value: NumericValue): number | null {
+  return value === null || value === undefined ? null : Number(value);
+}
+
 interface ActivityTypeRow {
   id: string;
   user_id: string | null;
   name: string;
+  duration_minutes?: NumericValue;
+  calories?: NumericValue;
 }
 
 interface ActivityLogRow {
@@ -41,10 +56,18 @@ interface ActivityLogRow {
   completion: Completion | null;
   quality: number | null;
   note: string | null;
+  duration_minutes?: NumericValue;
+  calories?: NumericValue;
 }
 
 function toActivityType(row: ActivityTypeRow): ActivityType {
-  return { id: row.id, userId: row.user_id, name: row.name };
+  return {
+    id: row.id,
+    userId: row.user_id,
+    name: row.name,
+    durationMinutes: optionalNumber(row.duration_minutes),
+    calories: optionalNumber(row.calories),
+  };
 }
 
 function toActivityLog(row: ActivityLogRow): ActivityLog {
@@ -55,6 +78,8 @@ function toActivityLog(row: ActivityLogRow): ActivityLog {
     completion: row.completion,
     quality: row.quality,
     note: row.note,
+    durationMinutes: optionalNumber(row.duration_minutes),
+    calories: optionalNumber(row.calories),
   };
 }
 
@@ -81,8 +106,23 @@ export async function listActivityTypes(): Promise<ActivityType[]> {
 }
 
 /** Creates a custom activity type owned by the current user. */
-export async function addActivityType(name: string): Promise<ActivityType> {
-  return toActivityType(await call<ActivityTypeRow>("gessalud-activity-types", "POST", { name }));
+export async function addActivityType(input: ActivityTypeInput): Promise<ActivityType> {
+  return toActivityType(await call<ActivityTypeRow>("gessalud-activity-types", "POST", { input }));
+}
+
+/** Updates an own activity type (global ones are read-only). */
+export async function updateActivityType(
+  id: string,
+  input: ActivityTypeInput,
+): Promise<ActivityType> {
+  return toActivityType(
+    await call<ActivityTypeRow>("gessalud-activity-types", "PUT", { id, input }),
+  );
+}
+
+/** Deletes an own activity type; fails while some activity log uses it. */
+export async function deleteActivityType(id: string): Promise<void> {
+  await call<null>("gessalud-activity-types", "DELETE", { id });
 }
 
 /** Returns the user's activity logs, newest first. */
