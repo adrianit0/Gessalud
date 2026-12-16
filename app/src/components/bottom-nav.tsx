@@ -1,17 +1,19 @@
 "use client";
 
-import { Heart, LayoutDashboard, Menu, NotebookPen, Sprout } from "lucide-react";
+import { Ellipsis, LayoutDashboard, NotebookPen, Plus } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
+import { BottomSheet } from "@/components/bottom-sheet";
+import { requestQuickAdd, type QuickAddKind } from "@/features/diary/quick-add";
+import { QuickAddMenu } from "@/features/diary/quick-add-menu";
 
-// Tabs (T-10; It-8 adds Diario): Resumen, Diario, Salud, Hábitos y Más (agrupa
-// el resto de módulos). Máximo 5 ítems.
+// Tabs: Diario, Resumen and Más (groups the rest of the modules), plus the
+// "+" quick add button.
 const tabs = [
-  { href: "/", label: "Resumen", icon: LayoutDashboard },
   { href: "/diary", label: "Diario", icon: NotebookPen },
-  { href: "/health", label: "Salud", icon: Heart },
-  { href: "/habits", label: "Hábitos", icon: Sprout },
-  { href: "/more", label: "Más", icon: Menu },
+  { href: "/", label: "Resumen", icon: LayoutDashboard },
+  { href: "/more", label: "Más", icon: Ellipsis },
 ];
 
 // Routes reached from "Más" keep that tab highlighted.
@@ -26,12 +28,17 @@ const moreSection = [
   "/activity",
   "/activity-types",
   "/sleep",
+  "/health",
+  "/habits",
   "/milestones",
   "/profile",
 ];
 
 export function BottomNav() {
   const pathname = usePathname();
+  const router = useRouter();
+  const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const closeQuickAdd = useCallback(() => setIsQuickAddOpen(false), []);
 
   function isActive(href: string) {
     if (href === "/more") {
@@ -40,12 +47,21 @@ export function BottomNav() {
     return pathname === href;
   }
 
+  /** The diary opens the chosen form (on the viewed day, or today). */
+  function handleQuickAdd(kind: QuickAddKind) {
+    setIsQuickAddOpen(false);
+    requestQuickAdd(kind);
+    if (pathname !== "/diary") {
+      router.push("/diary");
+    }
+  }
+
   return (
     <nav
       aria-label="Navegación principal"
       className="sticky bottom-0 border-t border-border bg-surface pb-[env(safe-area-inset-bottom)]"
     >
-      <ul className="mx-auto flex w-full max-w-md">
+      <ul className="mx-auto flex w-full max-w-md items-center">
         {tabs.map(({ href, label, icon: Icon }) => {
           const active = isActive(href);
           return (
@@ -53,22 +69,39 @@ export function BottomNav() {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${
-                  active ? "font-semibold text-accent" : "font-medium text-muted"
+                className={`flex min-h-16 flex-col items-center justify-center gap-1 text-xs ${
+                  active ? "font-semibold text-foreground" : "font-medium text-muted"
                 }`}
               >
+                <Icon aria-hidden className="size-6" strokeWidth={active ? 2.5 : 2} />
+                {label}
                 {/* Active state uses color + weight + underline bar (RAC-04). */}
                 <span
                   aria-hidden
-                  className={`h-0.5 w-8 rounded-full ${active ? "bg-accent" : "bg-transparent"}`}
+                  className={`h-0.5 w-6 rounded-full ${active ? "bg-accent" : "bg-transparent"}`}
                 />
-                <Icon aria-hidden className="size-5" strokeWidth={active ? 2.5 : 2} />
-                {label}
               </Link>
             </li>
           );
         })}
+        <li className="flex flex-1 justify-center">
+          <button
+            type="button"
+            onClick={() => setIsQuickAddOpen(true)}
+            aria-label="Registro rápido"
+            aria-haspopup="dialog"
+            className="flex size-14 items-center justify-center rounded-full bg-primary text-foreground shadow-lg active:bg-primary-strong"
+          >
+            <Plus aria-hidden className="size-7" strokeWidth={2.5} />
+          </button>
+        </li>
       </ul>
+
+      {isQuickAddOpen ? (
+        <BottomSheet title="Registro rápido" onClose={closeQuickAdd}>
+          <QuickAddMenu onSelect={handleQuickAdd} />
+        </BottomSheet>
+      ) : null}
     </nav>
   );
 }

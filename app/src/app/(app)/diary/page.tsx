@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveQuery } from "dexie-react-hooks";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { UndoToast } from "@/components/undo-toast";
 import type { ActivityLog, ActivityType } from "@/features/activity/api";
@@ -32,6 +32,13 @@ import {
   useRecipes,
 } from "@/features/diary/local-hooks";
 import { MealActions } from "@/features/diary/meal-actions";
+import {
+  clearQuickAdd,
+  mealForTime,
+  peekQuickAdd,
+  subscribeQuickAdd,
+  type QuickAddKind,
+} from "@/features/diary/quick-add";
 import { MealSection, entryDisplayName } from "@/features/diary/meal-section";
 import { groupByMeal, sumNutrients } from "@/features/diary/nutrition";
 import {
@@ -71,6 +78,7 @@ const HISTORY_DAYS = 90;
 
 type SheetState =
   | { mode: "add"; meal: Meal; time: string }
+  | { mode: "quick"; meal: Meal; time: string }
   | { mode: "edit"; entry: DiaryEntry }
   | { mode: "meal"; meal: Meal }
   | { mode: "activity" }
@@ -89,6 +97,15 @@ function foodErrorMessage(error: unknown): string {
   return "La comida está guardada, pero no se ha podido crear el alimento.";
 }
 
+/** Sheet opened by the bottom bar "+" button (quick add). */
+function quickAddSheet(kind: QuickAddKind | null): SheetState {
+  if (kind === "food") {
+    const time = currentTimeHhmm();
+    return { mode: "quick", meal: mealForTime(time), time };
+  }
+  return kind === "activity" ? { mode: "activity" } : null;
+}
+
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
@@ -105,7 +122,8 @@ export default function DiaryPage() {
   const { db, userId, requestSync } = useLocalData();
   const [today] = useState(todayIsoDate);
   const [date, setDate] = useState(today);
-  const [sheet, setSheet] = useState<SheetState>(null);
+  // A quick add asked for before navigating here opens on mount.
+  const [sheet, setSheet] = useState<SheetState>(() => quickAddSheet(peekQuickAdd()));
   const [undo, setUndo] = useState<UndoState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -161,6 +179,16 @@ export default function DiaryPage() {
 
   // The header "Actualizar" button runs a sync pass.
   useRegisterPageRefresh(requestSync);
+
+  // Quick add from the bottom bar: the pending request is consumed here, and
+  // later requests (with the diary open) open their sheet on the viewed day.
+  useEffect(() => {
+    clearQuickAdd();
+    return subscribeQuickAdd((kind) => {
+      clearQuickAdd();
+      setSheet(quickAddSheet(kind));
+    });
+  }, []);
 
   const closeSheet = useCallback(() => setSheet(null), []);
   const dismissUndo = useCallback(() => setUndo(null), []);
@@ -455,6 +483,12 @@ export default function DiaryPage() {
         </BottomSheet>
       ) : null}
 
+      {sheet?.mode === "quick" ? (
+        <BottomSheet title="Registrar alimento" onClose={closeSheet}>
+          <EntryForm initialMeal={sheet.meal} defaultTime={sheet.time} onSubmit={handleQuickLog} />
+        </BottomSheet>
+      ) : null}
+
       {sheet?.mode === "edit" ? (
         <BottomSheet title={entryDisplayName(sheet.entry)} onClose={closeSheet}>
           <EntryForm
@@ -489,7 +523,7 @@ export default function DiaryPage() {
           <ActivityForm
             types={allActivityTypes.filter((type) => type.deletedAt === null)}
             onCreateType={handleCreateActivityType}
-            defaultDate={date}
+            defaultDate={date > today ? today : date}
             submitLabel="Registrar"
             submittingLabel="Registrando…"
             onSubmit={handleAddActivity}

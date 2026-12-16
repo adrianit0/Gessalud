@@ -1,0 +1,47 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  clearQuickAdd,
+  mealForTime,
+  peekQuickAdd,
+  requestQuickAdd,
+  subscribeQuickAdd,
+} from "@/features/diary/quick-add";
+
+afterEach(() => {
+  clearQuickAdd();
+});
+
+describe("quick add request", () => {
+  it("keeps the request until the diary clears it", () => {
+    expect(peekQuickAdd()).toBeNull();
+    requestQuickAdd("activity");
+    expect(peekQuickAdd()).toBe("activity");
+    clearQuickAdd();
+    expect(peekQuickAdd()).toBeNull();
+  });
+
+  it("notifies an open diary and stops after unsubscribing", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeQuickAdd(listener);
+    requestQuickAdd("food");
+    expect(listener).toHaveBeenCalledWith("food");
+    unsubscribe();
+    requestQuickAdd("activity");
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("mealForTime", () => {
+  it.each([
+    ["07:30", "breakfast"],
+    ["10:59", "breakfast"],
+    ["11:00", "lunch"],
+    ["14:30", "lunch"],
+    ["17:45", "afternoon_snack"],
+    ["21:15", "dinner"],
+    ["23:59", "dinner"],
+    ["01:00", "snack"],
+  ])("%s → %s", (time, meal) => {
+    expect(mealForTime(time)).toBe(meal);
+  });
+});

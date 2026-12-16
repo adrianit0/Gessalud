@@ -14,6 +14,10 @@ Formato: una entrada por iteración, la más reciente arriba.
 - **Exportar** un rango de fechas a **CSV resumen** (cabecera exacta de nutrición de MyFitnessPal, un total por fecha y comida; se puede volver a importar) y **CSV detallado** (una fila por alimento). En Android se guarda y se abre el menú de compartir (`@capacitor/filesystem` + `@capacitor/share`).
 - La importación funciona sin conexión: se escribe en el móvil y la sube la sincronización.
 - Tests: 237 en total — lector CSV, cabeceras ES/EN, equivalencia de comidas, filas omitidas, **importar dos veces no añade nada**, ejercicio, IDs deterministas, exportación con cabecera exacta y viaje de ida y vuelta.
+- **Botón "+" de registro rápido** en la barra inferior: abre una hoja con **"Registrar alimento"** (registro rápido: nombre, comida, kcal y macros) y **"Registrar ejercicio"** (el formulario de "Añadir actividad física"). Desde cualquier página lleva al Diario y abre el formulario; con el Diario abierto, usa el día que se está viendo (el ejercicio nunca en un día futuro). La comida se propone según la hora (Desayuno hasta las 11:00, Almuerzo hasta las 16:00, Merienda hasta las 20:00, Cena hasta las 24:00, Aperitivo de madrugada). Tests: 247 en total.
+
+### Cambiado
+- **Barra inferior**: Diario, Resumen, Más y el botón "+". Salud y Hábitos pasan a "Más".
 
 ### Pendiente del propietario
 - Aplicar `script-013.sql`; `npx cap sync android` (plugins nuevos) y generar la APK; verificar (T11-07).
