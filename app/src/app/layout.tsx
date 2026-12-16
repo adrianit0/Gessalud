@@ -21,8 +21,8 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  // Permanent dark theme (ADR-002): matches --color-background.
-  themeColor: "#0b1210",
+  // Permanent dark theme (ADR-002): matches --color-gradient-top.
+  themeColor: "#0b3a8c",
 };
 
 export default function RootLayout({

@@ -43,7 +43,7 @@ export function MealSection({ meal, entries, onAdd, onActions, onSelect }: MealS
   return (
     <section
       aria-labelledby={`meal-${meal}`}
-      className="flex flex-col rounded-xl border border-border bg-surface"
+      className="flex flex-col rounded-2xl border border-border bg-surface"
     >
       <div className="flex items-center gap-3 px-4 pt-3 pb-2">
         <div className="flex flex-1 flex-col">

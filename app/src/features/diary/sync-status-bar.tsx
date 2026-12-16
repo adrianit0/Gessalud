@@ -49,7 +49,7 @@ export function SyncStatusBar() {
   return (
     <div
       role="status"
-      className={`flex min-h-7 w-full items-center justify-center gap-1.5 border-b border-border bg-background px-4 text-xs ${content.tone}`}
+      className={`flex min-h-7 w-full items-center justify-center gap-1.5 bg-background/30 px-4 text-xs ${content.tone}`}
     >
       <Icon
         aria-hidden

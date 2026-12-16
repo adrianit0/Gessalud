@@ -2,24 +2,28 @@
 
 /*
  * Gessalud design tokens — ADR-002 (docs/decisions/ADR-002-identidad-visual.md).
- * Permanent dark theme with a dark-green health palette. No light mode and no
+ * Permanent dark theme with a blue palette (revised 2026-12-16): navy gradient
+ * behind the app, blue-grey cards and a blue primary. No light mode and no
  * prefers-color-scheme switching: the app is always dark. Components must use
  * these tokens only (bg-background, bg-surface, text-foreground, text-muted,
  * bg-primary, text-accent, text-danger, border-border, ...).
  */
 @theme {
-  --color-background: #0b1210;
-  --color-surface: #121b17;
-  --color-surface-raised: #18241f;
-  --color-border: #24332c;
-  --color-foreground: #e6f0eb;
-  --color-muted: #94aaa0;
-  --color-primary: #047857;
-  --color-primary-strong: #065f46;
-  --color-accent: #34d399;
+  --color-background: #070d1a;
+  --color-surface: #151c2e;
+  --color-surface-raised: #1e2740;
+  --color-border: #2a3552;
+  --color-foreground: #eef2fb;
+  --color-muted: #9aa8c4;
+  --color-primary: #2563eb;
+  --color-primary-strong: #1d4ed8;
+  --color-accent: #60a5fa;
   --color-success: #4ade80;
   --color-warning: #fbbf24;
   --color-danger: #f87171;
+  /* App background gradient: top colour, middle stop, then background. */
+  --color-gradient-top: #0b3a8c;
+  --color-gradient-mid: #0a1d45;
   /* Nutrition bars (diary, It-8): calories and macros. */
   --color-kcal: #60a5fa;
   --color-carbs: #2dd4bf;
@@ -31,10 +35,29 @@
 
 html {
   color-scheme: dark;
+  background: var(--color-background);
 }
 
 body {
-  background: var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/*
+ * App background: navy gradient fading into the base colour. Painted on a
+ * fixed layer (not background-attachment: fixed, which stutters in Android
+ * WebView) so it stays in place while the content scrolls.
+ */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    var(--color-gradient-top) 0%,
+    var(--color-gradient-mid) 30%,
+    var(--color-background) 70%
+  );
 }

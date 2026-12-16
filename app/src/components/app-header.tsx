@@ -46,7 +46,7 @@ export function AppHeader() {
   }
 
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-surface pt-[env(safe-area-inset-top)]">
+    <header className="sticky top-0 z-10 bg-gradient-top/70 pt-[env(safe-area-inset-top)] backdrop-blur-md">
       <div className="mx-auto flex min-h-14 w-full max-w-md items-center justify-between px-4">
         <h1 className="text-lg font-semibold">{title}</h1>
         <div className="flex items-center">

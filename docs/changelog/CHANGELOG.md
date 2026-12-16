@@ -2,6 +2,12 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Rediseño visual: de verde a azul (2026-12-16)
+
+### Cambiado
+- Paleta de verde a **azul** (ADR-002 revisado): primario y acento azules, tarjetas gris azulado y **fondo con degradado** azul marino. Cabecera translúcida sobre el degradado y `theme-color` azul.
+- Página «Más»: cada sección con su icono en un círculo de color.
+
 ## Iteración 13 — Objetivos calculados con límites de seguridad (código 2026-12-16; pendiente aplicar/desplegar y verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-13.md`; especificación `docs/01-specs/objetivos-calculados.md`; ADR-008. Backend: `script-015.sql` y cambio en `gessalud-nutrition-goals`.

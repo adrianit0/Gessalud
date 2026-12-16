@@ -15,7 +15,7 @@ Casos de uso principales: pérdida o control de peso, eliminación de bebidas en
 2. **Registro rápido**: introducir un dato diario debe costar menos de 30 segundos.
 3. **Minimalismo**: tarjetas de resumen, formularios simples, gráficas sencillas, sin sobrecarga visual.
 4. **Estados vacíos cuidados**: la app debe ser útil y comprensible desde el primer día sin datos.
-5. **Navegación inferior** en móvil; **tema oscuro permanente** (modo nocturno) con verde oscuro como color predominante y estética de app de salud (paleta en ADR-002).
+5. **Navegación inferior** en móvil; **tema oscuro permanente** (modo nocturno) con azul como color predominante, fondo degradado azul marino y estética de app de salud (paleta en ADR-002).
 6. **Crecimiento por módulos**: cada sección (alimentación, sueño, etc.) es un módulo independiente en `features/`.
 
 ## 3. Principios de privacidad y reglas sobre datos personales

@@ -1,7 +1,7 @@
-# ADR-002 — Identidad visual: tema oscuro permanente con verde oscuro
+# ADR-002 — Identidad visual: tema oscuro permanente con azul y fondo degradado
 
 - **Fecha**: 2026-06-12
-- **Estado**: Aceptada
+- **Estado**: Aceptada (paleta revisada el 2026-12-16: verde → azul)
 - **Decisión del propietario del producto**
 
 ## Contexto
@@ -18,15 +18,17 @@ La documentación inicial fijaba "modo claro inicialmente, modo oscuro como evol
 
 | Token | Valor | Uso | Contraste (sobre su fondo) |
 |---|---|---|---|
-| `background` | `#0B1210` | Fondo base de la app | — |
-| `surface` | `#121B17` | Tarjetas y superficies | — |
-| `surface-raised` | `#18241F` | Superficies elevadas, inputs | — |
-| `border` | `#24332C` | Bordes y separadores | — |
-| `foreground` | `#E6F0EB` | Texto principal | ≈15:1 sobre background (AA/AAA) |
-| `muted` | `#94AAA0` | Texto secundario | ≈7:1 sobre background (AA) |
-| `primary` | `#047857` | Botones y acciones principales | blanco sobre primary ≈5:1 (AA) |
-| `primary-strong` | `#065F46` | Hover/pressed del primario | — |
-| `accent` | `#34D399` | Enlaces, iconos activos, focos | ≈9:1 sobre background (AA) |
+| `background` | `#070D1A` | Fondo base (final del degradado) | — |
+| `gradient-top` | `#0B3A8C` | Arriba del degradado de fondo; también `theme-color` y cabecera (70 %) | — |
+| `gradient-mid` | `#0A1D45` | Parada intermedia del degradado (30 %) | — |
+| `surface` | `#151C2E` | Tarjetas y superficies (gris azulado) | — |
+| `surface-raised` | `#1E2740` | Superficies elevadas, inputs | — |
+| `border` | `#2A3552` | Bordes y separadores | — |
+| `foreground` | `#EEF2FB` | Texto principal | ≈15:1 sobre surface (AA/AAA) |
+| `muted` | `#9AA8C4` | Texto secundario | ≈7:1 sobre surface (AA) |
+| `primary` | `#2563EB` | Botones y acciones principales | blanco sobre primary ≈5,2:1 (AA) |
+| `primary-strong` | `#1D4ED8` | Hover/pressed del primario | — |
+| `accent` | `#60A5FA` | Enlaces, iconos activos, focos | ≈6,7:1 sobre surface (AA) |
 | `success` | `#4ADE80` | Estados positivos | AA sobre background |
 | `warning` | `#FBBF24` | Avisos | AA sobre background |
 | `danger` | `#F87171` | Errores | ≈7:1 sobre background (AA) |
@@ -41,10 +43,19 @@ Reglas de uso:
 - El color nunca es el único canal de información (RAC-04): estados acompañados de texto o icono.
 - `primary` para la acción principal de cada pantalla; `accent` para interactivos secundarios (enlaces, pestaña activa).
 - Errores de formulario: texto `danger` sobre `danger/10`.
-- `color-scheme: dark` en `<html>` y `theme-color` `#0B1210` para WebView/navegador.
+- `color-scheme: dark` en `<html>` y `theme-color` `#0B3A8C` (arriba del degradado) para WebView/navegador.
 
 ## Consecuencias
 
 - Se actualizan constitución §2, arquitectura §2, roadmap (el "modo oscuro" deja de ser funcionalidad futura) y la skill `modern-front`.
 - Las pantallas existentes (login, registro, home, guard) migran de grises provisionales a los tokens.
 - El ADR de confirmación de email previsto en T-04 pasa a numerarse **ADR-003**.
+
+## Revisión 2026-12-16 — de verde a azul
+
+Decisión del propietario con una app de nutrición como referencia visual: el verde dominaba toda la interfaz y faltaba color. Cambios:
+
+- **Azul como color predominante**: primario `#2563EB`, acento `#60A5FA`; superficies gris azulado.
+- **Fondo con degradado** vertical `gradient-top` → `gradient-mid` → `background`, pintado en una capa fija (`body::before`, no `background-attachment: fixed`, que va a tirones en el WebView de Android). La cabecera es translúcida (`gradient-top` al 70 % con desenfoque) para fundirse con él.
+- **Más color**: los iconos de la página «Más» llevan cada uno un círculo tintado con un token existente (kcal, carbs, fat, protein, success, warning, danger…); el color sigue siendo decorativo, la etiqueta de texto informa.
+- `success` sigue siendo verde: es semántico (estado positivo), no de marca.
