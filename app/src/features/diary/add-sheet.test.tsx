@@ -99,7 +99,6 @@ function renderSheet() {
       defaultTime="08:30"
       foods={[oats, yogurt]}
       recipes={[]}
-      catalogError={null}
       savedMeals={[savedMeal]}
       history={[pastEntry]}
       onAddEntries={onAddEntries}

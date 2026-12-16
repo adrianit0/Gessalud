@@ -3,17 +3,17 @@
 import { Dumbbell, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
+import type { ActivityType } from "@/features/activity/api";
 import {
-  ActivityApiError,
-  addActivityType,
+  createActivityType,
   deleteActivityType,
   updateActivityType,
-  type ActivityType,
-} from "@/features/activity/api";
+} from "@/features/activity/repository";
 import { ActivityTypeForm } from "@/features/activity/activity-type-form";
 import type { ActivityTypeInput } from "@/features/activity/schemas";
-import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
-import { activityLogsResource, activityTypesResource } from "@/features/shared/resources";
+import { useLocalData } from "@/features/diary/local-data-provider";
+import { useActivityLogs, useActivityTypes } from "@/features/diary/local-hooks";
+import { useRegisterPageRefresh } from "@/features/shared/data-cache";
 
 function byName(types: ActivityType[]): ActivityType[] {
   return types.slice().sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -33,42 +33,35 @@ function defaultsLabel(type: ActivityType): string {
 /**
  * "Mis deportes" (It-9): manage own activity types — name, approximate
  * duration and kcal burned. Predefined (global) types are read-only.
+ * Offline-first since It-10 (local database, ADR-007); deleting is a soft delete.
  */
 export default function ActivityTypesPage() {
-  const typesRes = useResource(activityTypesResource);
-  const logsRes = useResource(activityLogsResource);
-  useRegisterPageRefresh(typesRes.refresh, logsRes.refresh);
+  const { db, userId, requestSync } = useLocalData();
+  const allTypes = useActivityTypes();
+  const logs = useActivityLogs() ?? [];
+  useRegisterPageRefresh(requestSync);
 
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
-  const types = typesRes.data ?? [];
+  const types = (allTypes ?? []).filter((type) => type.deletedAt === null);
   const own = byName(types.filter((type) => type.userId !== null));
   const global = byName(types.filter((type) => type.userId === null));
 
   function usageCount(typeId: string): number {
-    return (logsRes.data ?? []).filter((log) => log.activityTypeId === typeId).length;
-  }
-
-  function upsert(saved: ActivityType) {
-    const current = typesRes.data ?? [];
-    const exists = current.some((type) => type.id === saved.id);
-    typesRes.setData(
-      byName(
-        exists ? current.map((type) => (type.id === saved.id ? saved : type)) : [...current, saved],
-      ),
-    );
+    return logs.filter((log) => log.activityTypeId === typeId).length;
   }
 
   async function handleCreate(input: ActivityTypeInput) {
-    upsert(await addActivityType(input));
+    await createActivityType(db, userId, input);
+    void requestSync();
     setShowCreate(false);
   }
 
   async function handleUpdate(type: ActivityType, input: ActivityTypeInput) {
-    upsert(await updateActivityType(type.id, input));
+    await updateActivityType(db, type.id, input);
+    void requestSync();
     setEditingId(null);
   }
 
@@ -84,42 +77,14 @@ export default function ActivityTypesPage() {
       return;
     }
     setActionError(null);
-    setBusyId(type.id);
-    try {
-      await deleteActivityType(type.id);
-      typesRes.setData((typesRes.data ?? []).filter((item) => item.id !== type.id));
-    } catch (error) {
-      setActionError(
-        error instanceof ActivityApiError && error.isNetworkError
-          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-          : `No se pudo borrar «${type.name}». Si tiene actividades registradas, no se puede borrar.`,
-      );
-    } finally {
-      setBusyId(null);
-    }
+    await deleteActivityType(db, type.id);
+    void requestSync();
   }
 
-  if (!typesRes.loaded && typesRes.isLoading) {
+  if (allTypes === undefined) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando deportes…</p>
-      </div>
-    );
-  }
-
-  if (!typesRes.loaded && typesRes.error) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-        <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {typesRes.error}
-        </p>
-        <button
-          type="button"
-          onClick={() => void typesRes.refresh()}
-          className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
-        >
-          Reintentar
-        </button>
       </div>
     );
   }
@@ -192,7 +157,6 @@ export default function ActivityTypesPage() {
                   <button
                     type="button"
                     onClick={() => void handleDelete(type)}
-                    disabled={busyId === type.id}
                     aria-label={`Borrar ${type.name}`}
                     className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-danger disabled:opacity-50"
                   >

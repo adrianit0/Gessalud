@@ -4,7 +4,7 @@ import { TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
 import { fieldErrors } from "@/features/auth/schemas";
-import { FoodApiError, type Food } from "@/features/foods/api";
+import type { Food } from "@/features/foods/api";
 import {
   autoKcalText,
   estimatedKcal,
@@ -235,9 +235,10 @@ export function FoodForm({
       await onSubmit(input);
     } catch (error) {
       setFormError(
-        error instanceof FoodApiError && error.isNetworkError
-          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-          : "No se pudo guardar el alimento. ¿Quizá ya existe ese nombre?",
+        // Saved on the device (It-10): the only expected failure is a repeated name.
+        error instanceof Error && error.name === "DuplicateNameError"
+          ? error.message
+          : "No se pudo guardar el alimento.",
       );
     } finally {
       setIsSubmitting(false);

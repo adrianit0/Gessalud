@@ -1,4 +1,5 @@
-import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
+import { pullSince, pushItems } from "@/lib/data-gateway";
+import { toIsoTimestamp } from "@/lib/dates";
 import type { FoodInput, Unit } from "@/features/foods/schemas";
 
 /**
@@ -15,11 +16,14 @@ export interface FoodNutrition {
   salt: number | null;
 }
 
-/** Defaults for the fields added in It-8/It-9 (handy for fixtures). */
+/** Defaults for the fields added after It-5 (handy for fixtures and new foods). */
 export const EMPTY_FOOD_NUTRITION: FoodNutrition & {
   brand: null;
   servingSize: null;
   isFavorite: false;
+  createdAt: string;
+  updatedAt: string;
+  syncedAt: null;
 } = {
   brand: null,
   servingSize: null,
@@ -31,8 +35,15 @@ export const EMPTY_FOOD_NUTRITION: FoodNutrition & {
   protein: null,
   salt: null,
   isFavorite: false,
+  createdAt: "1970-01-01T00:00:00.000Z",
+  updatedAt: "1970-01-01T00:00:00.000Z",
+  syncedAt: null,
 };
 
+/**
+ * A food of the catalog, as stored on the device (Dexie) and on the server.
+ * Offline-first since It-10 (ADR-007): created, edited and soft-deleted locally.
+ */
 export interface Food extends FoodNutrition {
   id: string;
   name: string;
@@ -47,8 +58,14 @@ export interface Food extends FoodNutrition {
   /** Serving size in the food's unit (e.g. 30 gr), or null. */
   servingSize: number | null;
   isFavorite: boolean;
+  createdAt: string;
+  /** Set by the device; the newest wins on conflicts. */
+  updatedAt: string;
+  /** Server cursor; null until the food has come back from the server. */
+  syncedAt: string | null;
 }
 
+/** Network/server error of the foods resource (kept for the forms' messages). */
 export class FoodApiError extends Error {
   constructor(
     message: string,
@@ -68,31 +85,33 @@ interface FoodRow {
   calories_reference: NumericValue;
   calories_pending: boolean;
   deleted_at: string | null;
-  // Columns from script-009 (undefined if the function is not redeployed yet).
-  brand?: string | null;
-  serving_size?: NumericValue;
-  fat?: NumericValue;
-  sat_fat?: NumericValue;
-  carbs?: NumericValue;
-  sugar?: NumericValue;
-  fiber?: NumericValue;
-  protein?: NumericValue;
-  salt?: NumericValue;
-  is_favorite?: boolean;
+  brand: string | null;
+  serving_size: NumericValue;
+  fat: NumericValue;
+  sat_fat: NumericValue;
+  carbs: NumericValue;
+  sugar: NumericValue;
+  fiber: NumericValue;
+  protein: NumericValue;
+  salt: NumericValue;
+  is_favorite: boolean;
+  created_at: string;
+  updated_at: string;
+  synced_at: string;
 }
 
 function optionalNumber(value: NumericValue): number | null {
   return value === null || value === undefined ? null : Number(value);
 }
 
-function toFood(row: FoodRow): Food {
+export function toFood(row: FoodRow): Food {
   return {
     id: row.id,
     name: row.name,
     unit: row.unit,
     caloriesReference: optionalNumber(row.calories_reference),
     caloriesPending: row.calories_pending,
-    deletedAt: row.deleted_at,
+    deletedAt: row.deleted_at ? toIsoTimestamp(row.deleted_at) : null,
     brand: row.brand ?? null,
     servingSize: optionalNumber(row.serving_size),
     fat: optionalNumber(row.fat),
@@ -103,18 +122,10 @@ function toFood(row: FoodRow): Food {
     protein: optionalNumber(row.protein),
     salt: optionalNumber(row.salt),
     isFavorite: row.is_favorite ?? false,
+    createdAt: toIsoTimestamp(row.created_at),
+    updatedAt: toIsoTimestamp(row.updated_at),
+    syncedAt: row.synced_at,
   };
-}
-
-async function call<T>(method: HttpMethod, body?: Record<string, unknown>): Promise<T> {
-  try {
-    return await invokeRest<T>("gessalud-foods", method, body);
-  } catch (error) {
-    if (error instanceof DataGatewayError) {
-      throw new FoodApiError(error.message, error.isNetworkError);
-    }
-    throw new FoodApiError(error instanceof Error ? error.message : "Error inesperado");
-  }
 }
 
 type CoreFields = "name" | "unit" | "caloriesReference" | "caloriesPending";
@@ -122,31 +133,19 @@ type CoreFields = "name" | "unit" | "caloriesReference" | "caloriesPending";
 /** Create payload: the core fields plus any nutrition values (quick log sends a few). */
 export type NewFoodInput = Pick<FoodInput, CoreFields> & Partial<Omit<FoodInput, CoreFields>>;
 
-/**
- * Returns every food of the user, including soft-deleted ones, by name. The
- * catalog and selectors filter out the deleted ones; recipes resolve their
- * ingredient names from the full list even after a food has been deleted.
- */
-export async function listFoods(): Promise<Food[]> {
-  const rows = await call<FoodRow[]>("GET");
-  return rows.map(toFood);
+/** Sync download: foods changed after the server cursor (incl. soft-deleted). */
+export async function pullFoods(since: string | null, limit: number): Promise<Food[]> {
+  return (await pullSince<FoodRow>("gessalud-foods", since, limit)).map(toFood);
 }
 
-export async function addFood(input: NewFoodInput): Promise<Food> {
-  return toFood(await call<FoodRow>("POST", { input }));
-}
-
-/** Updates everything except the unit, which is immutable after creation. */
-export async function updateFood(id: string, input: Omit<FoodInput, "unit">): Promise<Food> {
-  return toFood(await call<FoodRow>("PUT", { id, input }));
-}
-
-/** Marks or unmarks a food as favorite. */
-export async function setFoodFavorite(id: string, isFavorite: boolean): Promise<Food> {
-  return toFood(await call<FoodRow>("PATCH", { id, isFavorite }));
-}
-
-/** Soft-deletes a food: it disappears from the catalog but recipes keep it. */
-export async function deleteFood(id: string): Promise<Food> {
-  return toFood(await call<FoodRow>("DELETE", { id }));
+/** Sync upload: current state of the given foods (the server keeps the newest). */
+export async function pushFoods(foods: Food[]): Promise<void> {
+  await pushItems(
+    "gessalud-foods",
+    foods.map((food) => {
+      const item: Partial<Food> = { ...food };
+      delete item.syncedAt;
+      return item;
+    }),
+  );
 }

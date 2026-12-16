@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
-import { ActivityApiError, type ActivityType } from "@/features/activity/api";
+import type { ActivityType } from "@/features/activity/api";
 import { activityTypeSchema, type ActivityTypeInput } from "@/features/activity/schemas";
 import { fieldErrors } from "@/features/auth/schemas";
 
@@ -36,9 +36,9 @@ export function ActivityTypeForm({ type, submitLabel, onSubmit, onCancel }: Acti
       await onSubmit(parsed.data);
     } catch (error) {
       setFormError(
-        error instanceof ActivityApiError && error.isNetworkError
-          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-          : "No se pudo guardar. ¿Quizá ya existe un deporte con ese nombre?",
+        error instanceof Error && error.name === "DuplicateActivityTypeError"
+          ? error.message
+          : "No se pudo guardar el deporte.",
       );
     } finally {
       setIsSubmitting(false);

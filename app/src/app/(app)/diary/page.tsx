@@ -4,16 +4,16 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { UndoToast } from "@/components/undo-toast";
-import {
-  addActivityLog,
-  addActivityType,
-  deleteActivityLog,
-  updateActivityLog,
-  type ActivityLog,
-  type ActivityType,
-} from "@/features/activity/api";
+import type { ActivityLog, ActivityType } from "@/features/activity/api";
 import { ActivityForm, activityLogToFormValues } from "@/features/activity/activity-form";
 import { burnedCalories, logsOfDay } from "@/features/activity/calories";
+import {
+  createActivityLog,
+  createActivityType,
+  deleteActivityLog,
+  restoreActivityLog,
+  updateActivityLog,
+} from "@/features/activity/repository";
 import type { ActivityLogInput, ActivityTypeInput } from "@/features/activity/schemas";
 import { AddSheet } from "@/features/diary/add-sheet";
 import { DayActivities } from "@/features/diary/day-activities";
@@ -25,6 +25,12 @@ import { EntryForm, type EntryFormResult } from "@/features/diary/entry-form";
 import { copyOfEntry } from "@/features/diary/from-catalog";
 import { DEFAULT_GOALS, goalsWithExercise } from "@/features/diary/goals";
 import { useLocalData } from "@/features/diary/local-data-provider";
+import {
+  useActivityLogs,
+  useActivityTypes,
+  useFoods,
+  useRecipes,
+} from "@/features/diary/local-hooks";
 import { MealActions } from "@/features/diary/meal-actions";
 import { MealSection, entryDisplayName } from "@/features/diary/meal-section";
 import { groupByMeal, sumNutrients } from "@/features/diary/nutrition";
@@ -52,15 +58,10 @@ import {
 } from "@/features/diary/schemas";
 import { shortDateLabel, weekDates } from "@/features/diary/week";
 import { WeekStrip } from "@/features/diary/week-strip";
-import { addFood, FoodApiError, type Food } from "@/features/foods/api";
+import type { Food } from "@/features/foods/api";
+import { createFood } from "@/features/foods/repository";
 import type { FoodInput } from "@/features/foods/schemas";
-import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
-import {
-  activityLogsResource,
-  activityTypesResource,
-  foodsResource,
-  recipesResource,
-} from "@/features/shared/resources";
+import { useRegisterPageRefresh } from "@/features/shared/data-cache";
 import { addDays, currentTimeHhmm, isoDateOfTimestamp, todayIsoDate } from "@/lib/dates";
 
 const EMPTY_DATES: ReadonlySet<string> = new Set();
@@ -81,11 +82,8 @@ interface UndoState {
 }
 
 function foodErrorMessage(error: unknown): string {
-  if (error instanceof FoodApiError && error.isNetworkError) {
-    return "La comida está guardada, pero sin conexión no se ha podido crear el alimento.";
-  }
-  if (error instanceof Error && /duplicate|unique/i.test(error.message)) {
-    return "La comida está guardada, pero ya existe un alimento con ese nombre.";
+  if (error instanceof Error && error.name === "DuplicateNameError") {
+    return `La comida está guardada, pero no se creó el alimento: ${error.message}`;
   }
   return "La comida está guardada, pero no se ha podido crear el alimento.";
 }
@@ -98,30 +96,27 @@ function plural(count: number, one: string, many: string): string {
  * Nutrition diary (It-8 + It-9): one day with its 5 meals, totals and goal
  * summary; add from my foods, saved meals and recipes (Recientes, Frecuentes,
  * Favoritos) or quick log; edit, move, copy, duplicate and delete with undo;
- * copy a meal or the whole day from another date; day note. Reads the local
- * database reactively and writes local-first (ADR-007).
+ * copy a meal or the whole day from another date; day note; physical activity
+ * (It-9). Everything reads the local database reactively and writes
+ * local-first, so it works offline (ADR-007, It-10).
  */
 export default function DiaryPage() {
-  const { db, requestSync, isSyncing, syncError } = useLocalData();
+  const { db, userId, requestSync } = useLocalData();
   const [today] = useState(todayIsoDate);
   const [date, setDate] = useState(today);
   const [sheet, setSheet] = useState<SheetState>(null);
   const [undo, setUndo] = useState<UndoState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Catalog (online, ADR-005) for the "Añadir" sheet.
-  const foodsRes = useResource(foodsResource);
-  const recipesRes = useResource(recipesResource);
-  const catalogError =
-    (!foodsRes.loaded && foodsRes.error) || (!recipesRes.loaded && recipesRes.error) || null;
+  // Catalog for the "Añadir" sheet (local database, It-10).
+  const foods = useFoods();
+  const recipes = useRecipes();
 
-  // Physical activity (online, ADR-005): its kcal burned raise the day's goal.
-  const activityTypesRes = useResource(activityTypesResource);
-  const activityLogsRes = useResource(activityLogsResource);
-  const activityTypes = activityTypesRes.data ?? [];
-  const dayActivities = logsOfDay(activityLogsRes.data ?? [], date);
+  // Physical activity: its kcal burned raise the day's goal.
+  const allActivityTypes = useActivityTypes() ?? [];
+  const activityLogs = useActivityLogs() ?? [];
+  const dayActivities = logsOfDay(activityLogs, date);
   const burnedKcal = burnedCalories(dayActivities);
-  const activityUnavailable = !activityTypesRes.loaded && !activityTypesRes.isLoading;
 
   // Results carry their date: while a new day loads, the previous day's data
   // is never shown (nor used to seed the note editor).
@@ -135,7 +130,6 @@ export default function DiaryPage() {
   );
   const current = dayData?.date === date ? dayData : null;
   const entries = current?.entries;
-  const pending = useLiveQuery(() => db.syncQueue.count(), [db]) ?? 0;
   const savedMeals = useLiveQuery(() => listSavedMeals(db), [db]) ?? [];
 
   // Recientes / Frecuentes: last 90 days, only read while the sheet is open.
@@ -164,14 +158,8 @@ export default function DiaryPage() {
     return new Set(rows.filter((row) => !row.deletedAt).map((row) => row.entryDate));
   }, [db, weekStart, weekEnd]);
 
-  // The header "Actualizar" button syncs the diary and reloads the catalog.
-  useRegisterPageRefresh(
-    requestSync,
-    foodsRes.refresh,
-    recipesRes.refresh,
-    activityTypesRes.refresh,
-    activityLogsRes.refresh,
-  );
+  // The header "Actualizar" button runs a sync pass.
+  useRegisterPageRefresh(requestSync);
 
   const closeSheet = useCallback(() => setSheet(null), []);
   const dismissUndo = useCallback(() => setUndo(null), []);
@@ -207,15 +195,9 @@ export default function DiaryPage() {
     await addWithUndo(inputs, message);
   }
 
-  function appendFood(food: Food) {
-    if (foodsRes.data) {
-      foodsRes.setData([...foodsRes.data, food].sort((a, b) => a.name.localeCompare(b.name, "es")));
-    }
-  }
-
   async function handleCreateFood(input: FoodInput): Promise<Food> {
-    const food = await addFood(input);
-    appendFood(food);
+    const food = await createFood(db, input);
+    void requestSync();
     return food;
   }
 
@@ -246,7 +228,7 @@ export default function DiaryPage() {
     if (result.saveAsFood && result.name) {
       try {
         // Saved per unit (1 ud = the values just logged), so it can be reused.
-        const food = await addFood({
+        const food = await createFood(db, {
           name: result.name,
           unit: "ud",
           caloriesReference: result.kcal,
@@ -256,7 +238,6 @@ export default function DiaryPage() {
           carbs: result.carbs,
           protein: result.protein,
         });
-        appendFood(food);
         await updateEntry(db, entry.id, { foodId: food.id, quantity: 1, unit: "ud" });
         void requestSync();
       } catch (error) {
@@ -343,21 +324,15 @@ export default function DiaryPage() {
     });
   }
 
-  function sortedLogs(logs: ActivityLog[]): ActivityLog[] {
-    return logs.slice().sort((a, b) => b.performedAt.localeCompare(a.performedAt));
-  }
-
   async function handleCreateActivityType(input: ActivityTypeInput): Promise<ActivityType> {
-    const created = await addActivityType(input);
-    activityTypesRes.setData(
-      [...activityTypes, created].sort((a, b) => a.name.localeCompare(b.name, "es")),
-    );
+    const created = await createActivityType(db, userId, input);
+    void requestSync();
     return created;
   }
 
   async function handleAddActivity(input: ActivityLogInput) {
-    const created = await addActivityLog(input);
-    activityLogsRes.setData(sortedLogs([created, ...(activityLogsRes.data ?? [])]));
+    const created = await createActivityLog(db, input);
+    void requestSync();
     setSheet(null);
     const loggedDate = isoDateOfTimestamp(created.performedAt);
     setNotice(
@@ -366,25 +341,18 @@ export default function DiaryPage() {
   }
 
   async function handleUpdateActivity(log: ActivityLog, input: ActivityLogInput) {
-    const updated = await updateActivityLog(log.id, input);
-    activityLogsRes.setData(
-      sortedLogs((activityLogsRes.data ?? []).map((item) => (item.id === log.id ? updated : item))),
-    );
-    setSheet(null);
+    await updateActivityLog(db, log.id, input);
+    done();
   }
 
   async function handleDeleteActivity(log: ActivityLog) {
-    if (!window.confirm("¿Eliminar esta actividad? Sus kcal dejarán de sumarse al objetivo.")) {
-      return;
-    }
-    try {
-      await deleteActivityLog(log.id);
-      activityLogsRes.setData((activityLogsRes.data ?? []).filter((item) => item.id !== log.id));
-      setSheet(null);
-    } catch {
-      setSheet(null);
-      setNotice("No se pudo eliminar la actividad. Comprueba tu conexión.");
-    }
+    await deleteActivityLog(db, log.id);
+    done({
+      message: "Actividad eliminada",
+      undo: async () => {
+        await restoreActivityLog(db, log.id);
+      },
+    });
   }
 
   async function handleUndo() {
@@ -412,17 +380,6 @@ export default function DiaryPage() {
         loggedDates={loggedDates ?? EMPTY_DATES}
         onChange={setDate}
       />
-
-      {syncError ? (
-        <p role="alert" className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
-          No se pudo sincronizar con el servidor ({syncError}). Tus cambios están guardados en el
-          dispositivo.
-        </p>
-      ) : pending > 0 && !isSyncing ? (
-        <p className="text-center text-xs text-muted">
-          {plural(pending, "cambio pendiente", "cambios pendientes")} de subir
-        </p>
-      ) : null}
 
       {notice ? (
         <p role="alert" className="rounded-lg bg-warning/10 p-3 text-sm text-warning">
@@ -456,9 +413,8 @@ export default function DiaryPage() {
           ))}
           <DayActivities
             logs={dayActivities}
-            types={activityTypes}
+            types={allActivityTypes}
             isFuture={date > today}
-            unavailable={activityUnavailable}
             onAdd={() => setSheet({ mode: "activity" })}
             onSelect={(log) => setSheet({ mode: "activityEdit", log })}
           />
@@ -486,9 +442,8 @@ export default function DiaryPage() {
             date={date}
             meal={sheet.meal}
             defaultTime={sheet.time}
-            foods={foodsRes.data}
-            recipes={recipesRes.data}
-            catalogError={catalogError}
+            foods={foods}
+            recipes={recipes}
             savedMeals={savedMeals}
             history={history}
             onAddEntries={handleAddEntries}
@@ -530,7 +485,7 @@ export default function DiaryPage() {
       {sheet?.mode === "activity" ? (
         <BottomSheet title="Añadir actividad física" onClose={closeSheet}>
           <ActivityForm
-            types={activityTypes}
+            types={allActivityTypes.filter((type) => type.deletedAt === null)}
             onCreateType={handleCreateActivityType}
             defaultDate={date}
             submitLabel="Registrar"
@@ -545,7 +500,9 @@ export default function DiaryPage() {
         <BottomSheet title="Editar actividad física" onClose={closeSheet}>
           <ActivityForm
             key={sheet.log.id}
-            types={activityTypes}
+            types={allActivityTypes.filter(
+              (type) => type.deletedAt === null || type.id === sheet.log.activityTypeId,
+            )}
             onCreateType={handleCreateActivityType}
             initial={activityLogToFormValues(sheet.log)}
             submitLabel="Guardar cambios"

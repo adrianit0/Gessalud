@@ -31,6 +31,9 @@ function recipe(ingredients: Recipe["ingredients"]): Recipe {
     ingredients,
     steps: [],
     ratings: [],
+    updatedAt: "2026-06-14T00:00:00Z",
+    deletedAt: null,
+    syncedAt: null,
   };
 }
 

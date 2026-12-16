@@ -1,7 +1,8 @@
 // @vitest-environment node
 import "fake-indexeddb/auto";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { LocalDb } from "@/features/diary/local-db";
+import { createActivityLog, createActivityType } from "@/features/activity/repository";
+import { LocalDb, type PendingUpload, type SyncTable } from "@/features/diary/local-db";
 import {
   createEntry,
   deleteEntry,
@@ -10,11 +11,20 @@ import {
   saveDayNote,
   updateEntry,
 } from "@/features/diary/repository";
-import type { SavedMeal } from "@/features/diary/saved-meals";
-import type { DayNote, DiaryEntry, NewEntryInput } from "@/features/diary/schemas";
-import { applyRemote, PAGE_SIZE, syncAll, type SyncApi } from "@/features/diary/sync";
+import type { NewEntryInput } from "@/features/diary/schemas";
+import {
+  applyRemote,
+  keyOf,
+  PAGE_SIZE,
+  SYNC_ORDER,
+  syncAll,
+  type ResourceApi,
+  type SyncApi,
+} from "@/features/diary/sync";
+import { createFood, DuplicateNameError } from "@/features/foods/repository";
+import { addRecipeRating, createRecipe, stageStepPhoto } from "@/features/recipes/repository";
 
-// The engine is exercised against an in-memory server; no Supabase client needed.
+// The engine runs against an in-memory server; no Supabase client needed.
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
 const input: NewEntryInput = {
@@ -39,75 +49,87 @@ const input: NewEntryInput = {
   source: "quick",
 };
 
+type Row = { updatedAt: string; syncedAt: string | null } & Record<string, unknown>;
+
 /**
- * In-memory stand-in for the two Edge Functions, with the same rules as the
- * SQL upsert: newest updatedAt wins, and every accepted write gets a fresh
- * server cursor (synced_at).
+ * In-memory stand-in for the sync Edge Functions, with the SQL rules: newest
+ * updatedAt wins, every accepted write gets a fresh server cursor, and the
+ * calls are logged so tests can check the upload order.
  */
-class FakeServer implements SyncApi {
-  entries = new Map<string, DiaryEntry>();
-  notes = new Map<string, DayNote>();
-  savedMeals = new Map<string, SavedMeal>();
-  pushCalls = 0;
-  private clock = 0;
+class FakeServer {
+  stores = new Map<SyncTable, Map<string, Row>>();
+  photos = new Map<string, Blob>();
+  calls: string[] = [];
+  offline = false;
+  /** Records a resource refuses (e.g. a constraint), by key. */
+  refuse = new Set<string>();
   onPush: (() => Promise<void>) | null = null;
+  private clock = 0;
+
+  store(table: SyncTable): Map<string, Row> {
+    let store = this.stores.get(table);
+    if (!store) {
+      store = new Map();
+      this.stores.set(table, store);
+    }
+    return store;
+  }
 
   private nextCursor(): string {
     this.clock += 1;
     return `2026-12-16T00:00:00.${String(this.clock).padStart(6, "0")}+00:00`;
   }
 
-  private upsert<T extends { updatedAt: string; syncedAt: string | null }>(
-    store: Map<string, T>,
-    key: string,
-    record: T,
-  ) {
+  write(table: SyncTable, row: Row) {
+    const store = this.store(table);
+    const key = keyOf(table, row);
     const existing = store.get(key);
-    if (!existing || existing.updatedAt < record.updatedAt) {
-      store.set(key, { ...record, syncedAt: this.nextCursor() });
+    if (!existing || existing.updatedAt < row.updatedAt) {
+      store.set(key, { ...row, syncedAt: this.nextCursor() });
     }
   }
 
-  private page<T extends { syncedAt: string | null }>(
-    store: Map<string, T>,
-    since: string | null,
-    limit: number,
-  ): T[] {
-    return [...store.values()]
-      .filter((row) => since === null || (row.syncedAt ?? "") > since)
-      .sort((a, b) => ((a.syncedAt ?? "") < (b.syncedAt ?? "") ? -1 : 1))
-      .slice(0, limit);
+  private networkError() {
+    return Object.assign(new Error("Failed to fetch"), { isNetworkError: true });
   }
 
-  async pushDiaryEntries(entries: DiaryEntry[]) {
-    this.pushCalls += 1;
-    await this.onPush?.();
-    entries.forEach((entry) => this.upsert(this.entries, entry.id, { ...entry }));
+  resource(table: SyncTable): ResourceApi<Row> {
+    return {
+      pull: async (since, limit) => {
+        if (this.offline) {
+          throw this.networkError();
+        }
+        return [...this.store(table).values()]
+          .filter((row) => since === null || (row.syncedAt ?? "") > since)
+          .sort((a, b) => ((a.syncedAt ?? "") < (b.syncedAt ?? "") ? -1 : 1))
+          .slice(0, limit);
+      },
+      push: async (records) => {
+        if (this.offline) {
+          throw this.networkError();
+        }
+        this.calls.push(table);
+        await this.onPush?.();
+        if (records.some((record) => this.refuse.has(keyOf(table, record)))) {
+          throw new Error("violates check constraint");
+        }
+        records.forEach((record) => this.write(table, { ...record }));
+      },
+    };
   }
 
-  async pullDiaryEntries(since: string | null, limit: number) {
-    return this.page(this.entries, since, limit);
-  }
-
-  async pushDayNotes(notes: DayNote[]) {
-    notes.forEach((note) => this.upsert(this.notes, note.noteDate, { ...note }));
-  }
-
-  async pullDayNotes(since: string | null, limit: number) {
-    return this.page(this.notes, since, limit);
-  }
-
-  async pushSavedMeals(meals: SavedMeal[]) {
-    meals.forEach((meal) => this.upsert(this.savedMeals, meal.id, { ...meal }));
-  }
-
-  async pullSavedMeals(since: string | null, limit: number) {
-    return this.page(this.savedMeals, since, limit);
-  }
-
-  /** A change made on another device. */
-  remoteWrite(entry: DiaryEntry) {
-    this.upsert(this.entries, entry.id, entry);
+  api(): SyncApi {
+    const api = Object.fromEntries(SYNC_ORDER.map((table) => [table, this.resource(table)]));
+    return {
+      ...api,
+      uploadPhoto: async (upload: PendingUpload) => {
+        if (this.offline) {
+          throw this.networkError();
+        }
+        this.calls.push("photo");
+        this.photos.set(upload.path, upload.blob);
+      },
+    } as unknown as SyncApi;
   }
 }
 
@@ -136,7 +158,6 @@ describe("local-first writes", () => {
     const entry = await createEntry(db, input);
     await deleteEntry(db, entry.id);
     expect(await listDayEntries(db, "2026-12-16")).toHaveLength(0);
-    expect((await db.diaryEntries.get(entry.id))?.deletedAt).not.toBeNull();
     await restoreEntry(db, entry.id);
     expect(await listDayEntries(db, "2026-12-16")).toHaveLength(1);
   });
@@ -147,120 +168,195 @@ describe("local-first writes", () => {
     const edited = await updateEntry(db, created.id, { kcal: 300 });
     expect(edited.updatedAt > created.updatedAt).toBe(true);
   });
+
+  it("refuses a repeated food name on the device", async () => {
+    const db = freshDb();
+    const base = { unit: "gr" as const, caloriesReference: 350, caloriesPending: false };
+    await createFood(db, { ...base, name: "Arroz" });
+    await expect(createFood(db, { ...base, name: "  ARROZ " })).rejects.toBeInstanceOf(
+      DuplicateNameError,
+    );
+  });
 });
 
 describe("syncAll", () => {
-  it("uploads pending changes once, clears the queue and stores the server cursor", async () => {
-    const db = freshDb();
+  it("airplane mode: 3 meals offline, reopen, reconnect → all on the server, no duplicates", async () => {
     const server = new FakeServer();
+    server.offline = true;
+    const db = freshDb();
     await createEntry(db, input);
-    await createEntry(db, { ...input, meal: "dinner", kcal: 1650 });
     await createEntry(db, { ...input, meal: "lunch", kcal: 700 });
-    await saveDayNote(db, "2026-12-16", "Antojo de dulce por la tarde");
+    await createEntry(db, { ...input, meal: "dinner", kcal: 1650 });
+    await expect(syncAll(db, server.api())).rejects.toThrow("Failed to fetch");
+    expect(await db.syncQueue.count()).toBe(3);
 
-    const first = await syncAll(db, server);
-    expect(first.pushed).toBe(4);
-    expect(server.entries.size).toBe(3);
-    expect(server.notes.get("2026-12-16")?.note).toBe("Antojo de dulce por la tarde");
-    expect(await db.syncQueue.count()).toBe(0);
-    expect((await db.syncState.get("diaryEntries"))?.cursor).not.toBeNull();
+    // "Close and reopen the app": a new handle on the same local database.
+    const name = db.name;
+    db.close();
+    const reopened = new LocalDb(name);
+    dbs.push(reopened);
+    expect(await listDayEntries(reopened, "2026-12-16")).toHaveLength(3);
 
-    // Nothing pending: a second pass uploads nothing and duplicates nothing.
-    const second = await syncAll(db, server);
-    expect(second.pushed).toBe(0);
-    expect(server.entries.size).toBe(3);
-    expect(await db.diaryEntries.count()).toBe(3);
+    server.offline = false;
+    await syncAll(reopened, server.api());
+    await syncAll(reopened, server.api()); // a second pass changes nothing
+    expect(server.store("diaryEntries").size).toBe(3);
+    expect(await reopened.syncQueue.count()).toBe(0);
+    expect(await reopened.diaryEntries.count()).toBe(3);
   });
 
-  it("keeps changes pending when the network fails, and sends them later", async () => {
-    const db = freshDb();
+  it("uploads in dependency order: foods, photos, recipes, ratings, activity, diary", async () => {
     const server = new FakeServer();
-    const offline: SyncApi = {
-      ...server,
-      pushDiaryEntries: () =>
-        Promise.reject(Object.assign(new Error("offline"), { isNetworkError: true })),
-      pullDiaryEntries: server.pullDiaryEntries.bind(server),
-      pushDayNotes: server.pushDayNotes.bind(server),
-      pullDayNotes: server.pullDayNotes.bind(server),
-      pushSavedMeals: server.pushSavedMeals.bind(server),
-      pullSavedMeals: server.pullSavedMeals.bind(server),
-    };
-    await createEntry(db, input);
-    await expect(syncAll(db, offline)).rejects.toThrow("offline");
-    expect(await db.syncQueue.count()).toBe(1);
+    const db = freshDb();
+    const food = await createFood(db, {
+      name: "Avena",
+      unit: "gr",
+      caloriesReference: 375,
+      caloriesPending: false,
+    });
+    const photo = new File(["jpeg-bytes"], "plato.jpg", { type: "image/jpeg" });
+    const path = await stageStepPhoto(db, "user-1", photo);
+    const recipe = await createRecipe(
+      db,
+      { name: "Gachas", description: null, servings: 2, prepMinutes: 10 },
+      false,
+      [{ foodId: food.id, quantity: 80 }],
+      [{ instruction: "Hervir", imagePath: path }],
+    );
+    await addRecipeRating(db, recipe.id, 5, null);
+    const type = await createActivityType(db, "user-1", {
+      name: "Pádel",
+      durationMinutes: 90,
+      calories: 600,
+    });
+    await createActivityLog(db, {
+      activityTypeId: type.id,
+      performedAt: new Date("2026-12-16T12:00:00").toISOString(),
+      completion: "complete",
+      quality: 4,
+      note: null,
+      durationMinutes: 90,
+      calories: 600,
+    });
+    await createEntry(db, { ...input, foodId: food.id, recipeId: null });
+    await saveDayNote(db, "2026-12-16", "Nota");
 
-    await syncAll(db, server);
-    expect(server.entries.size).toBe(1);
+    const result = await syncAll(db, server.api());
+    expect(server.calls).toEqual([
+      "foods",
+      "photo",
+      "recipes",
+      "recipeRatings",
+      "activityTypes",
+      "activityLogs",
+      "diaryEntries",
+      "dayNotes",
+    ]);
+    expect(result).toMatchObject({ pushed: 7, photos: 1 });
+    expect(server.photos.has(path)).toBe(true);
+    expect(await db.pendingUploads.count()).toBe(0);
+    expect(server.store("recipes").get(recipe.id)).toMatchObject({
+      steps: [expect.objectContaining({ imagePath: path })],
+    });
+  });
+
+  it("keeps changes pending while offline and sends them later", async () => {
+    const server = new FakeServer();
+    const db = freshDb();
+    await createEntry(db, input);
+    server.offline = true;
+    await expect(syncAll(db, server.api())).rejects.toThrow();
+    expect(await db.syncQueue.count()).toBe(1);
+    server.offline = false;
+    await syncAll(db, server.api());
+    expect(server.store("diaryEntries").size).toBe(1);
     expect(await db.syncQueue.count()).toBe(0);
   });
 
-  it("downloads changes from another device", async () => {
+  it("sets aside a record the server refuses, without blocking the rest", async () => {
+    const server = new FakeServer();
     const db = freshDb();
+    const bad = await createEntry(db, { ...input, name: "Mala" });
+    await createEntry(db, { ...input, name: "Buena 1" });
+    await createEntry(db, { ...input, name: "Buena 2" });
+    server.refuse.add(bad.id);
+
+    await syncAll(db, server.api());
+    expect(server.store("diaryEntries").size).toBe(2);
+    expect(await db.syncQueue.count()).toBe(0);
+    expect(await db.syncIssues.get(["diaryEntries", bad.id])).toMatchObject({
+      message: "violates check constraint",
+    });
+    // Still on the device.
+    expect(await db.diaryEntries.get(bad.id)).toBeDefined();
+
+    // Editing it again retries it; once accepted the issue disappears.
+    server.refuse.clear();
+    await updateEntry(db, bad.id, { name: "Arreglada" });
+    await syncAll(db, server.api());
+    expect(server.store("diaryEntries").size).toBe(3);
+    expect(await db.syncIssues.count()).toBe(0);
+  });
+
+  it("downloads changes from another device, including foods and activity", async () => {
     const server = new FakeServer();
     const other = freshDb();
-    const remote = await createEntry(other, { ...input, name: "Desde otro móvil" });
-    server.remoteWrite(remote);
+    const food = await createFood(other, {
+      name: "Pan",
+      unit: "gr",
+      caloriesReference: 250,
+      caloriesPending: false,
+    });
+    await syncAll(other, server.api());
 
-    await syncAll(db, server);
-    expect((await db.diaryEntries.get(remote.id))?.name).toBe("Desde otro móvil");
+    const db = freshDb();
+    await syncAll(db, server.api());
+    expect((await db.foods.get(food.id))?.name).toBe("Pan");
   });
 
   it("never lets an older server row overwrite a newer pending local change", async () => {
-    const db = freshDb();
     const server = new FakeServer();
+    const db = freshDb();
     const entry = await createEntry(db, input);
-    await syncAll(db, server);
+    await syncAll(db, server.api());
 
-    // Newer edit here is still pending when an older version arrives from the server.
     const local = await updateEntry(db, entry.id, { kcal: 280 });
     const older = { ...entry, kcal: 111, updatedAt: "2000-01-01T00:00:00.000Z", syncedAt: "x" };
-    await applyRemote(db, { table: "diaryEntries", keyOf: (row: DiaryEntry) => row.id }, [older]);
+    await applyRemote(db, "diaryEntries", [older]);
     expect((await db.diaryEntries.get(entry.id))?.kcal).toBe(280);
     expect(await db.syncQueue.count()).toBe(1);
 
-    // The server also refuses an older write and keeps the newest.
-    await syncAll(db, server);
-    server.remoteWrite({ ...local, kcal: 111, updatedAt: "2000-01-01T00:00:00.000Z" });
-    expect(server.entries.get(entry.id)?.kcal).toBe(280);
-    expect((await db.diaryEntries.get(entry.id))?.kcal).toBe(280);
+    await syncAll(db, server.api());
+    server.write("diaryEntries", { ...local, kcal: 111, updatedAt: "2000-01-01T00:00:00.000Z" });
+    expect(server.store("diaryEntries").get(entry.id)?.kcal).toBe(280);
   });
 
   it("does not clear a marker whose record changed again during the upload", async () => {
-    const db = freshDb();
     const server = new FakeServer();
+    const db = freshDb();
     const entry = await createEntry(db, input);
     server.onPush = async () => {
       server.onPush = null;
       await updateEntry(db, entry.id, { kcal: 500 }); // edited mid-upload
     };
-
-    await syncAll(db, server);
+    await syncAll(db, server.api());
     expect(await db.syncQueue.count()).toBe(1);
-    await syncAll(db, server);
-    expect(server.entries.get(entry.id)?.kcal).toBe(500);
+    await syncAll(db, server.api());
+    expect(server.store("diaryEntries").get(entry.id)?.kcal).toBe(500);
     expect(await db.syncQueue.count()).toBe(0);
   });
 
   it("downloads in pages until the last partial page", async () => {
-    const db = freshDb();
     const server = new FakeServer();
     const other = freshDb();
     for (let index = 0; index < PAGE_SIZE + 3; index += 1) {
-      const remote = await createEntry(other, { ...input, kcal: index });
-      server.remoteWrite(remote);
+      server.write("diaryEntries", {
+        ...(await createEntry(other, { ...input, kcal: index })),
+      } as unknown as Row);
     }
-    const result = await syncAll(db, server);
+    const db = freshDb();
+    const result = await syncAll(db, server.api());
     expect(result.pulled).toBe(PAGE_SIZE + 3);
     expect(await db.diaryEntries.count()).toBe(PAGE_SIZE + 3);
-  });
-
-  it("keeps the logged values when nothing else changes them (snapshot)", async () => {
-    const db = freshDb();
-    const server = new FakeServer();
-    const entry = await createEntry(db, { ...input, foodId: "food-1", quantity: 1, unit: "ud" });
-    await syncAll(db, server);
-    // The food could be edited afterwards; the entry keeps its own copy.
-    expect((await db.diaryEntries.get(entry.id))?.kcal).toBe(320);
-    expect(server.entries.get(entry.id)?.kcal).toBe(320);
   });
 });

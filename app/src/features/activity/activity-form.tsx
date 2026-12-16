@@ -3,7 +3,7 @@
 import { Plus, Star } from "lucide-react";
 import { useState } from "react";
 import { FormField } from "@/components/form-field";
-import { ActivityApiError, type ActivityLog, type ActivityType } from "@/features/activity/api";
+import type { ActivityLog, ActivityType } from "@/features/activity/api";
 import { caloriesForDuration } from "@/features/activity/calories";
 import {
   activityLogSchema,
@@ -150,9 +150,9 @@ export function ActivityForm({
       setNewTypeKcal("");
     } catch (error) {
       setNewTypeError(
-        error instanceof ActivityApiError && error.isNetworkError
-          ? "No se pudo conectar. Inténtalo de nuevo."
-          : "No se pudo crear el tipo. ¿Quizá ya existe?",
+        error instanceof Error && error.name === "DuplicateActivityTypeError"
+          ? error.message
+          : "No se pudo crear el tipo.",
       );
     } finally {
       setIsCreatingType(false);
@@ -177,11 +177,7 @@ export function ActivityForm({
         setValues(emptyValues(defaultDate));
       }
     } catch (error) {
-      setFormError(
-        error instanceof ActivityApiError && error.isNetworkError
-          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-          : "No se pudo guardar el registro. Inténtalo de nuevo más tarde.",
-      );
+      setFormError(error instanceof Error ? error.message : "No se pudo guardar el registro.");
     } finally {
       setIsSubmitting(false);
     }

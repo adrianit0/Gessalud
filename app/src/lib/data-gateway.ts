@@ -54,3 +54,20 @@ export async function invokeRest<T>(
 
   return (data as { data: T }).data;
 }
+
+/**
+ * Offline-first sync resources (ADR-007): downloads the rows changed after the
+ * server cursor (`synced_at`), at most `limit`. Errors are DataGatewayError
+ * (with `isNetworkError`), which the sync engine understands.
+ */
+export function pullSince<T>(functionName: string, since: string | null, limit: number) {
+  const query: Record<string, string> = since
+    ? { since, limit: String(limit) }
+    : { limit: String(limit) };
+  return invokeRest<T[]>(functionName, "GET", undefined, query);
+}
+
+/** Offline-first sync resources: idempotent batch upsert (newest updatedAt wins). */
+export async function pushItems(functionName: string, items: unknown[]): Promise<void> {
+  await invokeRest<null>(functionName, "PUT", { items });
+}

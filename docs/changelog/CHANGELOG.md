@@ -2,6 +2,25 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 10 — Diario nutricional, fase 3: modo sin conexión (código 2026-12-16; pendiente aplicar/desplegar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-10.md`; arquitectura en ADR-007 (ampliación It-10).
+
+### Añadido
+- **Todo el dominio de nutrición y el deporte funcionan sin internet**: diario, notas, comidas guardadas, **mis alimentos**, **recetas** (con fotos), **valoraciones**, **deporte** y **mis deportes** se leen y escriben en la base local (Dexie) y se sincronizan solos.
+- **Sincronización automática**: al volver la conexión (`@capacitor/network`), al volver a la app, tras cada cambio y cada minuto mientras haya pendientes. Orden por dependencias (alimentos → fotos → recetas → valoraciones → deporte → comidas guardadas → diario → notas).
+- **Indicador** bajo la cabecera: "Sin conexión · N cambios pendientes", "Sincronizando…", "Sincronizado" o los cambios que el servidor no aceptó (se conservan en el móvil y no bloquean el resto).
+- **Fotos de recetas sin conexión**: se guardan en el móvil y se suben antes que la receta; mientras tanto se ven desde la copia local.
+- **Entrar sin red**: si el token ha caducado y no hay conexión, la app entra con el último usuario y renueva la sesión al volver la red.
+- Backend: `script-012.sql` (columnas `updated_at`/`synced_at`/`deleted_at`, triggers y funciones `gessalud_upsert_foods`/`_recipes`/`_recipe_ratings`/`_activity_types`/`_activity_logs`; sufijo `(2)` ante nombres repetidos). Funciones `gessalud-foods`, `gessalud-recipes`, `gessalud-recipe-ratings`, `gessalud-activity-types` y `gessalud-activity-logs` reescritas como recursos de sincronización (`_shared/sync-resource.ts`).
+- Tests: 223 en total — incluida la **prueba de modo avión** (3 comidas sin red, reabrir, reconectar: todo en el servidor sin duplicados), orden de subida, fotos pendientes, rechazos aislados, nombres repetidos y entrada sin red.
+
+### Cambiado
+- Recetas, tipos y registros de deporte se borran de forma lógica. Los alimentos, recetas y deporte dejan la caché online (ADR-005); el resto de módulos sigue igual. El aviso de sincronización del Diario se sustituye por el indicador global.
+
+### Pendiente del propietario
+- Aplicar `script-012.sql`; desplegar las cinco funciones; `npx cap sync android` (nuevo plugin `@capacitor/network`) y generar la APK; verificar (T10-07).
+
 ## Iteración 9 — Diario nutricional, fase 2 (código 2026-12-16; pendiente aplicar/desplegar y verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-09.md`. Backend nuevo: `script-010.sql` y la función `gessalud-saved-meals`; `gessalud-foods` redesplegada.

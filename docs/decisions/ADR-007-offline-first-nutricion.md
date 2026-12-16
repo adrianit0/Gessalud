@@ -56,3 +56,16 @@ En local, una fila descargada solo sustituye a la local si **no hay cambio pendi
 - **SQLite nativo**: más robusto ante limpiezas de almacenamiento, pero rompe el desarrollo en navegador y obliga a mantener dos implementaciones.
 - **Una función `gessalud-sync` única**: más sencilla en red, pero viola ADR-006 (una función por recurso).
 - **Cola de operaciones (log de comandos)**: más fiel al orden, pero más compleja; con LWW por registro basta para un único usuario con pocos dispositivos.
+
+## Ampliación It-10 (2026-12-16): modo sin conexión completo
+
+Decisiones detalladas en `docs/03-tasks/tareas-iteracion-10.md` (D10-1..D10-9):
+
+- **Más tablas locales**: alimentos, recetas (documento con ingredientes y pasos), valoraciones de recetas, tipos y registros de deporte (`script-012.sql`). Recetas, tipos y registros de deporte pasan a **borrado lógico**. El trigger que ponía `updated_at` en recetas se retira: ahora lo pone el dispositivo.
+- **Orden de subida** por dependencias: alimentos → fotos pendientes → recetas → valoraciones → tipos de deporte → deporte → comidas guardadas → diario → notas; luego se descarga cada recurso.
+- **Nombres repetidos** (alimentos y deportes propios creados en dos dispositivos): el servidor añade un sufijo `(2)`… en vez de rechazar.
+- **Rechazos**: un lote que falla por algo que no es la red se reintenta registro a registro; los que siguen fallando salen de la cola como *sync issues* (se conservan en el dispositivo y se reintentan si se vuelven a editar).
+- **Fotos**: se guardan en Dexie (`pendingUploads`) con su ruta definitiva de Storage y se suben antes que las recetas; se ven desde la copia local mientras tanto.
+- **Conexión**: `@capacitor/network` (eventos del navegador como respaldo). Se sincroniza al volver la red, al volver a la app, tras cada cambio y cada 60 s si hay pendientes. Sin red no se intenta.
+- **Indicador** global bajo la cabecera y **entrada sin red** con el último usuario conocido cuando el token ha caducado (`session-provider.tsx`).
+- Las funciones `gessalud-foods`, `gessalud-recipes`, `gessalud-recipe-ratings`, `gessalud-activity-types` y `gessalud-activity-logs` pasan a `GET ?since` + `PUT { items }` (helper `_shared/sync-resource.ts`); se retiran sus `POST`/`PATCH`/`DELETE`.

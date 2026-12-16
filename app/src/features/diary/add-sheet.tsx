@@ -49,10 +49,9 @@ interface AddSheetProps {
   date: string;
   meal: Meal;
   defaultTime: string;
-  /** Catalog (online, ADR-005); undefined while loading or unavailable. */
+  /** Catalog from the local database; undefined while it opens. */
   foods: Food[] | undefined;
   recipes: Recipe[] | undefined;
-  catalogError: string | null;
   savedMeals: SavedMeal[];
   /** Recent diary entries (last 90 days) for Recientes / Frecuentes. */
   history: DiaryEntry[];
@@ -122,7 +121,6 @@ export function AddSheet({
   defaultTime,
   foods,
   recipes,
-  catalogError,
   savedMeals,
   history,
   onAddEntries,
@@ -381,13 +379,6 @@ export function AddSheet({
           Nuevo alimento
         </button>
       </div>
-
-      {catalogError ? (
-        <p role="status" className="rounded-lg bg-warning/10 p-3 text-xs text-warning">
-          No se pudieron cargar tus alimentos y recetas. Puedes usar Recientes, tus comidas
-          guardadas y el registro rápido.
-        </p>
-      ) : null}
 
       {normalized ? (
         <div className="flex flex-col gap-4">

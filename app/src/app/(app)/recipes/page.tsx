@@ -3,24 +3,22 @@
 import { ChefHat, Clock, Pencil, ShoppingCart, Trash2, Users } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
-import { addFood, type Food } from "@/features/foods/api";
+import type { Food } from "@/features/foods/api";
+import { createFood } from "@/features/foods/repository";
 import {
   formatKcal,
   recipeCaloriesPerServing,
   recipeTotalCalories,
 } from "@/features/foods/calories";
 import { unitLabels, type FoodInput } from "@/features/foods/schemas";
+import type { Recipe, StepDraft } from "@/features/recipes/api";
 import {
-  addRecipe,
   addRecipeRating,
+  createRecipe,
   deleteRecipe,
-  RecipeApiError,
-  removeRecipeImage,
+  stageStepPhoto,
   updateRecipe,
-  uploadStepImage,
-  type Recipe,
-  type StepDraft,
-} from "@/features/recipes/api";
+} from "@/features/recipes/repository";
 import { averageStars } from "@/features/recipes/ratings";
 import { RecipeImage } from "@/features/recipes/recipe-image";
 import { StarsDisplay } from "@/features/recipes/recipe-stars";
@@ -34,8 +32,11 @@ import {
 import type { recipeMetaSchema } from "@/features/recipes/schemas";
 import { formatGramsValue } from "@/features/diary/nutrition";
 import { recipeNutrientsPerServing } from "@/features/foods/nutrition";
-import { useRegisterPageRefresh, useResource, useSetCache } from "@/features/shared/data-cache";
-import { foodsResource, recipesResource, shoppingItemsResource } from "@/features/shared/resources";
+import { useLocalData } from "@/features/diary/local-data-provider";
+import { useFoods, useRecipes } from "@/features/diary/local-hooks";
+import type { LocalDb } from "@/features/diary/local-db";
+import { useRegisterPageRefresh, useSetCache } from "@/features/shared/data-cache";
+import { shoppingItemsResource } from "@/features/shared/resources";
 import { sendToShopping, ShoppingApiError } from "@/features/shopping/api";
 import { itemsFromRecipe } from "@/features/shopping/schemas";
 
@@ -64,23 +65,36 @@ function coverPath(recipe: Recipe): string | null {
   return null;
 }
 
-/** Uploads any new step photos and returns the steps ready to persist. */
-async function resolveSteps(steps: StepSubmission[]): Promise<StepDraft[]> {
+/**
+ * Keeps any new step photo on the device (uploaded later by the sync, It-10)
+ * and returns the steps ready to persist.
+ */
+async function resolveSteps(
+  db: LocalDb,
+  userId: string,
+  steps: StepSubmission[],
+): Promise<StepDraft[]> {
   const drafts: StepDraft[] = [];
   for (const step of steps) {
-    const imagePath = step.file ? await uploadStepImage(step.file) : step.keepPath;
+    const imagePath = step.file ? await stageStepPhoto(db, userId, step.file) : step.keepPath;
     drafts.push({ instruction: step.instruction, imagePath });
   }
   return drafts;
 }
 
+/**
+ * Recetario (It-5; offline-first since It-10): list, create/edit with the
+ * wizard (photos kept on the device until the sync uploads them), cooking mode
+ * with rating, send to the shopping list (online). Reads the local database.
+ */
 export default function RecipesPage() {
-  const recipesRes = useResource(recipesResource);
-  const foodsRes = useResource(foodsResource);
-  useRegisterPageRefresh(recipesRes.refresh, foodsRes.refresh);
+  const { db, userId, requestSync } = useLocalData();
+  const localRecipes = useRecipes();
+  const localFoods = useFoods();
+  useRegisterPageRefresh(requestSync);
 
-  const recipes = recipesRes.data ?? [];
-  const allFoods = foodsRes.data ?? [];
+  const recipes = localRecipes ?? [];
+  const allFoods = localFoods ?? [];
   const activeFoods = allFoods
     .filter((food) => food.deletedAt === null)
     .sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -92,23 +106,12 @@ export default function RecipesPage() {
   const [editing, setEditing] = useState<Recipe | null>(null);
   const [viewing, setViewing] = useState<Recipe | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [sendingId, setSendingId] = useState<string | null>(null);
   const [sentId, setSentId] = useState<string | null>(null);
 
-  function upsert(saved: Recipe) {
-    const current = recipesRes.data ?? [];
-    const exists = current.some((recipe) => recipe.id === saved.id);
-    recipesRes.setData(
-      exists
-        ? current.map((recipe) => (recipe.id === saved.id ? saved : recipe))
-        : [saved, ...current],
-    );
-  }
-
   async function handleCreateFood(input: FoodInput): Promise<Food> {
-    const created = await addFood(input);
-    foodsRes.setData([...(foodsRes.data ?? []), created]);
+    const created = await createFood(db, input);
+    void requestSync();
     return created;
   }
 
@@ -118,9 +121,9 @@ export default function RecipesPage() {
     ingredients: { foodId: string; quantity: number }[],
     steps: StepSubmission[],
   ) {
-    const stepDrafts = await resolveSteps(steps);
-    const created = await addRecipe(meta, isDraft, ingredients, stepDrafts);
-    upsert(created);
+    const stepDrafts = await resolveSteps(db, userId, steps);
+    await createRecipe(db, meta, isDraft, ingredients, stepDrafts);
+    void requestSync();
     setShowCreate(false);
   }
 
@@ -133,16 +136,10 @@ export default function RecipesPage() {
     if (!editing) {
       return;
     }
-    const stepDrafts = await resolveSteps(steps);
-    const saved = await updateRecipe(editing.id, meta, isDraft, ingredients, stepDrafts);
-    upsert(saved);
-    // Best effort: drop step photos that are no longer referenced.
-    const keptPaths = new Set(stepDrafts.map((step) => step.imagePath).filter(Boolean));
-    for (const step of editing.steps) {
-      if (step.imagePath && !keptPaths.has(step.imagePath)) {
-        void removeRecipeImage(step.imagePath);
-      }
-    }
+    const stepDrafts = await resolveSteps(db, userId, steps);
+    // Photos no longer used are discarded by the repository.
+    await updateRecipe(db, editing.id, meta, isDraft, ingredients, stepDrafts);
+    void requestSync();
     setEditing(null);
   }
 
@@ -155,14 +152,13 @@ export default function RecipesPage() {
     setSentId(null);
     setSendingId(recipe.id);
     try {
-      // The function returns the full active list; cache it so /shopping shows
-      // it without a refetch (ADR-005).
+      // The shopping list stays online (ADR-005): cache the returned list.
       setCache(shoppingItemsResource, await sendToShopping(items));
       setSentId(recipe.id);
     } catch (error) {
       setActionError(
         error instanceof ShoppingApiError && error.isNetworkError
-          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
+          ? "La lista de la compra necesita conexión. Inténtalo de nuevo cuando la tengas."
           : "No se pudo enviar a la compra. Inténtalo de nuevo más tarde.",
       );
     } finally {
@@ -171,9 +167,8 @@ export default function RecipesPage() {
   }
 
   async function handleRate(recipe: Recipe, stars: number, note: string | null) {
-    const rating = await addRecipeRating(recipe.id, stars, note);
-    const updated = { ...recipe, ratings: [rating, ...recipe.ratings] };
-    upsert(updated);
+    await addRecipeRating(db, recipe.id, stars, note);
+    void requestSync();
     setViewing(null);
   }
 
@@ -182,50 +177,17 @@ export default function RecipesPage() {
       return;
     }
     setActionError(null);
-    setDeletingId(recipe.id);
-    try {
-      await deleteRecipe(recipe);
-      recipesRes.setData((recipesRes.data ?? []).filter((item) => item.id !== recipe.id));
-      if (editing?.id === recipe.id) {
-        setEditing(null);
-      }
-    } catch (error) {
-      setActionError(
-        error instanceof RecipeApiError && error.isNetworkError
-          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-          : "No se pudo eliminar la receta. Inténtalo de nuevo más tarde.",
-      );
-    } finally {
-      setDeletingId(null);
+    await deleteRecipe(db, recipe.id);
+    void requestSync();
+    if (editing?.id === recipe.id) {
+      setEditing(null);
     }
   }
 
-  const bothLoaded = recipesRes.loaded && foodsRes.loaded;
-
-  if (!bothLoaded && (recipesRes.isLoading || foodsRes.isLoading)) {
+  if (localRecipes === undefined || localFoods === undefined) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando recetas…</p>
-      </div>
-    );
-  }
-
-  if (!bothLoaded && (recipesRes.error || foodsRes.error)) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-        <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {recipesRes.error ?? foodsRes.error}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            void recipesRes.refresh();
-            void foodsRes.refresh();
-          }}
-          className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
-        >
-          Reintentar
-        </button>
       </div>
     );
   }
@@ -397,7 +359,6 @@ export default function RecipesPage() {
                     <button
                       type="button"
                       onClick={() => handleDelete(recipe)}
-                      disabled={deletingId === recipe.id}
                       aria-label={`Eliminar ${recipe.name}`}
                       className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-danger disabled:opacity-50"
                     >

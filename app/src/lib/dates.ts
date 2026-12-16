@@ -36,3 +36,8 @@ export function currentTimeHhmm(now: Date = new Date()): string {
   const minutes = String(now.getMinutes()).padStart(2, "0");
   return `${hours}:${minutes}`;
 }
+
+/** Server timestamps → the device's ISO format, so `updatedAt` values compare as strings. */
+export function toIsoTimestamp(value: string): string {
+  return new Date(value).toISOString();
+}

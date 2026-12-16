@@ -1,15 +1,25 @@
-import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
-import type { ActivityLogInput, ActivityTypeInput, Completion } from "@/features/activity/schemas";
+import { pullSince, pushItems } from "@/lib/data-gateway";
+import { toIsoTimestamp } from "@/lib/dates";
+import type { Completion } from "@/features/activity/schemas";
+
+/**
+ * Activity types and logs, offline-first since It-10 (ADR-007): stored on the
+ * device (Dexie), synced with `gessalud-activity-types` / `gessalud-activity-logs`.
+ */
 
 export interface ActivityType {
   id: string;
-  /** null = global (seed), otherwise the owner of a custom type. */
+  /** null = global (seed, read-only), otherwise the owner of a custom type. */
   userId: string | null;
   name: string;
   /** Approximate duration of a session, in minutes (own types; It-9). */
   durationMinutes: number | null;
   /** kcal burned in that duration (own types; It-9). */
   calories: number | null;
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  syncedAt: string | null;
 }
 
 export interface ActivityLog {
@@ -23,16 +33,10 @@ export interface ActivityLog {
   durationMinutes: number | null;
   /** kcal burned (added to the diary's goal for that day; It-9). */
   calories: number | null;
-}
-
-export class ActivityApiError extends Error {
-  constructor(
-    message: string,
-    readonly isNetworkError = false,
-  ) {
-    super(message);
-    this.name = "ActivityApiError";
-  }
+  createdAt: string;
+  updatedAt: string;
+  deletedAt: string | null;
+  syncedAt: string | null;
 }
 
 type NumericValue = number | string | null | undefined;
@@ -45,8 +49,12 @@ interface ActivityTypeRow {
   id: string;
   user_id: string | null;
   name: string;
-  duration_minutes?: NumericValue;
-  calories?: NumericValue;
+  duration_minutes: NumericValue;
+  calories: NumericValue;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  synced_at: string;
 }
 
 interface ActivityLogRow {
@@ -56,8 +64,12 @@ interface ActivityLogRow {
   completion: Completion | null;
   quality: number | null;
   note: string | null;
-  duration_minutes?: NumericValue;
-  calories?: NumericValue;
+  duration_minutes: NumericValue;
+  calories: NumericValue;
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  synced_at: string;
 }
 
 function toActivityType(row: ActivityTypeRow): ActivityType {
@@ -67,6 +79,10 @@ function toActivityType(row: ActivityTypeRow): ActivityType {
     name: row.name,
     durationMinutes: optionalNumber(row.duration_minutes),
     calories: optionalNumber(row.calories),
+    createdAt: toIsoTimestamp(row.created_at),
+    updatedAt: toIsoTimestamp(row.updated_at),
+    deletedAt: row.deleted_at ? toIsoTimestamp(row.deleted_at) : null,
+    syncedAt: row.synced_at,
   };
 }
 
@@ -74,71 +90,65 @@ function toActivityLog(row: ActivityLogRow): ActivityLog {
   return {
     id: row.id,
     activityTypeId: row.activity_type_id,
-    performedAt: row.performed_at,
+    performedAt: toIsoTimestamp(row.performed_at),
     completion: row.completion,
     quality: row.quality,
     note: row.note,
     durationMinutes: optionalNumber(row.duration_minutes),
     calories: optionalNumber(row.calories),
+    createdAt: toIsoTimestamp(row.created_at),
+    updatedAt: toIsoTimestamp(row.updated_at),
+    deletedAt: row.deleted_at ? toIsoTimestamp(row.deleted_at) : null,
+    syncedAt: row.synced_at,
   };
 }
 
-/** Activity logs and types are separate resources (separate functions). */
-async function call<T>(
-  functionName: "gessalud-activity-logs" | "gessalud-activity-types",
-  method: HttpMethod,
-  body?: Record<string, unknown>,
-): Promise<T> {
-  try {
-    return await invokeRest<T>(functionName, method, body);
-  } catch (error) {
-    if (error instanceof DataGatewayError) {
-      throw new ActivityApiError(error.message, error.isNetworkError);
-    }
-    throw new ActivityApiError(error instanceof Error ? error.message : "Error inesperado");
-  }
-}
-
-/** Returns the activity types visible to the user (global + own), by name. */
-export async function listActivityTypes(): Promise<ActivityType[]> {
-  const rows = await call<ActivityTypeRow[]>("gessalud-activity-types", "GET");
-  return rows.map(toActivityType);
-}
-
-/** Creates a custom activity type owned by the current user. */
-export async function addActivityType(input: ActivityTypeInput): Promise<ActivityType> {
-  return toActivityType(await call<ActivityTypeRow>("gessalud-activity-types", "POST", { input }));
-}
-
-/** Updates an own activity type (global ones are read-only). */
-export async function updateActivityType(
-  id: string,
-  input: ActivityTypeInput,
-): Promise<ActivityType> {
-  return toActivityType(
-    await call<ActivityTypeRow>("gessalud-activity-types", "PUT", { id, input }),
+/** Sync download: global and own types changed after the cursor. */
+export async function pullActivityTypes(
+  since: string | null,
+  limit: number,
+): Promise<ActivityType[]> {
+  return (await pullSince<ActivityTypeRow>("gessalud-activity-types", since, limit)).map(
+    toActivityType,
   );
 }
 
-/** Deletes an own activity type; fails while some activity log uses it. */
-export async function deleteActivityType(id: string): Promise<void> {
-  await call<null>("gessalud-activity-types", "DELETE", { id });
+/** Sync upload: own types only (global ones never change on the device). */
+export async function pushActivityTypes(types: ActivityType[]): Promise<void> {
+  const own = types.filter((type) => type.userId !== null);
+  if (own.length === 0) {
+    return; // the server refuses empty batches
+  }
+  await pushItems(
+    "gessalud-activity-types",
+    own.map(({ id, name, durationMinutes, calories, createdAt, updatedAt, deletedAt }) => ({
+      id,
+      name,
+      durationMinutes,
+      calories,
+      createdAt,
+      updatedAt,
+      deletedAt,
+    })),
+  );
 }
 
-/** Returns the user's activity logs, newest first. */
-export async function listActivityLogs(): Promise<ActivityLog[]> {
-  const rows = await call<ActivityLogRow[]>("gessalud-activity-logs", "GET");
-  return rows.map(toActivityLog);
+export async function pullActivityLogs(
+  since: string | null,
+  limit: number,
+): Promise<ActivityLog[]> {
+  return (await pullSince<ActivityLogRow>("gessalud-activity-logs", since, limit)).map(
+    toActivityLog,
+  );
 }
 
-export async function addActivityLog(input: ActivityLogInput): Promise<ActivityLog> {
-  return toActivityLog(await call<ActivityLogRow>("gessalud-activity-logs", "POST", { input }));
-}
-
-export async function updateActivityLog(id: string, input: ActivityLogInput): Promise<ActivityLog> {
-  return toActivityLog(await call<ActivityLogRow>("gessalud-activity-logs", "PUT", { id, input }));
-}
-
-export async function deleteActivityLog(id: string): Promise<void> {
-  await call<null>("gessalud-activity-logs", "DELETE", { id });
+export async function pushActivityLogs(logs: ActivityLog[]): Promise<void> {
+  await pushItems(
+    "gessalud-activity-logs",
+    logs.map((log) => {
+      const item: Partial<ActivityLog> = { ...log };
+      delete item.syncedAt;
+      return item;
+    }),
+  );
 }

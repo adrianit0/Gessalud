@@ -16,6 +16,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/empty-state";
 import { weeklyActivity } from "@/features/activity/frequency";
 import { useLocalData } from "@/features/diary/local-data-provider";
+import { useActivityLogs } from "@/features/diary/local-hooks";
 import { formatKcalValue, sumNutrients } from "@/features/diary/nutrition";
 import { listDayEntries } from "@/features/diary/repository";
 import { type Habit } from "@/features/habits/api";
@@ -24,7 +25,6 @@ import { HydrationTracker } from "@/features/hydration/hydration-tracker";
 import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
 import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
 import {
-  activityLogsResource,
   habitEventsResource,
   habitsResource,
   hydrationLogsResource,
@@ -45,11 +45,11 @@ export default function DashboardPage() {
   const eventsRes = useResource(habitEventsResource);
   const milestonesRes = useResource(milestonesResource);
   const sleepRes = useResource(sleepLogsResource);
-  const activityRes = useResource(activityLogsResource);
   const hydrationSettingsRes = useResource(hydrationSettingsResource);
   const hydrationLogsRes = useResource(hydrationLogsResource);
   // Nutrition diary (It-8): today's entries from the local database (ADR-007).
   const { db } = useLocalData();
+  const localActivityLogs = useActivityLogs();
   const todayEntries = useLiveQuery(() => listDayEntries(db, todayIsoDate()), [db]) ?? [];
 
   useRegisterPageRefresh(
@@ -59,7 +59,6 @@ export default function DashboardPage() {
     eventsRes.refresh,
     milestonesRes.refresh,
     sleepRes.refresh,
-    activityRes.refresh,
     hydrationSettingsRes.refresh,
     hydrationLogsRes.refresh,
   );
@@ -71,7 +70,6 @@ export default function DashboardPage() {
     eventsRes,
     milestonesRes,
     sleepRes,
-    activityRes,
     hydrationSettingsRes,
     hydrationLogsRes,
   ];
@@ -85,7 +83,8 @@ export default function DashboardPage() {
   const habitEvents = eventsRes.data ?? [];
   const milestones = milestonesRes.data ?? [];
   const sleepLogs = sleepRes.data ?? [];
-  const activityLogs = activityRes.data ?? [];
+  // Physical activity lives in the local database since It-10 (ADR-007).
+  const activityLogs = localActivityLogs ?? [];
 
   if (!allLoaded && anyLoading) {
     return (

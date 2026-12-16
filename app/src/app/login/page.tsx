@@ -9,7 +9,7 @@ import { fieldErrors, loginSchema } from "@/features/auth/schemas";
 import { useSession } from "@/features/auth/session-provider";
 
 export default function LoginPage() {
-  const { session, isLoading } = useSession();
+  const { userId, isLoading } = useSession();
   const router = useRouter();
 
   const [email, setEmail] = useState("");
@@ -19,10 +19,10 @@ export default function LoginPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    if (!isLoading && session) {
+    if (!isLoading && userId) {
       router.replace("/");
     }
-  }, [isLoading, session, router]);
+  }, [isLoading, userId, router]);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();

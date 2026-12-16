@@ -74,7 +74,8 @@ El proyecto sigue **Spec Driven Development**: ninguna funcionalidad importante 
 - ✅ It-2 a It-6: perfil, peso/IMC, hábitos e hitos, sueño y deporte, alimentos, recetario y lista de la compra (ver `docs/changelog/CHANGELOG.md`).
 - ⏸️ It-7 (alimentación + hidratación): código hecho; verificaciones aparcadas por la prioridad del diario.
 - ☑ It-8: **diario nutricional, fase 1 de 5** (kcal y macros, offline-first con Dexie — ADR-007) — `docs/03-tasks/tareas-iteracion-08.md`.
-- 🔄 It-9 (en curso): **diario, fase 2 de 5** (mis alimentos con macros, comidas guardadas, recetas, recientes/favoritos, copiar/mover) — `docs/03-tasks/tareas-iteracion-09.md`.
+- ☑ It-9: **diario, fase 2 de 5** (mis alimentos con macros, comidas guardadas, recetas, recientes/favoritos, copiar/mover) — `docs/03-tasks/tareas-iteracion-09.md`.
+- 🔄 It-10 (en curso): **diario, fase 3 de 5 — modo sin conexión** (nutrición y deporte offline, sincronización automática, indicador) — `docs/03-tasks/tareas-iteracion-10.md`.
 
 ## Primeros pasos (desarrollo)
 

@@ -1,4 +1,4 @@
-import type { LocalDb } from "@/features/diary/local-db";
+import { writeRecord, type LocalDb } from "@/features/diary/local-db";
 import type { DayNote, DiaryEntry, EntryChanges, NewEntryInput } from "@/features/diary/schemas";
 
 /**
@@ -31,11 +31,8 @@ export function newId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-async function putEntry(db: LocalDb, entry: DiaryEntry): Promise<void> {
-  await db.transaction("rw", db.diaryEntries, db.syncQueue, async () => {
-    await db.diaryEntries.put(entry);
-    await db.syncQueue.put({ table: "diaryEntries", key: entry.id, updatedAt: entry.updatedAt });
-  });
+function putEntry(db: LocalDb, entry: DiaryEntry): Promise<void> {
+  return writeRecord(db, "diaryEntries", entry.id, entry);
 }
 
 export async function createEntry(db: LocalDb, input: NewEntryInput): Promise<DiaryEntry> {

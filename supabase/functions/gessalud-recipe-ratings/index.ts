@@ -1,18 +1,23 @@
-// gessalud-recipe-ratings — recipe ratings (gessalud_recipe_ratings).
-// POST = add a rating after cooking a recipe (ADR-006). The list of ratings
-// travels with the recipe (gessalud-recipes GET), so there is no GET here.
-// RLS limits inserts to recipes owned by the caller.
+// gessalud-recipe-ratings — ratings given after cooking a recipe (1-5 stars +
+// optional note). Offline-first sync resource since It-10 (ADR-007):
+// GET ?since=&limit= · PUT { items } (append-only: repeating an id does nothing).
+// Access derives from the recipe's owner (RLS).
 
-import { serveResource, unwrap } from "../_shared/rest.ts";
+import { type Body, serveResource } from "../_shared/rest.ts";
+import { syncHandlers } from "../_shared/sync-resource.ts";
 
-const COLUMNS = "id, recipe_id, stars, note, created_at";
-
-serveResource({
-  POST: ({ client, body }) =>
-    client
-      .from("gessalud_recipe_ratings")
-      .insert({ recipe_id: body.recipeId, stars: body.stars, note: body.note ?? null })
-      .select(COLUMNS)
-      .single()
-      .then(unwrap),
-});
+serveResource(
+  syncHandlers({
+    table: "gessalud_recipe_ratings",
+    columns: "id, recipe_id, stars, note, created_at, updated_at, synced_at",
+    upsertFunction: "gessalud_upsert_recipe_ratings",
+    toRecord: (item: Body) => ({
+      id: item.id,
+      recipe_id: item.recipeId,
+      stars: item.stars,
+      note: item.note ?? null,
+      created_at: item.createdAt ?? null,
+      updated_at: item.updatedAt,
+    }),
+  }),
+);

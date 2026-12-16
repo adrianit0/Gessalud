@@ -2,6 +2,7 @@
 
 import { ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useLocalData } from "@/features/diary/local-data-provider";
 import { recipeImageUrl } from "@/features/recipes/api";
 
 interface RecipeImageProps {
@@ -13,14 +14,26 @@ interface RecipeImageProps {
 /**
  * Renders a private recipe photo through a signed URL. The signed URL is
  * ephemeral (not app data), so resolving it on mount is fine under ADR-005.
+ * A photo taken offline and not uploaded yet (It-10) is shown from the copy
+ * kept on the device.
  */
 export function RecipeImage({ path, alt, className }: RecipeImageProps) {
+  const { db } = useLocalData();
   const [url, setUrl] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
     let active = true;
-    recipeImageUrl(path)
+    let objectUrl: string | null = null;
+    db.pendingUploads
+      .get(path)
+      .then((pending) => {
+        if (pending) {
+          objectUrl = URL.createObjectURL(pending.blob);
+          return objectUrl;
+        }
+        return recipeImageUrl(path);
+      })
       .then((signed) => {
         if (active) {
           if (signed) {
@@ -37,8 +50,11 @@ export function RecipeImage({ path, alt, className }: RecipeImageProps) {
       });
     return () => {
       active = false;
+      if (objectUrl) {
+        URL.revokeObjectURL(objectUrl);
+      }
     };
-  }, [path]);
+  }, [db, path]);
 
   if (failed) {
     return (

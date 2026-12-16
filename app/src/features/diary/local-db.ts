@@ -1,9 +1,27 @@
 import Dexie, { type Table } from "dexie";
+import type { ActivityLog, ActivityType } from "@/features/activity/api";
 import type { SavedMeal } from "@/features/diary/saved-meals";
 import type { DayNote, DiaryEntry } from "@/features/diary/schemas";
+import type { Food } from "@/features/foods/api";
+import type { LocalRecipe, RecipeRating } from "@/features/recipes/api";
 
-/** Local tables that sync with the server (ADR-007). */
-export type SyncTable = "diaryEntries" | "dayNotes" | "savedMeals";
+/**
+ * Record type of each synced table (ADR-007). Order of the keys is not the
+ * sync order: see `SYNC_ORDER` in sync.ts.
+ */
+export interface SyncRecordMap {
+  foods: Food;
+  recipes: LocalRecipe;
+  recipeRatings: RecipeRating;
+  activityTypes: ActivityType;
+  activityLogs: ActivityLog;
+  savedMeals: SavedMeal;
+  diaryEntries: DiaryEntry;
+  dayNotes: DayNote;
+}
+
+/** Local tables that sync with the server. */
+export type SyncTable = keyof SyncRecordMap;
 
 /**
  * Pending-change marker: which record changed and at what `updatedAt`. The
@@ -23,14 +41,45 @@ export interface SyncStateRow {
 }
 
 /**
- * Local nutrition database (Dexie over IndexedDB), one per user so a shared
- * device never mixes accounts. The UI reads from here; the server stays the
- * primary copy and is reconciled by `sync.ts`.
+ * A recipe step photo taken without connection (It-10): kept on the device
+ * under its final Storage path and uploaded before the recipe is pushed.
+ */
+export interface PendingUpload {
+  path: string;
+  blob: Blob;
+  contentType: string;
+  createdAt: string;
+}
+
+/**
+ * A change the server refused for a reason other than the network (It-10).
+ * It leaves the queue so it never blocks the rest; it is retried if the
+ * record changes again. Shown by the sync indicator.
+ */
+export interface SyncIssue {
+  table: SyncTable | "photos";
+  key: string;
+  message: string;
+  at: string;
+}
+
+/**
+ * Local database (Dexie over IndexedDB) of the offline-first domain: nutrition
+ * diary, foods, recipes and physical activity. One per user so a shared device
+ * never mixes accounts. The UI reads from here; the server stays the primary
+ * copy and is reconciled by `sync.ts`.
  */
 export class LocalDb extends Dexie {
   diaryEntries!: Table<DiaryEntry, string>;
   dayNotes!: Table<DayNote, string>;
   savedMeals!: Table<SavedMeal, string>;
+  foods!: Table<Food, string>;
+  recipes!: Table<LocalRecipe, string>;
+  recipeRatings!: Table<RecipeRating, string>;
+  activityTypes!: Table<ActivityType, string>;
+  activityLogs!: Table<ActivityLog, string>;
+  pendingUploads!: Table<PendingUpload, string>;
+  syncIssues!: Table<SyncIssue, [string, string]>;
   syncQueue!: Table<SyncMarker, [SyncTable, string]>;
   syncState!: Table<SyncStateRow, SyncTable>;
 
@@ -45,6 +94,17 @@ export class LocalDb extends Dexie {
     // It-9: saved meals (items embedded, synced as one record).
     this.version(2).stores({
       savedMeals: "id",
+    });
+    // It-10: foods, recipes, ratings and activity, plus pending photos and
+    // changes the server refused.
+    this.version(3).stores({
+      foods: "id",
+      recipes: "id",
+      recipeRatings: "id, recipeId",
+      activityTypes: "id",
+      activityLogs: "id",
+      pendingUploads: "path",
+      syncIssues: "[table+key]",
     });
   }
 }
@@ -64,4 +124,21 @@ export function openLocalDb(userId: string): LocalDb {
     instances.set(name, db);
   }
   return db;
+}
+
+/**
+ * Writes a record and marks it pending in one transaction (local-first,
+ * ADR-007). Every repository goes through here.
+ */
+export async function writeRecord<K extends SyncTable>(
+  db: LocalDb,
+  table: K,
+  key: string,
+  record: SyncRecordMap[K],
+): Promise<void> {
+  const target = db.table<SyncRecordMap[K], string>(table);
+  await db.transaction("rw", target, db.syncQueue, async () => {
+    await target.put(record);
+    await db.syncQueue.put({ table, key, updatedAt: record.updatedAt });
+  });
 }

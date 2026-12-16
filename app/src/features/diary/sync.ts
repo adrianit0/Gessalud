@@ -1,4 +1,10 @@
 import {
+  pullActivityLogs,
+  pullActivityTypes,
+  pushActivityLogs,
+  pushActivityTypes,
+} from "@/features/activity/api";
+import {
   pullDayNotes,
   pullDiaryEntries,
   pullSavedMeals,
@@ -6,37 +12,69 @@ import {
   pushDiaryEntries,
   pushSavedMeals,
 } from "@/features/diary/api";
-import type { SavedMeal } from "@/features/diary/saved-meals";
-import type { LocalDb, SyncMarker, SyncTable } from "@/features/diary/local-db";
-import type { DayNote, DiaryEntry } from "@/features/diary/schemas";
+import type {
+  LocalDb,
+  PendingUpload,
+  SyncMarker,
+  SyncRecordMap,
+  SyncTable,
+} from "@/features/diary/local-db";
+import { pullFoods, pushFoods } from "@/features/foods/api";
+import {
+  pullRecipeRatings,
+  pullRecipes,
+  pushRecipeRatings,
+  pushRecipes,
+  uploadPendingPhoto,
+} from "@/features/recipes/api";
 
 /**
- * Sync engine (ADR-007). For each resource: push the pending markers (current
- * record state, in batches), then pull what changed on the server since the
- * last cursor, page by page. Conflicts: the newest `updatedAt` wins — on the
- * server (SQL upsert) and here (a pulled row never overwrites a newer pending
- * local change).
+ * Sync engine (ADR-007, extended in It-10). One pass:
+ *   1. uploads, in dependency order (foods before recipes, recipes before the
+ *      diary…), the current state of every pending record, in batches; step
+ *      photos taken offline go up right before the recipes;
+ *   2. downloads, per resource, what changed on the server since its cursor.
+ * Conflicts: the newest `updatedAt` wins — on the server (SQL upsert) and here
+ * (a pulled row never overwrites a newer pending local change).
+ * A batch the server refuses for a reason other than the network is retried
+ * record by record; records that still fail become sync issues instead of
+ * blocking the queue.
  */
 
 export const PAGE_SIZE = 500;
 export const BATCH_SIZE = 200;
 
-export interface SyncApi {
-  pullDiaryEntries: (since: string | null, limit: number) => Promise<DiaryEntry[]>;
-  pushDiaryEntries: (entries: DiaryEntry[]) => Promise<void>;
-  pullDayNotes: (since: string | null, limit: number) => Promise<DayNote[]>;
-  pushDayNotes: (notes: DayNote[]) => Promise<void>;
-  pullSavedMeals: (since: string | null, limit: number) => Promise<SavedMeal[]>;
-  pushSavedMeals: (meals: SavedMeal[]) => Promise<void>;
+/** Upload/download order: every table only references the ones before it. */
+export const SYNC_ORDER: SyncTable[] = [
+  "foods",
+  "recipes",
+  "recipeRatings",
+  "activityTypes",
+  "activityLogs",
+  "savedMeals",
+  "diaryEntries",
+  "dayNotes",
+];
+
+export interface ResourceApi<T> {
+  pull: (since: string | null, limit: number) => Promise<T[]>;
+  push: (records: T[]) => Promise<void>;
 }
 
+export type SyncApi = { [K in SyncTable]: ResourceApi<SyncRecordMap[K]> } & {
+  uploadPhoto: (upload: PendingUpload) => Promise<void>;
+};
+
 export const serverSyncApi: SyncApi = {
-  pullDiaryEntries,
-  pushDiaryEntries,
-  pullDayNotes,
-  pushDayNotes,
-  pullSavedMeals,
-  pushSavedMeals,
+  foods: { pull: pullFoods, push: pushFoods },
+  recipes: { pull: pullRecipes, push: pushRecipes },
+  recipeRatings: { pull: pullRecipeRatings, push: pushRecipeRatings },
+  activityTypes: { pull: pullActivityTypes, push: pushActivityTypes },
+  activityLogs: { pull: pullActivityLogs, push: pushActivityLogs },
+  savedMeals: { pull: pullSavedMeals, push: pushSavedMeals },
+  diaryEntries: { pull: pullDiaryEntries, push: pushDiaryEntries },
+  dayNotes: { pull: pullDayNotes, push: pushDayNotes },
+  uploadPhoto: uploadPendingPhoto,
 };
 
 interface Syncable {
@@ -44,104 +82,161 @@ interface Syncable {
   syncedAt: string | null;
 }
 
-interface ResourceSpec<T extends Syncable> {
-  table: SyncTable;
-  keyOf: (record: T) => string;
-  pull: (api: SyncApi, since: string | null, limit: number) => Promise<T[]>;
-  push: (api: SyncApi, records: T[]) => Promise<void>;
+/** Key of a record in its table (day notes are keyed by date). */
+export function keyOf(table: SyncTable, record: object): string {
+  if (table === "dayNotes") {
+    return (record as { noteDate: string }).noteDate;
+  }
+  return (record as { id: string }).id;
 }
 
-const diaryEntriesSpec: ResourceSpec<DiaryEntry> = {
-  table: "diaryEntries",
-  keyOf: (entry) => entry.id,
-  pull: (api, since, limit) => api.pullDiaryEntries(since, limit),
-  push: (api, records) => api.pushDiaryEntries(records),
-};
+export function isNetworkError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "isNetworkError" in error &&
+    Boolean((error as { isNetworkError: unknown }).isNetworkError)
+  );
+}
 
-const dayNotesSpec: ResourceSpec<DayNote> = {
-  table: "dayNotes",
-  keyOf: (note) => note.noteDate,
-  pull: (api, since, limit) => api.pullDayNotes(since, limit),
-  push: (api, records) => api.pushDayNotes(records),
-};
-
-const savedMealsSpec: ResourceSpec<SavedMeal> = {
-  table: "savedMeals",
-  keyOf: (meal) => meal.id,
-  pull: (api, since, limit) => api.pullSavedMeals(since, limit),
-  push: (api, records) => api.pushSavedMeals(records),
-};
+function messageOf(error: unknown): string {
+  return error instanceof Error ? error.message : "Error desconocido";
+}
 
 function tableOf<T>(db: LocalDb, table: SyncTable) {
   return db.table<T, string>(table);
 }
 
-async function pushResource<T extends Syncable>(
+/**
+ * Pushes records; on a non-network failure retries them one by one and
+ * returns the ones the server keeps refusing (with the reason).
+ */
+async function pushIsolating<T>(
+  push: (records: T[]) => Promise<void>,
+  records: T[],
+): Promise<{ record: T; message: string }[]> {
+  try {
+    await push(records);
+    return [];
+  } catch (error) {
+    if (isNetworkError(error)) {
+      throw error;
+    }
+    if (records.length === 1) {
+      return [{ record: records[0], message: messageOf(error) }];
+    }
+    const refused: { record: T; message: string }[] = [];
+    for (const record of records) {
+      refused.push(...(await pushIsolating(push, [record])));
+    }
+    return refused;
+  }
+}
+
+async function pushResource<K extends SyncTable>(
   db: LocalDb,
   api: SyncApi,
-  spec: ResourceSpec<T>,
+  table: K,
 ): Promise<number> {
-  const markers = await db.syncQueue.where("table").equals(spec.table).toArray();
+  const markers = await db.syncQueue.where("table").equals(table).toArray();
   if (markers.length === 0) {
     return 0;
   }
-  const table = tableOf<T>(db, spec.table);
-  const records = (await table.bulkGet(markers.map((marker) => marker.key))).filter(
-    (record): record is T => record !== undefined,
-  );
+  const records = (
+    await tableOf<SyncRecordMap[K]>(db, table).bulkGet(markers.map((marker) => marker.key))
+  ).filter((record): record is SyncRecordMap[K] => record !== undefined);
+  const resource = api[table] as unknown as ResourceApi<SyncRecordMap[K]>;
 
+  const refused = new Map<string, string>();
   for (let start = 0; start < records.length; start += BATCH_SIZE) {
-    await spec.push(api, records.slice(start, start + BATCH_SIZE));
+    const batch = records.slice(start, start + BATCH_SIZE);
+    for (const { record, message } of await pushIsolating(resource.push, batch)) {
+      refused.set(keyOf(table, record), message);
+    }
   }
 
-  // Clear only the markers whose record did not change again meanwhile.
-  await db.transaction("rw", db.syncQueue, async () => {
+  // Clear the markers whose record did not change again meanwhile; refused
+  // records become issues, accepted ones clear any previous issue.
+  const now = new Date().toISOString();
+  await db.transaction("rw", db.syncQueue, db.syncIssues, async () => {
     for (const marker of markers) {
       const current = await db.syncQueue.get([marker.table, marker.key]);
       if (current && current.updatedAt === marker.updatedAt) {
         await db.syncQueue.delete([marker.table, marker.key]);
       }
+      const message = refused.get(marker.key);
+      if (message) {
+        await db.syncIssues.put({ table, key: marker.key, message, at: now });
+      } else {
+        await db.syncIssues.delete([table, marker.key]);
+      }
     }
   });
-  return records.length;
+  return records.length - refused.size;
+}
+
+/** Uploads the step photos taken offline (before the recipes that use them). */
+async function uploadPhotos(db: LocalDb, api: SyncApi): Promise<number> {
+  const uploads = await db.pendingUploads.toArray();
+  let uploaded = 0;
+  for (const upload of uploads) {
+    try {
+      await api.uploadPhoto(upload);
+      await db.pendingUploads.delete(upload.path);
+      await db.syncIssues.delete(["photos", upload.path]);
+      uploaded += 1;
+    } catch (error) {
+      if (isNetworkError(error)) {
+        throw error;
+      }
+      await db.syncIssues.put({
+        table: "photos",
+        key: upload.path,
+        message: messageOf(error),
+        at: new Date().toISOString(),
+      });
+    }
+  }
+  return uploaded;
 }
 
 /** Applies pulled rows locally unless a newer change is still pending here. */
 export async function applyRemote<T extends Syncable>(
   db: LocalDb,
-  spec: Pick<ResourceSpec<T>, "table" | "keyOf">,
+  table: SyncTable,
   rows: T[],
 ): Promise<void> {
-  const table = tableOf<T>(db, spec.table);
-  await db.transaction("rw", table, db.syncQueue, async () => {
+  const target = tableOf<T>(db, table);
+  await db.transaction("rw", target, db.syncQueue, async () => {
     for (const row of rows) {
-      const key = spec.keyOf(row);
-      const pending: SyncMarker | undefined = await db.syncQueue.get([spec.table, key]);
+      const key = keyOf(table, row);
+      const pending: SyncMarker | undefined = await db.syncQueue.get([table, key]);
       if (pending && pending.updatedAt > row.updatedAt) {
         continue; // local change is newer: it will be pushed and win on the server
       }
-      await table.put(row);
+      await target.put(row);
       if (pending) {
         // The server already has this version (or a newer one): nothing left to push.
-        await db.syncQueue.delete([spec.table, key]);
+        await db.syncQueue.delete([table, key]);
       }
     }
   });
 }
 
-async function pullResource<T extends Syncable>(
+async function pullResource<K extends SyncTable>(
   db: LocalDb,
   api: SyncApi,
-  spec: ResourceSpec<T>,
+  table: K,
 ): Promise<number> {
-  let cursor = (await db.syncState.get(spec.table))?.cursor ?? null;
+  const resource = api[table] as unknown as ResourceApi<SyncRecordMap[K]>;
+  let cursor = (await db.syncState.get(table))?.cursor ?? null;
   let received = 0;
   for (;;) {
-    const page = await spec.pull(api, cursor, PAGE_SIZE);
+    const page = await resource.pull(cursor, PAGE_SIZE);
     if (page.length > 0) {
-      await applyRemote(db, spec, page);
+      await applyRemote(db, table, page);
       cursor = page[page.length - 1].syncedAt ?? cursor;
-      await db.syncState.put({ resource: spec.table, cursor });
+      await db.syncState.put({ resource: table, cursor });
       received += page.length;
     }
     if (page.length < PAGE_SIZE) {
@@ -153,23 +248,27 @@ async function pullResource<T extends Syncable>(
 export interface SyncResult {
   pushed: number;
   pulled: number;
+  photos: number;
 }
 
-/** One full sync pass: push pending changes, then pull server changes. */
+/** One full sync pass: push everything pending (in order), then pull. */
 export async function syncAll(db: LocalDb, api: SyncApi = serverSyncApi): Promise<SyncResult> {
-  const pushedEntries = await pushResource(db, api, diaryEntriesSpec);
-  const pulledEntries = await pullResource(db, api, diaryEntriesSpec);
-  const pushedNotes = await pushResource(db, api, dayNotesSpec);
-  const pulledNotes = await pullResource(db, api, dayNotesSpec);
-  const pushedMeals = await pushResource(db, api, savedMealsSpec);
-  const pulledMeals = await pullResource(db, api, savedMealsSpec);
-  return {
-    pushed: pushedEntries + pushedNotes + pushedMeals,
-    pulled: pulledEntries + pulledNotes + pulledMeals,
-  };
+  let pushed = 0;
+  let photos = 0;
+  for (const table of SYNC_ORDER) {
+    if (table === "recipes") {
+      photos = await uploadPhotos(db, api);
+    }
+    pushed += await pushResource(db, api, table);
+  }
+  let pulled = 0;
+  for (const table of SYNC_ORDER) {
+    pulled += await pullResource(db, api, table);
+  }
+  return { pushed, pulled, photos };
 }
 
-/** Number of records waiting to be uploaded. */
-export function pendingChanges(db: LocalDb): Promise<number> {
-  return db.syncQueue.count();
+/** Number of records (and photos) waiting to be uploaded. */
+export async function pendingChanges(db: LocalDb): Promise<number> {
+  return (await db.syncQueue.count()) + (await db.pendingUploads.count());
 }

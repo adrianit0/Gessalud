@@ -4,15 +4,7 @@ import { Bike, ChevronRight, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
-import {
-  ActivityApiError,
-  addActivityLog,
-  addActivityType,
-  deleteActivityLog,
-  updateActivityLog,
-  type ActivityLog,
-  type ActivityType,
-} from "@/features/activity/api";
+import type { ActivityLog, ActivityType } from "@/features/activity/api";
 import { ActivityForm, activityLogToFormValues } from "@/features/activity/activity-form";
 import { weeklyActivity } from "@/features/activity/frequency";
 import {
@@ -20,42 +12,53 @@ import {
   type ActivityLogInput,
   type ActivityTypeInput,
 } from "@/features/activity/schemas";
-import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
-import { activityLogsResource, activityTypesResource } from "@/features/shared/resources";
+import {
+  createActivityLog,
+  createActivityType,
+  deleteActivityLog,
+  updateActivityLog,
+} from "@/features/activity/repository";
+import { useLocalData } from "@/features/diary/local-data-provider";
+import { useActivityLogs, useActivityTypes } from "@/features/diary/local-hooks";
+import { useRegisterPageRefresh } from "@/features/shared/data-cache";
 import { formatDateEs } from "@/features/weight/stats";
 import { isoDateOfTimestamp } from "@/lib/dates";
 
-function sortLogs(logs: ActivityLog[]): ActivityLog[] {
-  return logs.slice().sort((a, b) => b.performedAt.localeCompare(a.performedAt));
-}
-
+/**
+ * Deporte (It-4; offline-first since It-10): log activities with how they
+ * ended, quality, duration and kcal; weekly frequency and history. Reads and
+ * writes the local database (ADR-007).
+ */
 export default function ActivityPage() {
-  const typesRes = useResource(activityTypesResource);
-  const logsRes = useResource(activityLogsResource);
-  useRegisterPageRefresh(typesRes.refresh, logsRes.refresh);
-  const types = typesRes.data ?? [];
-  const logs = sortLogs(logsRes.data ?? []);
+  const { db, userId, requestSync } = useLocalData();
+  const allTypes = useActivityTypes();
+  const allLogs = useActivityLogs();
+  useRegisterPageRefresh(requestSync);
+  const types = allTypes ?? [];
+  const logs = allLogs ?? [];
 
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [editingLog, setEditingLog] = useState<ActivityLog | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+
+  // Deleted types stay for old logs' names, but are not offered for new ones.
+  const selectableTypes = types.filter(
+    (type) => type.deletedAt === null || type.id === editingLog?.activityTypeId,
+  );
 
   function typeName(id: string): string {
     return types.find((type) => type.id === id)?.name ?? "Actividad";
   }
 
   async function handleCreateType(input: ActivityTypeInput): Promise<ActivityType> {
-    const created = await addActivityType(input);
-    typesRes.setData(
-      [...(typesRes.data ?? []), created].sort((a, b) => a.name.localeCompare(b.name, "es")),
-    );
+    const created = await createActivityType(db, userId, input);
+    void requestSync();
     return created;
   }
 
   async function handleAdd(input: ActivityLogInput) {
-    const created = await addActivityLog(input);
-    logsRes.setData(sortLogs([created, ...(logsRes.data ?? [])]));
+    await createActivityLog(db, input);
+    void requestSync();
     setShowCreateForm(false);
   }
 
@@ -63,10 +66,8 @@ export default function ActivityPage() {
     if (!editingLog) {
       return;
     }
-    const updated = await updateActivityLog(editingLog.id, input);
-    logsRes.setData(
-      sortLogs((logsRes.data ?? []).map((log) => (log.id === updated.id ? updated : log))),
-    );
+    await updateActivityLog(db, editingLog.id, input);
+    void requestSync();
     setEditingLog(null);
   }
 
@@ -81,51 +82,23 @@ export default function ActivityPage() {
       return;
     }
     setDeleteError(null);
-    setDeletingId(log.id);
     try {
-      await deleteActivityLog(log.id);
-      logsRes.setData((logsRes.data ?? []).filter((item) => item.id !== log.id));
+      await deleteActivityLog(db, log.id);
+      void requestSync();
       if (editingLog?.id === log.id) {
         setEditingLog(null);
       }
-    } catch (error) {
-      setDeleteError(
-        error instanceof ActivityApiError && error.isNetworkError
-          ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-          : "No se pudo eliminar la actividad. Inténtalo de nuevo más tarde.",
-      );
-    } finally {
-      setDeletingId(null);
+    } catch {
+      setDeleteError("No se pudo eliminar la actividad.");
     }
   }
 
   const weeks = weeklyActivity(logs, 4);
-  const bothLoaded = typesRes.loaded && logsRes.loaded;
 
-  if (!bothLoaded && (typesRes.isLoading || logsRes.isLoading)) {
+  if (allTypes === undefined || allLogs === undefined) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando actividades…</p>
-      </div>
-    );
-  }
-
-  if (!bothLoaded && (typesRes.error || logsRes.error)) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-        <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {typesRes.error ?? logsRes.error}
-        </p>
-        <button
-          type="button"
-          onClick={() => {
-            void typesRes.refresh();
-            void logsRes.refresh();
-          }}
-          className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
-        >
-          Reintentar
-        </button>
       </div>
     );
   }
@@ -147,7 +120,7 @@ export default function ActivityPage() {
           <div className="mt-3">
             <ActivityForm
               key={editingLog.id}
-              types={types}
+              types={selectableTypes}
               onCreateType={handleCreateType}
               initial={activityLogToFormValues(editingLog)}
               submitLabel="Guardar cambios"
@@ -162,7 +135,7 @@ export default function ActivityPage() {
           <h2 className="text-sm font-medium text-muted">Registrar actividad</h2>
           <div className="mt-3">
             <ActivityForm
-              types={types}
+              types={selectableTypes}
               onCreateType={handleCreateType}
               submitLabel="Registrar"
               submittingLabel="Registrando…"
@@ -256,7 +229,6 @@ export default function ActivityPage() {
                   <button
                     type="button"
                     onClick={() => handleDelete(log)}
-                    disabled={deletingId === log.id}
                     aria-label={`Eliminar actividad del ${formatDateEs(isoDateOfTimestamp(log.performedAt))}`}
                     className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-danger disabled:opacity-50"
                   >

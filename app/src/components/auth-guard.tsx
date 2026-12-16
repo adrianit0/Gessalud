@@ -6,18 +6,19 @@ import { useSession } from "@/features/auth/session-provider";
 
 /**
  * Client-side route guard for the static export: wraps protected pages and
- * redirects to /login when no session exists. Children render only with a
+ * redirects to /login when no session exists (an offline session with the last
+ * known user counts, It-10).
  * valid session, so protected content never flashes for anonymous users.
  */
 export function AuthGuard({ children }: { children: React.ReactNode }) {
-  const { session, isLoading } = useSession();
+  const { userId, isLoading } = useSession();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoading && !session) {
+    if (!isLoading && !userId) {
       router.replace("/login");
     }
-  }, [isLoading, session, router]);
+  }, [isLoading, userId, router]);
 
   if (isLoading) {
     return (
@@ -27,7 +28,7 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     );
   }
 
-  if (!session) {
+  if (!userId) {
     return null;
   }
 

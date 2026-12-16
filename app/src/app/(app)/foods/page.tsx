@@ -3,14 +3,7 @@
 import { Pencil, Search, Star, Trash2, Utensils } from "lucide-react";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
-import {
-  addFood,
-  deleteFood,
-  FoodApiError,
-  setFoodFavorite,
-  updateFood,
-  type Food,
-} from "@/features/foods/api";
+import type { Food } from "@/features/foods/api";
 import { foodHasCalories } from "@/features/foods/calories";
 import { FoodForm, valuesFromFood } from "@/features/foods/food-form";
 import {
@@ -21,8 +14,10 @@ import {
 } from "@/features/foods/nutrition";
 import { unitOptionLabels, type FoodInput } from "@/features/foods/schemas";
 import { foodDisplayName } from "@/features/diary/from-catalog";
-import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
-import { foodsResource } from "@/features/shared/resources";
+import { useLocalData } from "@/features/diary/local-data-provider";
+import { useFoods } from "@/features/diary/local-hooks";
+import { createFood, deleteFood, setFoodFavorite, updateFood } from "@/features/foods/repository";
+import { useRegisterPageRefresh } from "@/features/shared/data-cache";
 
 function sortByName(foods: Food[]): Food[] {
   return foods.slice().sort((a, b) => a.name.localeCompare(b.name, "es"));
@@ -42,21 +37,24 @@ function caloriesLabel(food: Food): string {
   return `${formatAmount(Math.round(food.caloriesReference))} kcal / ${per}`;
 }
 
-/** "Mis alimentos" (It-9): catalog with full nutrition, search and favorites. */
+/**
+ * "Mis alimentos" (It-9; offline-first since It-10): catalog with full
+ * nutrition, search and favorites. Reads and writes the local database.
+ */
 export default function FoodsPage() {
-  const foodsRes = useResource(foodsResource);
-  useRegisterPageRefresh(foodsRes.refresh);
-  const allFoods = foodsRes.data ?? [];
+  const { db, requestSync } = useLocalData();
+  const allFoods = useFoods();
+  // The header "Actualizar" button runs a sync pass.
+  useRegisterPageRefresh(requestSync);
 
   const [query, setQuery] = useState("");
   const [showCreate, setShowCreate] = useState(false);
   const [editing, setEditing] = useState<Food | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [busyId, setBusyId] = useState<string | null>(null);
 
   const normalizedQuery = normalizeSearch(query);
   const foods = sortByName(
-    allFoods.filter(
+    (allFoods ?? []).filter(
       (food) =>
         food.deletedAt === null &&
         (normalizedQuery === "" ||
@@ -64,22 +62,9 @@ export default function FoodsPage() {
     ),
   );
 
-  function upsert(saved: Food) {
-    const current = foodsRes.data ?? [];
-    const exists = current.some((food) => food.id === saved.id);
-    foodsRes.setData(
-      exists ? current.map((food) => (food.id === saved.id ? saved : food)) : [...current, saved],
-    );
-  }
-
-  function connectionAwareMessage(error: unknown, fallback: string): string {
-    return error instanceof FoodApiError && error.isNetworkError
-      ? "No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo."
-      : fallback;
-  }
-
   async function handleCreate(input: FoodInput) {
-    upsert(await addFood(input));
+    await createFood(db, input);
+    void requestSync();
     setShowCreate(false);
   }
 
@@ -87,20 +72,15 @@ export default function FoodsPage() {
     if (!editing) {
       return;
     }
-    upsert(await updateFood(editing.id, input));
+    await updateFood(db, editing.id, input);
+    void requestSync();
     setEditing(null);
   }
 
   async function handleToggleFavorite(food: Food) {
     setActionError(null);
-    setBusyId(food.id);
-    try {
-      upsert(await setFoodFavorite(food.id, !food.isFavorite));
-    } catch (error) {
-      setActionError(connectionAwareMessage(error, "No se pudo cambiar el favorito."));
-    } finally {
-      setBusyId(null);
-    }
+    await setFoodFavorite(db, food.id, !food.isFavorite);
+    void requestSync();
   }
 
   async function handleDelete(food: Food) {
@@ -112,42 +92,18 @@ export default function FoodsPage() {
       return;
     }
     setActionError(null);
-    setBusyId(food.id);
     try {
-      upsert(await deleteFood(food.id));
-    } catch (error) {
-      setActionError(
-        connectionAwareMessage(
-          error,
-          "No se pudo borrar el alimento. Inténtalo de nuevo más tarde.",
-        ),
-      );
-    } finally {
-      setBusyId(null);
+      await deleteFood(db, food.id);
+      void requestSync();
+    } catch {
+      setActionError("No se pudo borrar el alimento.");
     }
   }
 
-  if (!foodsRes.loaded && foodsRes.isLoading) {
+  if (allFoods === undefined) {
     return (
       <div className="flex flex-1 items-center justify-center p-8">
         <p className="text-sm text-muted">Cargando alimentos…</p>
-      </div>
-    );
-  }
-
-  if (!foodsRes.loaded && foodsRes.error) {
-    return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8 text-center">
-        <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
-          {foodsRes.error}
-        </p>
-        <button
-          type="button"
-          onClick={() => void foodsRes.refresh()}
-          className="min-h-11 rounded-lg border border-border px-6 text-sm font-medium text-accent"
-        >
-          Reintentar
-        </button>
       </div>
     );
   }
@@ -235,7 +191,6 @@ export default function FoodsPage() {
                     <button
                       type="button"
                       onClick={() => handleToggleFavorite(food)}
-                      disabled={busyId === food.id}
                       aria-pressed={food.isFavorite}
                       aria-label={`Favorito: ${food.name}`}
                       className="flex size-11 shrink-0 items-center justify-center rounded-lg text-warning disabled:opacity-50"
@@ -266,7 +221,6 @@ export default function FoodsPage() {
                     <button
                       type="button"
                       onClick={() => handleDelete(food)}
-                      disabled={busyId === food.id}
                       aria-label={`Borrar ${food.name}`}
                       className="flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-border text-danger disabled:opacity-50"
                     >

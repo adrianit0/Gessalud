@@ -3,7 +3,15 @@ import type { RecipeRating } from "./api";
 import { averageStars } from "./ratings";
 
 function rating(stars: number): RecipeRating {
-  return { id: `r${stars}`, stars, note: null, createdAt: "2026-06-14T00:00:00Z" };
+  return {
+    id: `r${stars}`,
+    recipeId: "recipe-1",
+    stars,
+    note: null,
+    createdAt: "2026-06-14T00:00:00Z",
+    updatedAt: "2026-06-14T00:00:00Z",
+    syncedAt: null,
+  };
 }
 
 describe("averageStars", () => {

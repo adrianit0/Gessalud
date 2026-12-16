@@ -17,6 +17,10 @@ const padel: ActivityType = {
   name: "Pádel",
   durationMinutes: 90,
   calories: 600,
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+  deletedAt: null,
+  syncedAt: null,
 };
 const walking: ActivityType = {
   id: "walk",
@@ -24,6 +28,10 @@ const walking: ActivityType = {
   name: "Caminar",
   durationMinutes: null,
   calories: null,
+  createdAt: "2026-12-01T00:00:00.000Z",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+  deletedAt: null,
+  syncedAt: null,
 };
 
 function log(overrides: Partial<ActivityLog>): ActivityLog {
@@ -36,6 +44,10 @@ function log(overrides: Partial<ActivityLog>): ActivityLog {
     note: null,
     durationMinutes: 90,
     calories: 600,
+    createdAt: "2026-12-16T12:00:00.000Z",
+    updatedAt: "2026-12-16T12:00:00.000Z",
+    deletedAt: null,
+    syncedAt: null,
     ...overrides,
   };
 }

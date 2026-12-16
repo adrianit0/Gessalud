@@ -8,8 +8,6 @@ interface DayActivitiesProps {
   types: ActivityType[];
   /** Future days cannot have activity (it is logged once done). */
   isFuture: boolean;
-  /** The activity catalog could not be loaded (offline). */
-  unavailable: boolean;
   onAdd: () => void;
   onSelect: (log: ActivityLog) => void;
 }
@@ -18,14 +16,7 @@ interface DayActivitiesProps {
  * Physical activity of the day in the diary (It-9): its kcal burned are added
  * to the day's goal. How it ended and its quality are shown as feedback only.
  */
-export function DayActivities({
-  logs,
-  types,
-  isFuture,
-  unavailable,
-  onAdd,
-  onSelect,
-}: DayActivitiesProps) {
+export function DayActivities({ logs, types, isFuture, onAdd, onSelect }: DayActivitiesProps) {
   const total = logs.reduce((sum, log) => sum + (log.calories ?? 0), 0);
 
   function typeName(id: string): string {
@@ -85,7 +76,7 @@ export function DayActivities({
         <button
           type="button"
           onClick={onAdd}
-          disabled={isFuture || unavailable}
+          disabled={isFuture}
           className="flex min-h-11 w-full items-center justify-center gap-2 rounded-lg border border-border text-sm font-medium disabled:opacity-50"
         >
           <Plus aria-hidden className="size-4 text-accent" />
@@ -94,10 +85,6 @@ export function DayActivities({
         {isFuture ? (
           <p className="mt-2 text-center text-xs text-muted">
             La actividad se registra el día que la haces, no por adelantado.
-          </p>
-        ) : unavailable ? (
-          <p className="mt-2 text-center text-xs text-muted">
-            No se pudo cargar el deporte. Comprueba tu conexión.
           </p>
         ) : null}
       </div>

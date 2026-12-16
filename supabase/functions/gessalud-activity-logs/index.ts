@@ -1,55 +1,29 @@
-// gessalud-activity-logs — activity logs (gessalud_activity_logs). GET = list ·
-// POST = create · PUT = update · DELETE (ADR-006). Activity types are a
-// separate resource: see gessalud-activity-types. It-9 (script-011): duration
-// and kcal burned (the diary adds them to the day's goal).
+// gessalud-activity-logs — activity logs. Offline-first sync resource since
+// It-10 (ADR-007): GET ?since=&limit= · PUT { items } (newest wins; soft delete).
+// Duration and kcal burned (script-011): the diary adds the kcal to the day's goal.
 
-import { expectError, serveResource, unwrap } from "../_shared/rest.ts";
+import { type Body, serveResource } from "../_shared/rest.ts";
+import { syncHandlers } from "../_shared/sync-resource.ts";
 
-const COLUMNS =
-  "id, activity_type_id, performed_at, completion, quality, note, duration_minutes, calories";
-
-serveResource({
-  GET: ({ client }) =>
-    client
-      .from("gessalud_activity_logs")
-      .select(COLUMNS)
-      .order("performed_at", { ascending: false })
-      .then(unwrap),
-
-  POST: ({ client, userId, body }) =>
-    client
-      .from("gessalud_activity_logs")
-      .insert({
-        user_id: userId,
-        activity_type_id: body.input.activityTypeId,
-        performed_at: body.input.performedAt,
-        completion: body.input.completion,
-        quality: body.input.quality,
-        note: body.input.note,
-        duration_minutes: body.input.durationMinutes ?? null,
-        calories: body.input.calories ?? null,
-      })
-      .select(COLUMNS)
-      .single()
-      .then(unwrap),
-
-  PUT: ({ client, body }) =>
-    client
-      .from("gessalud_activity_logs")
-      .update({
-        activity_type_id: body.input.activityTypeId,
-        performed_at: body.input.performedAt,
-        completion: body.input.completion,
-        quality: body.input.quality,
-        note: body.input.note,
-        duration_minutes: body.input.durationMinutes ?? null,
-        calories: body.input.calories ?? null,
-      })
-      .eq("id", body.id)
-      .select(COLUMNS)
-      .single()
-      .then(unwrap),
-
-  DELETE: ({ client, body }) =>
-    client.from("gessalud_activity_logs").delete().eq("id", body.id).then(expectError),
-});
+serveResource(
+  syncHandlers({
+    table: "gessalud_activity_logs",
+    columns:
+      "id, activity_type_id, performed_at, completion, quality, note, duration_minutes, " +
+      "calories, created_at, updated_at, deleted_at, synced_at",
+    upsertFunction: "gessalud_upsert_activity_logs",
+    toRecord: (item: Body) => ({
+      id: item.id,
+      activity_type_id: item.activityTypeId,
+      performed_at: item.performedAt,
+      completion: item.completion ?? null,
+      quality: item.quality ?? null,
+      note: item.note ?? null,
+      duration_minutes: item.durationMinutes ?? null,
+      calories: item.calories ?? null,
+      created_at: item.createdAt ?? null,
+      updated_at: item.updatedAt,
+      deleted_at: item.deletedAt ?? null,
+    }),
+  }),
+);

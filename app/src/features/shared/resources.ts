@@ -1,10 +1,3 @@
-import {
-  listActivityLogs,
-  listActivityTypes,
-  type ActivityLog,
-  type ActivityType,
-} from "@/features/activity/api";
-import { listFoods, type Food } from "@/features/foods/api";
 import { listHabitEvents, listHabits, type Habit, type HabitEvent } from "@/features/habits/api";
 import { listMilestones, type Milestone } from "@/features/milestones/api";
 import {
@@ -13,7 +6,6 @@ import {
   type HydrationLog,
   type HydrationSettings,
 } from "@/features/hydration/api";
-import { listRecipes, type Recipe } from "@/features/recipes/api";
 import { listShoppingItems, type ShoppingItem } from "@/features/shopping/api";
 import { getProfileSettings, type ProfileSettings } from "@/features/profile/api";
 import { listSleepLogs, listSleepTags, type SleepLog, type SleepTag } from "@/features/sleep/api";
@@ -24,6 +16,8 @@ import type { Resource } from "@/features/shared/data-cache";
  * Shared resource descriptors (ADR-005). Every page that reads the same data
  * uses the same descriptor, so the cache entry — and any in-place mutation —
  * is shared (e.g. a weight added in /health shows up on the dashboard).
+ * Foods, recipes and physical activity are not here: since It-10 they live in
+ * the local database (ADR-007, `features/diary/local-hooks.ts`).
  */
 export const weightLogsResource: Resource<WeightLog[]> = {
   key: "weightLogs",
@@ -58,26 +52,6 @@ export const sleepLogsResource: Resource<SleepLog[]> = {
 export const sleepTagsResource: Resource<SleepTag[]> = {
   key: "sleepTags",
   fetch: listSleepTags,
-};
-
-export const activityTypesResource: Resource<ActivityType[]> = {
-  key: "activityTypes",
-  fetch: listActivityTypes,
-};
-
-export const activityLogsResource: Resource<ActivityLog[]> = {
-  key: "activityLogs",
-  fetch: listActivityLogs,
-};
-
-export const foodsResource: Resource<Food[]> = {
-  key: "foods",
-  fetch: listFoods,
-};
-
-export const recipesResource: Resource<Recipe[]> = {
-  key: "recipes",
-  fetch: listRecipes,
 };
 
 export const shoppingItemsResource: Resource<ShoppingItem[]> = {
