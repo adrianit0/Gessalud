@@ -32,6 +32,8 @@ import {
   type StepSubmission,
 } from "@/features/recipes/recipe-wizard";
 import type { recipeMetaSchema } from "@/features/recipes/schemas";
+import { formatGramsValue } from "@/features/diary/nutrition";
+import { recipeNutrientsPerServing } from "@/features/foods/nutrition";
 import { useRegisterPageRefresh, useResource, useSetCache } from "@/features/shared/data-cache";
 import { foodsResource, recipesResource, shoppingItemsResource } from "@/features/shared/resources";
 import { sendToShopping, ShoppingApiError } from "@/features/shopping/api";
@@ -294,6 +296,8 @@ export default function RecipesPage() {
         <ul className="flex flex-col gap-3">
           {recipes.map((recipe) => {
             const perServing = recipePerServing(recipe, foodsById);
+            // It-9: a recipe is used as a food — show its macros per serving.
+            const macros = recipeNutrientsPerServing(recipe, foodsById);
             const cover = coverPath(recipe);
             return (
               <li
@@ -352,6 +356,13 @@ export default function RecipesPage() {
                             ? "Calorías/ración: desconocidas (!)"
                             : `${formatKcal(perServing)} / ración`}
                         </span>
+                        {perServing !== null ? (
+                          <span>
+                            C {formatGramsValue(macros.carbs ?? 0)} g · G{" "}
+                            {formatGramsValue(macros.fat ?? 0)} g · P{" "}
+                            {formatGramsValue(macros.protein ?? 0)} g
+                          </span>
+                        ) : null}
                         {averageStars(recipe.ratings) !== null ? (
                           <span className="flex items-center gap-1">
                             <StarsDisplay value={averageStars(recipe.ratings) as number} />

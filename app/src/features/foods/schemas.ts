@@ -42,14 +42,56 @@ const optionalCalories = z
     "Introduce unas calorías válidas (0 o más)",
   );
 
+/** Optional non-negative amount (grams of a nutrient), comma decimals; "" → null. */
+const optionalAmount = z
+  .string()
+  .optional()
+  .transform((value) => parseDecimal(value ?? ""))
+  .refine(
+    (value) => value === null || (Number.isFinite(value) && value >= 0 && value <= 10000),
+    "Introduce un valor válido (0 o más)",
+  );
+
+/** Optional serving size (> 0) in the food's unit; "" → null. */
+const optionalServing = z
+  .string()
+  .optional()
+  .transform((value) => parseDecimal(value ?? ""))
+  .refine(
+    (value) => value === null || (Number.isFinite(value) && value > 0 && value <= 100000),
+    "Introduce un tamaño de ración mayor que 0",
+  );
+
+/**
+ * Food form. The nutrition values are validated as typed (per 100 g/ml, per
+ * unit or per serving, depending on the form's basis); the form converts them
+ * to the food's reference (per 100 g/ml or per 1 ud) before saving (It-9).
+ */
 export const foodSchema = z.object({
   name: z.string().trim().min(1, "El nombre es obligatorio").max(60, "Máximo 60 caracteres"),
   unit: z.enum(unitValues, { message: "Elige un tipo de medición" }),
   caloriesReference: optionalCalories,
   caloriesPending: z.boolean(),
+  brand: z
+    .string()
+    .max(60, "Máximo 60 caracteres")
+    .optional()
+    .transform((value) => value?.trim() || null),
+  servingSize: optionalServing,
+  fat: optionalAmount,
+  satFat: optionalAmount,
+  carbs: optionalAmount,
+  sugar: optionalAmount,
+  fiber: optionalAmount,
+  protein: optionalAmount,
+  salt: optionalAmount,
+  isFavorite: z
+    .boolean()
+    .optional()
+    .transform((value) => value ?? false),
 });
 
-export type FoodInput = z.infer<typeof foodSchema>;
+export type FoodInput = z.output<typeof foodSchema>;
 
 /** Quantity for an ingredient: positive decimal, comma allowed. */
 export const ingredientSchema = z.object({

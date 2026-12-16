@@ -1,4 +1,5 @@
 import { DataGatewayError, invokeRest, type HttpMethod } from "@/lib/data-gateway";
+import type { SavedMeal, SavedMealItem } from "@/features/diary/saved-meals";
 import type { DayNote, DiaryEntry, EntrySource, EntryUnit, Meal } from "@/features/diary/schemas";
 
 /**
@@ -53,6 +54,16 @@ interface DayNoteRow {
   synced_at: string;
 }
 
+interface SavedMealRow {
+  id: string;
+  name: string;
+  items: SavedMealItem[];
+  created_at: string;
+  updated_at: string;
+  deleted_at: string | null;
+  synced_at: string;
+}
+
 function toNumber(value: NumericValue): number | null {
   return value === null ? null : Number(value);
 }
@@ -89,6 +100,18 @@ export function toDiaryEntry(row: DiaryEntryRow): DiaryEntry {
     updatedAt: normalizeTimestamp(row.updated_at),
     deletedAt: row.deleted_at ? normalizeTimestamp(row.deleted_at) : null,
     // Kept verbatim: it is the server cursor (microsecond precision).
+    syncedAt: row.synced_at,
+  };
+}
+
+export function toSavedMeal(row: SavedMealRow): SavedMeal {
+  return {
+    id: row.id,
+    name: row.name,
+    items: Array.isArray(row.items) ? row.items : [],
+    createdAt: normalizeTimestamp(row.created_at),
+    updatedAt: normalizeTimestamp(row.updated_at),
+    deletedAt: row.deleted_at ? normalizeTimestamp(row.deleted_at) : null,
     syncedAt: row.synced_at,
   };
 }
@@ -156,4 +179,26 @@ export async function pullDayNotes(since: string | null, limit: number): Promise
 export async function pushDayNotes(notes: DayNote[]): Promise<void> {
   const items = notes.map(({ noteDate, note, updatedAt }) => ({ noteDate, note, updatedAt }));
   await call<null>("gessalud-day-notes", "PUT", { items });
+}
+
+export async function pullSavedMeals(since: string | null, limit: number): Promise<SavedMeal[]> {
+  const rows = await call<SavedMealRow[]>(
+    "gessalud-saved-meals",
+    "GET",
+    undefined,
+    pageQuery(since, limit),
+  );
+  return rows.map(toSavedMeal);
+}
+
+export async function pushSavedMeals(meals: SavedMeal[]): Promise<void> {
+  const items = meals.map(({ id, name, items: mealItems, createdAt, updatedAt, deletedAt }) => ({
+    id,
+    name,
+    items: mealItems,
+    createdAt,
+    updatedAt,
+    deletedAt,
+  }));
+  await call<null>("gessalud-saved-meals", "PUT", { items });
 }

@@ -86,6 +86,8 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_diary_entries` | Entradas del diario (sustituye a `gessalud_food_logs`, cuyas filas se migran con el mismo `id`) | `entry_date date`, `meal` (`breakfast`/`lunch`/`afternoon_snack`/`dinner`/`snack`), `food_id?`, `recipe_id?` (on delete set null), `name?`, `quantity?`, `unit?` (`ud`/`ml`/`gr`/`serving`), `servings?`, **copia de valores** `kcal`, `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?`, `entry_time time?`, `note?`, `source` (`manual`/`quick`/`import_mfp`), `created_at`, `updated_at`, `deleted_at?`, `synced_at` |
 | `gessalud_day_notes` | Nota libre por día | PK `(user_id, note_date)`, `note`, `updated_at`, `synced_at`. Nota vacía = sin nota |
 
+`gessalud_saved_meals` (It-9, `script-010.sql`): comidas guardadas — `id` (UUID del dispositivo), `name`, `items jsonb` (cada ítem: `foodId?`, `recipeId?`, `name`, `quantity?`, `unit?`, `servings?` y copia de valores), `created_at`, `updated_at`, `deleted_at`, `synced_at`; función `gessalud_upsert_saved_meals(jsonb)`. Los ítems van en JSON para sincronizarse como un registro completo.
+
 `gessalud_foods` gana en It-8: `brand?`, `serving_size?` (en la unidad del alimento), macros por referencia (igual que `calories_reference`: por 1 ud o por 100 ml/gr) `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?` e `is_favorite`.
 
 Funciones SQL: `gessalud_upsert_diary_entries(jsonb)` y `gessalud_upsert_day_notes(jsonb)` (`security invoker`; altas, ediciones y borrados lógicos por lotes, idempotentes, con LWW por `updated_at`).

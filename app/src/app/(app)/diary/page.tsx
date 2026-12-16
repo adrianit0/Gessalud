@@ -4,14 +4,20 @@ import { useLiveQuery } from "dexie-react-hooks";
 import { useCallback, useState } from "react";
 import { BottomSheet } from "@/components/bottom-sheet";
 import { UndoToast } from "@/components/undo-toast";
+import { AddSheet } from "@/features/diary/add-sheet";
+import { CopyFrom } from "@/features/diary/copy-from";
 import { DayNoteEditor } from "@/features/diary/day-note-editor";
 import { DaySummary } from "@/features/diary/day-summary";
+import { EntryActions } from "@/features/diary/entry-actions";
 import { EntryForm, type EntryFormResult } from "@/features/diary/entry-form";
+import { copyOfEntry } from "@/features/diary/from-catalog";
 import { DEFAULT_GOALS } from "@/features/diary/goals";
 import { useLocalData } from "@/features/diary/local-data-provider";
+import { MealActions } from "@/features/diary/meal-actions";
 import { MealSection, entryDisplayName } from "@/features/diary/meal-section";
 import { groupByMeal, sumNutrients } from "@/features/diary/nutrition";
 import {
+  createEntries,
   createEntry,
   deleteEntry,
   listDayEntries,
@@ -19,17 +25,41 @@ import {
   saveDayNote,
   updateEntry,
 } from "@/features/diary/repository";
-import { mealLabels, mealValues, type DiaryEntry, type Meal } from "@/features/diary/schemas";
-import { weekDates } from "@/features/diary/week";
+import {
+  createSavedMeal,
+  deleteSavedMeal,
+  itemFromEntry,
+  listSavedMeals,
+} from "@/features/diary/saved-meals";
+import {
+  mealLabels,
+  mealValues,
+  type DiaryEntry,
+  type Meal,
+  type NewEntryInput,
+} from "@/features/diary/schemas";
+import { shortDateLabel, weekDates } from "@/features/diary/week";
 import { WeekStrip } from "@/features/diary/week-strip";
 import { addFood, FoodApiError, type Food } from "@/features/foods/api";
-import { useRegisterPageRefresh, useUpdateCache } from "@/features/shared/data-cache";
-import { foodsResource } from "@/features/shared/resources";
-import { currentTimeHhmm, todayIsoDate } from "@/lib/dates";
+import type { FoodInput } from "@/features/foods/schemas";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { foodsResource, recipesResource } from "@/features/shared/resources";
+import { addDays, currentTimeHhmm, todayIsoDate } from "@/lib/dates";
 
 const EMPTY_DATES: ReadonlySet<string> = new Set();
+const NO_ENTRIES: DiaryEntry[] = [];
+const HISTORY_DAYS = 90;
 
-type SheetState = { mode: "create"; meal: Meal } | { mode: "edit"; entry: DiaryEntry } | null;
+type SheetState =
+  | { mode: "add"; meal: Meal; time: string }
+  | { mode: "edit"; entry: DiaryEntry }
+  | { mode: "meal"; meal: Meal }
+  | null;
+
+interface UndoState {
+  message: string;
+  undo: () => Promise<void>;
+}
 
 function foodErrorMessage(error: unknown): string {
   if (error instanceof FoodApiError && error.isNetworkError) {
@@ -41,19 +71,30 @@ function foodErrorMessage(error: unknown): string {
   return "La comida está guardada, pero no se ha podido crear el alimento.";
 }
 
+function plural(count: number, one: string, many: string): string {
+  return `${count} ${count === 1 ? one : many}`;
+}
+
 /**
- * Nutrition diary (It-8, HU-080..085): one day with its 5 meals, totals and
- * goal summary, quick log, editing and delete with undo, and a day note. Reads
- * the local database reactively and writes local-first (ADR-007).
+ * Nutrition diary (It-8 + It-9): one day with its 5 meals, totals and goal
+ * summary; add from my foods, saved meals and recipes (Recientes, Frecuentes,
+ * Favoritos) or quick log; edit, move, copy, duplicate and delete with undo;
+ * copy a meal or the whole day from another date; day note. Reads the local
+ * database reactively and writes local-first (ADR-007).
  */
 export default function DiaryPage() {
   const { db, requestSync, isSyncing, syncError } = useLocalData();
   const [today] = useState(todayIsoDate);
   const [date, setDate] = useState(today);
   const [sheet, setSheet] = useState<SheetState>(null);
-  const [undo, setUndo] = useState<{ id: string; name: string } | null>(null);
+  const [undo, setUndo] = useState<UndoState | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const updateCache = useUpdateCache();
+
+  // Catalog (online, ADR-005) for the "Añadir" sheet.
+  const foodsRes = useResource(foodsResource);
+  const recipesRes = useResource(recipesResource);
+  const catalogError =
+    (!foodsRes.loaded && foodsRes.error) || (!recipesRes.loaded && recipesRes.error) || null;
 
   // Results carry their date: while a new day loads, the previous day's data
   // is never shown (nor used to seed the note editor).
@@ -68,6 +109,21 @@ export default function DiaryPage() {
   const current = dayData?.date === date ? dayData : null;
   const entries = current?.entries;
   const pending = useLiveQuery(() => db.syncQueue.count(), [db]) ?? 0;
+  const savedMeals = useLiveQuery(() => listSavedMeals(db), [db]) ?? [];
+
+  // Recientes / Frecuentes: last 90 days, only read while the sheet is open.
+  const isAdding = sheet?.mode === "add";
+  const history =
+    useLiveQuery(
+      () =>
+        isAdding
+          ? db.diaryEntries
+              .where("entryDate")
+              .between(addDays(today, -HISTORY_DAYS), "9999-12-31", true, true)
+              .toArray()
+          : Promise.resolve(NO_ENTRIES),
+      [db, isAdding, today],
+    ) ?? NO_ENTRIES;
 
   // Days of the visible week with at least one live entry (check marks).
   const week = weekDates(date);
@@ -81,13 +137,56 @@ export default function DiaryPage() {
     return new Set(rows.filter((row) => !row.deletedAt).map((row) => row.entryDate));
   }, [db, weekStart, weekEnd]);
 
-  // The header "Actualizar" button runs a sync pass for this page.
-  useRegisterPageRefresh(requestSync);
+  // The header "Actualizar" button syncs the diary and reloads the catalog.
+  useRegisterPageRefresh(requestSync, foodsRes.refresh, recipesRes.refresh);
 
   const closeSheet = useCallback(() => setSheet(null), []);
   const dismissUndo = useCallback(() => setUndo(null), []);
 
-  async function handleCreate(result: EntryFormResult) {
+  /** Closes the sheet, offers an undo if given and uploads the change. */
+  function done(undoState?: UndoState) {
+    setSheet(null);
+    setNotice(null);
+    if (undoState) {
+      setUndo(undoState);
+    }
+    void requestSync();
+  }
+
+  /** Creates entries and offers to undo them (soft delete). */
+  async function addWithUndo(inputs: NewEntryInput[], message: string) {
+    const created = await createEntries(db, inputs);
+    done({
+      message,
+      undo: async () => {
+        for (const entry of created) {
+          await deleteEntry(db, entry.id);
+        }
+      },
+    });
+  }
+
+  async function handleAddEntries(inputs: NewEntryInput[]) {
+    const message =
+      inputs.length === 1
+        ? `«${inputs[0].name ?? "Entrada"}» añadido`
+        : `${plural(inputs.length, "alimento añadido", "alimentos añadidos")}`;
+    await addWithUndo(inputs, message);
+  }
+
+  function appendFood(food: Food) {
+    if (foodsRes.data) {
+      foodsRes.setData([...foodsRes.data, food].sort((a, b) => a.name.localeCompare(b.name, "es")));
+    }
+  }
+
+  async function handleCreateFood(input: FoodInput): Promise<Food> {
+    const food = await addFood(input);
+    appendFood(food);
+    return food;
+  }
+
+  async function handleQuickLog(result: EntryFormResult) {
     const entry = await createEntry(db, {
       entryDate: date,
       meal: result.meal,
@@ -109,9 +208,7 @@ export default function DiaryPage() {
       note: null,
       source: "quick",
     });
-    setSheet(null);
-    setNotice(null);
-    void requestSync();
+    done();
 
     if (result.saveAsFood && result.name) {
       try {
@@ -126,9 +223,7 @@ export default function DiaryPage() {
           carbs: result.carbs,
           protein: result.protein,
         });
-        updateCache(foodsResource, (previous: Food[]) =>
-          [...previous, food].sort((a, b) => a.name.localeCompare(b.name, "es")),
-        );
+        appendFood(food);
         await updateEntry(db, entry.id, { foodId: food.id, quantity: 1, unit: "ud" });
         void requestSync();
       } catch (error) {
@@ -149,22 +244,77 @@ export default function DiaryPage() {
       quantity: entry.quantity !== null ? (result.quantity ?? entry.quantity) : null,
       entryTime: result.time,
     });
-    setSheet(null);
-    void requestSync();
+    done();
   }
 
   async function handleDelete(entry: DiaryEntry) {
     await deleteEntry(db, entry.id);
-    setSheet(null);
-    setUndo({ id: entry.id, name: entryDisplayName(entry) });
-    void requestSync();
+    done({
+      message: `«${entryDisplayName(entry)}» borrada`,
+      undo: async () => {
+        await restoreEntry(db, entry.id);
+      },
+    });
+  }
+
+  async function handleDuplicate(entry: DiaryEntry) {
+    await addWithUndo(
+      [copyOfEntry(entry, entry.entryDate, entry.meal)],
+      `«${entryDisplayName(entry)}» duplicada`,
+    );
+  }
+
+  async function handleMove(entry: DiaryEntry, toDate: string, toMeal: Meal) {
+    await updateEntry(db, entry.id, { entryDate: toDate, meal: toMeal });
+    done({
+      message: `Movida a ${mealLabels[toMeal].toLowerCase()} del ${shortDateLabel(toDate, today)}`,
+      undo: async () => {
+        await updateEntry(db, entry.id, { entryDate: entry.entryDate, meal: entry.meal });
+      },
+    });
+  }
+
+  async function handleCopy(entry: DiaryEntry, toDate: string, toMeal: Meal) {
+    await addWithUndo(
+      [copyOfEntry(entry, toDate, toMeal)],
+      `Copiada a ${mealLabels[toMeal].toLowerCase()} del ${shortDateLabel(toDate, today)}`,
+    );
+  }
+
+  /** Copies the entries of `fromDate` (one meal, or the whole day) into the viewed date. */
+  async function handleCopyFrom(fromDate: string, meal: Meal | null) {
+    const source = (await listDayEntries(db, fromDate)).filter(
+      (entry) => meal === null || entry.meal === meal,
+    );
+    if (source.length === 0) {
+      setSheet(null);
+      setNotice(
+        `No hay registros ${meal ? `en ${mealLabels[meal].toLowerCase()} ` : ""}del ${shortDateLabel(fromDate, today)} para copiar.`,
+      );
+      return;
+    }
+    await addWithUndo(
+      source.map((entry) => copyOfEntry(entry, date, entry.meal)),
+      `${plural(source.length, "entrada copiada", "entradas copiadas")} del ${shortDateLabel(fromDate, today)}`,
+    );
+  }
+
+  async function handleSaveAsMeal(meal: Meal, name: string) {
+    const mealEntries = (entries ?? []).filter((entry) => entry.meal === meal);
+    const saved = await createSavedMeal(db, name, mealEntries.map(itemFromEntry));
+    done({
+      message: `Comida «${saved.name}» guardada`,
+      undo: async () => {
+        await deleteSavedMeal(db, saved.id);
+      },
+    });
   }
 
   async function handleUndo() {
     if (!undo) {
       return;
     }
-    await restoreEntry(db, undo.id);
+    await undo.undo();
     setUndo(null);
     void requestSync();
   }
@@ -193,7 +343,7 @@ export default function DiaryPage() {
         </p>
       ) : pending > 0 && !isSyncing ? (
         <p className="text-center text-xs text-muted">
-          {pending} {pending === 1 ? "cambio pendiente" : "cambios pendientes"} de subir
+          {plural(pending, "cambio pendiente", "cambios pendientes")} de subir
         </p>
       ) : null}
 
@@ -215,10 +365,24 @@ export default function DiaryPage() {
               key={meal}
               meal={meal}
               entries={groups[meal]}
-              onAdd={(selected) => setSheet({ mode: "create", meal: selected })}
+              onAdd={(selected) =>
+                setSheet({ mode: "add", meal: selected, time: currentTimeHhmm() })
+              }
+              onActions={(selected) => setSheet({ mode: "meal", meal: selected })}
               onSelect={(entry) => setSheet({ mode: "edit", entry })}
             />
           ))}
+          <section
+            aria-label="Copiar el día"
+            className="flex flex-col gap-2 rounded-xl border border-border bg-surface p-4"
+          >
+            <h2 className="text-base font-semibold">Copiar el día entero</h2>
+            <CopyFrom
+              date={date}
+              what="el día"
+              onCopy={(fromDate) => handleCopyFrom(fromDate, null)}
+            />
+          </section>
         </>
       )}
 
@@ -226,12 +390,20 @@ export default function DiaryPage() {
         <DayNoteEditor key={date} initialNote={current.note?.note ?? ""} onSave={handleSaveNote} />
       ) : null}
 
-      {sheet?.mode === "create" ? (
-        <BottomSheet title={`Registro rápido · ${mealLabels[sheet.meal]}`} onClose={closeSheet}>
-          <EntryForm
-            initialMeal={sheet.meal}
-            defaultTime={currentTimeHhmm()}
-            onSubmit={handleCreate}
+      {sheet?.mode === "add" ? (
+        <BottomSheet title={`Añadir a ${mealLabels[sheet.meal]}`} onClose={closeSheet}>
+          <AddSheet
+            date={date}
+            meal={sheet.meal}
+            defaultTime={sheet.time}
+            foods={foodsRes.data}
+            recipes={recipesRes.data}
+            catalogError={catalogError}
+            savedMeals={savedMeals}
+            history={history}
+            onAddEntries={handleAddEntries}
+            onQuickLog={handleQuickLog}
+            onCreateFood={handleCreateFood}
           />
         </BottomSheet>
       ) : null}
@@ -244,12 +416,31 @@ export default function DiaryPage() {
             onSubmit={(result) => handleEdit(sheet.entry, result)}
             onDelete={() => void handleDelete(sheet.entry)}
           />
+          <EntryActions
+            entry={sheet.entry}
+            onDuplicate={() => handleDuplicate(sheet.entry)}
+            onMove={(toDate, toMeal) => handleMove(sheet.entry, toDate, toMeal)}
+            onCopy={(toDate, toMeal) => handleCopy(sheet.entry, toDate, toMeal)}
+          />
+        </BottomSheet>
+      ) : null}
+
+      {sheet?.mode === "meal" ? (
+        <BottomSheet title={`Opciones de ${mealLabels[sheet.meal]}`} onClose={closeSheet}>
+          <MealActions
+            date={date}
+            meal={sheet.meal}
+            entryCount={groups?.[sheet.meal].length ?? 0}
+            onCopyFrom={(fromDate) => handleCopyFrom(fromDate, sheet.meal)}
+            onSaveAsMeal={(name) => handleSaveAsMeal(sheet.meal, name)}
+          />
         </BottomSheet>
       ) : null}
 
       {undo ? (
         <UndoToast
-          message={`«${undo.name}» borrada`}
+          key={undo.message}
+          message={undo.message}
           onUndo={() => void handleUndo()}
           onDismiss={dismissUndo}
         />

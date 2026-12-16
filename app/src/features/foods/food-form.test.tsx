@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { FoodForm } from "./food-form";
+import { emptyFoodValues, FoodForm } from "./food-form";
 
 vi.mock("@/features/foods/api", () => {
   class FoodApiError extends Error {
@@ -39,12 +39,17 @@ describe("FoodForm", () => {
     await user.click(screen.getByRole("button", { name: "Crear" }));
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith({
-        name: "Arroz",
-        unit: "gr",
-        caloriesReference: 350,
-        caloriesPending: false,
-      });
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Arroz",
+          unit: "gr",
+          caloriesReference: 350,
+          caloriesPending: false,
+          brand: null,
+          fat: null,
+          isFavorite: false,
+        }),
+      );
     });
   });
 
@@ -59,19 +64,21 @@ describe("FoodForm", () => {
     await user.click(screen.getByRole("button", { name: "Crear" }));
 
     await waitFor(() => {
-      expect(onSubmit).toHaveBeenCalledWith({
-        name: "Pan",
-        unit: "gr",
-        caloriesReference: null,
-        caloriesPending: true,
-      });
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: "Pan",
+          unit: "gr",
+          caloriesReference: null,
+          caloriesPending: true,
+        }),
+      );
     });
   });
 
   it("bloquea la edición del tipo de medición", () => {
     render(
       <FoodForm
-        initial={{ name: "Aceite", unit: "ml", caloriesReference: "884", caloriesPending: false }}
+        initial={{ ...emptyFoodValues(), name: "Aceite", unit: "ml", caloriesReference: "884" }}
         lockUnit
         submitLabel="Guardar"
         submittingLabel="Guardando…"
@@ -79,5 +86,39 @@ describe("FoodForm", () => {
       />,
     );
     expect(screen.getByLabelText("Tipo de medición")).toBeDisabled();
+  });
+
+  it("convierte los valores por ración a la referencia (por 100 g)", async () => {
+    onSubmit.mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    render(<FoodForm submitLabel="Crear" submittingLabel="Creando…" onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText("Nombre del alimento"), "Avena");
+    await user.type(screen.getByLabelText("Tamaño de la ración (g, opcional)"), "40");
+    await user.click(screen.getByRole("button", { name: "Por ración" }));
+    await user.type(screen.getByLabelText("kcal por ración"), "150");
+    await user.type(screen.getByLabelText("Proteína (g)"), "5,2");
+    // Live conversion to the other basis.
+    expect(screen.getByText("Por 100 g:")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear" }));
+
+    await waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledWith(
+        expect.objectContaining({ servingSize: 40, caloriesReference: 375, protein: 13 }),
+      );
+    });
+  });
+
+  it("avisa sin bloquear si las kcal no cuadran con los macros", async () => {
+    onSubmit.mockResolvedValueOnce(undefined);
+    const user = userEvent.setup();
+    render(<FoodForm submitLabel="Crear" submittingLabel="Creando…" onSubmit={onSubmit} />);
+
+    await user.type(screen.getByLabelText("Nombre del alimento"), "Galleta");
+    await user.type(screen.getByLabelText("kcal por 100 gr"), "100");
+    await user.type(screen.getByLabelText("Carbohidratos (g)"), "60");
+    expect(screen.getByText(/no cuadran con los macros/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Crear" }));
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
   });
 });

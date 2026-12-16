@@ -47,8 +47,8 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 | **It-5** | Alimentos + Recetario: catálogo de alimentos reutilizable (`gessalud_foods`), recetas e ingredientes (alimento + cantidad + unidad ud/gr/ml) |
 | **It-6** | Lista de la compra: "Enviar a comprar" desde recetas, gestos (eliminar/editar cantidad), marcar comprado y "Compra completa" (archivar) |
 | **It-7** | Alimentación + Hidratación: registro de comidas (receta / alimento / libre + calorías) e hidratación de agua (objetivo diario, tamaño de vaso, vasos del día con reinicio diario). *Decisiones del propietario (2026-06-13): el azúcar líquido/bebidas (HU-021) y los grupos de alimentos (HU-022) quedan aparcados.* |
-| **It-8** | **Diario nutricional · fase 1**: modelo de datos (`gessalud_diary_entries`, notas del día, macros en alimentos), diario por día con 5 comidas (Desayuno, Almuerzo, Merienda, Cena, Aperitivo), registro rápido, navegación por fechas; capa local Dexie (ADR-007). Sustituye a `/food` |
-| **It-9** | **Diario · fase 2**: mis alimentos con macros completos, comidas guardadas, recetas como alimento, recientes/frecuentes/favoritos, copiar/mover/duplicar |
+| **It-8** ☑ | **Diario nutricional · fase 1**: modelo de datos (`gessalud_diary_entries`, notas del día, macros en alimentos), diario por día con 5 comidas (Desayuno, Almuerzo, Merienda, Cena, Aperitivo), registro rápido, navegación por fechas; capa local Dexie (ADR-007). Sustituye a `/food` |
+| **It-9** 🔄 | **Diario · fase 2** (código 2026-12-16): mis alimentos con macros completos, comidas guardadas, recetas como alimento, recientes/frecuentes/favoritos, copiar/mover/duplicar |
 | **It-10** | **Diario · fase 3**: offline completo y sincronización automática (indicador de pendientes, LWW, apertura sin red) |
 | **It-11** | **Diario · fase 4**: importar CSV de nutrición y ejercicio (kcal opcionales en deporte) y exportar CSV resumen/detallado |
 | **It-12** | **Diario · fase 5**: objetivos (kcal y macros en g o %, por día de la semana, % de kcal de ejercicio) e informes semanales/mensuales |

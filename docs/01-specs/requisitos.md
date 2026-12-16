@@ -148,6 +148,10 @@
 - [ ] (It-8) Puedo registrar en cualquier fecha (pasada o futura) con registro rápido, editar cantidad/comida/hora y borrar con deshacer.
 - [ ] (It-8) Editar un alimento no cambia las entradas ya registradas.
 - [ ] (It-8) Las comidas registradas en It-7 aparecen migradas en el diario.
+- [ ] (It-9) Gestiono mis alimentos con marca, ración y kcal/grasa/grasa saturada/carbohidratos/azúcar/fibra/proteína/sal, introducidos por 100 g o por ración, con aviso si las kcal no cuadran (±15 %) y favoritos.
+- [ ] (It-9) Añado al diario buscando en mis alimentos, comidas guardadas y recetas, con pestañas Recientes/Frecuentes/Favoritos y elección de ración con recálculo en vivo; registrar algo existente lleva ≤ 3 toques.
+- [ ] (It-9) Guardo una comida del diario como "comida guardada" y la añado otro día con un toque.
+- [ ] (It-9) Muevo, copio y duplico entradas; copio una comida o el día entero desde otra fecha (atajo "Copiar desde ayer").
 - [ ] (It-10) Con modo avión registro 3 comidas, cierro la app, la abro y reconecto: todo llega al servidor sin duplicados.
 - [ ] (It-11) Importar el mismo CSV dos veces no añade nada la segunda vez.
 

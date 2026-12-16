@@ -1,8 +1,9 @@
 import Dexie, { type Table } from "dexie";
+import type { SavedMeal } from "@/features/diary/saved-meals";
 import type { DayNote, DiaryEntry } from "@/features/diary/schemas";
 
 /** Local tables that sync with the server (ADR-007). */
-export type SyncTable = "diaryEntries" | "dayNotes";
+export type SyncTable = "diaryEntries" | "dayNotes" | "savedMeals";
 
 /**
  * Pending-change marker: which record changed and at what `updatedAt`. The
@@ -29,6 +30,7 @@ export interface SyncStateRow {
 export class LocalDb extends Dexie {
   diaryEntries!: Table<DiaryEntry, string>;
   dayNotes!: Table<DayNote, string>;
+  savedMeals!: Table<SavedMeal, string>;
   syncQueue!: Table<SyncMarker, [SyncTable, string]>;
   syncState!: Table<SyncStateRow, SyncTable>;
 
@@ -39,6 +41,10 @@ export class LocalDb extends Dexie {
       dayNotes: "noteDate",
       syncQueue: "[table+key], table",
       syncState: "resource",
+    });
+    // It-9: saved meals (items embedded, synced as one record).
+    this.version(2).stores({
+      savedMeals: "id",
     });
   }
 }

@@ -10,6 +10,7 @@ import {
   saveDayNote,
   updateEntry,
 } from "@/features/diary/repository";
+import type { SavedMeal } from "@/features/diary/saved-meals";
 import type { DayNote, DiaryEntry, NewEntryInput } from "@/features/diary/schemas";
 import { applyRemote, PAGE_SIZE, syncAll, type SyncApi } from "@/features/diary/sync";
 
@@ -46,6 +47,7 @@ const input: NewEntryInput = {
 class FakeServer implements SyncApi {
   entries = new Map<string, DiaryEntry>();
   notes = new Map<string, DayNote>();
+  savedMeals = new Map<string, SavedMeal>();
   pushCalls = 0;
   private clock = 0;
   onPush: (() => Promise<void>) | null = null;
@@ -93,6 +95,14 @@ class FakeServer implements SyncApi {
 
   async pullDayNotes(since: string | null, limit: number) {
     return this.page(this.notes, since, limit);
+  }
+
+  async pushSavedMeals(meals: SavedMeal[]) {
+    meals.forEach((meal) => this.upsert(this.savedMeals, meal.id, { ...meal }));
+  }
+
+  async pullSavedMeals(since: string | null, limit: number) {
+    return this.page(this.savedMeals, since, limit);
   }
 
   /** A change made on another device. */
@@ -172,6 +182,8 @@ describe("syncAll", () => {
       pullDiaryEntries: server.pullDiaryEntries.bind(server),
       pushDayNotes: server.pushDayNotes.bind(server),
       pullDayNotes: server.pullDayNotes.bind(server),
+      pushSavedMeals: server.pushSavedMeals.bind(server),
+      pullSavedMeals: server.pullSavedMeals.bind(server),
     };
     await createEntry(db, input);
     await expect(syncAll(db, offline)).rejects.toThrow("offline");

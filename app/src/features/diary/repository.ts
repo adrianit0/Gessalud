@@ -66,6 +66,32 @@ async function changeEntry(
   return entry;
 }
 
+/** Creates several entries in one transaction (saved meal, copies). */
+export async function createEntries(db: LocalDb, inputs: NewEntryInput[]): Promise<DiaryEntry[]> {
+  const entries = inputs.map((input) => {
+    const now = nextTimestamp();
+    return {
+      ...input,
+      id: newId(),
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+      syncedAt: null,
+    } satisfies DiaryEntry;
+  });
+  await db.transaction("rw", db.diaryEntries, db.syncQueue, async () => {
+    await db.diaryEntries.bulkPut(entries);
+    await db.syncQueue.bulkPut(
+      entries.map((entry) => ({
+        table: "diaryEntries" as const,
+        key: entry.id,
+        updatedAt: entry.updatedAt,
+      })),
+    );
+  });
+  return entries;
+}
+
 export function updateEntry(db: LocalDb, id: string, changes: EntryChanges): Promise<DiaryEntry> {
   return changeEntry(db, id, changes);
 }

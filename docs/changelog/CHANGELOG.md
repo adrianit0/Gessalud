@@ -2,6 +2,21 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 9 — Diario nutricional, fase 2 (código 2026-12-16; pendiente aplicar/desplegar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-09.md`. Backend nuevo: `script-010.sql` y la función `gessalud-saved-meals`; `gessalud-foods` redesplegada.
+
+### Añadido
+- **Mis alimentos** (`/foods`, antes "Catálogo de alimentos"): marca, **tamaño de ración**, kcal y **grasa, grasa saturada, carbohidratos, azúcar, fibra, proteína y sal**. Se pueden introducir **por 100 g/ml (o por unidad) o por ración** y se ve la conversión al otro formato en vivo; se guardan por la referencia del alimento. **Aviso sin bloquear** si las kcal no cuadran con 4×C + 4×P + 9×G (±15 %). **Favoritos** con estrella y buscador por nombre o marca.
+- **Añadir al diario** (botón "+" de cada comida): buscador sobre **mis alimentos, comidas guardadas y recetas** (sin tildes ni mayúsculas), pestañas **Recientes / Frecuentes / Favoritos** (calculadas en el dispositivo con los últimos 90 días), botón "+" directo en cada fila (≤ 3 toques), **selector de ración** (g/ml, 100 g/ml, unidad o la ración definida, × número) con **valores recalculados en vivo**, registro rápido y "Nuevo alimento" sin salir del panel.
+- **Comidas guardadas**: "Guardar como comida" en las opciones (···) de cada comida del diario; se añaden con un toque (cada alimento se recalcula con sus valores actuales si sigue existiendo). Página **"Mis comidas"** en "Más" para renombrar o borrar. Funcionan sin conexión (Dexie + `gessalud_saved_meals`, ítems en JSON).
+- **Recetas como alimento**: valores por ración (kcal y macros) calculados desde sus ingredientes; visibles en el recetario.
+- **Copiar y mover**: en cada entrada, **Duplicar** y **Mover o copiar** a otra fecha y comida; en cada comida y en el día entero, **"Copiar desde ayer"** y **"Copiar desde…"**. Todo con **Deshacer**.
+- Tests: 209 en total (Vitest) — raciones, conversiones, aviso de kcal, recetas, entradas desde el catálogo, **editar un alimento no cambia días pasados**, recientes/frecuentes, comidas guardadas (Dexie) y componentes del panel Añadir y del formulario.
+
+### Pendiente del propietario
+- Aplicar `script-010.sql`; desplegar `gessalud-saved-meals` y `gessalud-foods`; verificar (T9-09).
+
 ## Iteración 8 — Diario nutricional, fase 1 (código 2026-12-16; pendiente aplicar/desplegar y verificar)
 
 > Prioridad del propietario (2026-12-16): se **pausa** el cierre de It-7 y se prioriza el seguimiento de **calorías y macros** en 5 iteraciones (It-8..It-12). Dashboard completo → It-13, privacidad → It-14. Tareas en `docs/03-tasks/tareas-iteracion-08.md`; decisión de arquitectura en **ADR-007**.

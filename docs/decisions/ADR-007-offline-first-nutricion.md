@@ -13,7 +13,7 @@ Con ADR-005 la app solo guarda datos en memoria y cada lectura/escritura necesit
 ## Decisión
 
 ### 1. Alcance
-Solo el **dominio de nutrición** es offline-first: diario (`gessalud_diary_entries`), notas del día (`gessalud_day_notes`) y, a partir de la It-10, alimentos, comidas guardadas, recetas (sin fotos) y objetivos. **El resto de módulos** (peso, sueño, deporte, hábitos, hitos, perfil, hidratación, lista de la compra) **sigue con ADR-005**.
+Solo el **dominio de nutrición** es offline-first: diario (`gessalud_diary_entries`), notas del día (`gessalud_day_notes`), comidas guardadas (`gessalud_saved_meals`, It-9, ítems en `jsonb` para sincronizarse como un registro) y, a partir de la It-10, alimentos, recetas (sin fotos) y objetivos. **El resto de módulos** (peso, sueño, deporte, hábitos, hitos, perfil, hidratación, lista de la compra) **sigue con ADR-005**.
 
 ### 2. Base de datos local: Dexie (IndexedDB)
 - La interfaz de nutrición **lee de la base local** con consultas reactivas (`useLiveQuery` de `dexie-react-hooks`), no de `useResource`.

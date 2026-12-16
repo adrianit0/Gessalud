@@ -1,9 +1,12 @@
 import {
   pullDayNotes,
   pullDiaryEntries,
+  pullSavedMeals,
   pushDayNotes,
   pushDiaryEntries,
+  pushSavedMeals,
 } from "@/features/diary/api";
+import type { SavedMeal } from "@/features/diary/saved-meals";
 import type { LocalDb, SyncMarker, SyncTable } from "@/features/diary/local-db";
 import type { DayNote, DiaryEntry } from "@/features/diary/schemas";
 
@@ -23,6 +26,8 @@ export interface SyncApi {
   pushDiaryEntries: (entries: DiaryEntry[]) => Promise<void>;
   pullDayNotes: (since: string | null, limit: number) => Promise<DayNote[]>;
   pushDayNotes: (notes: DayNote[]) => Promise<void>;
+  pullSavedMeals: (since: string | null, limit: number) => Promise<SavedMeal[]>;
+  pushSavedMeals: (meals: SavedMeal[]) => Promise<void>;
 }
 
 export const serverSyncApi: SyncApi = {
@@ -30,6 +35,8 @@ export const serverSyncApi: SyncApi = {
   pushDiaryEntries,
   pullDayNotes,
   pushDayNotes,
+  pullSavedMeals,
+  pushSavedMeals,
 };
 
 interface Syncable {
@@ -56,6 +63,13 @@ const dayNotesSpec: ResourceSpec<DayNote> = {
   keyOf: (note) => note.noteDate,
   pull: (api, since, limit) => api.pullDayNotes(since, limit),
   push: (api, records) => api.pushDayNotes(records),
+};
+
+const savedMealsSpec: ResourceSpec<SavedMeal> = {
+  table: "savedMeals",
+  keyOf: (meal) => meal.id,
+  pull: (api, since, limit) => api.pullSavedMeals(since, limit),
+  push: (api, records) => api.pushSavedMeals(records),
 };
 
 function tableOf<T>(db: LocalDb, table: SyncTable) {
@@ -147,7 +161,12 @@ export async function syncAll(db: LocalDb, api: SyncApi = serverSyncApi): Promis
   const pulledEntries = await pullResource(db, api, diaryEntriesSpec);
   const pushedNotes = await pushResource(db, api, dayNotesSpec);
   const pulledNotes = await pullResource(db, api, dayNotesSpec);
-  return { pushed: pushedEntries + pushedNotes, pulled: pulledEntries + pulledNotes };
+  const pushedMeals = await pushResource(db, api, savedMealsSpec);
+  const pulledMeals = await pullResource(db, api, savedMealsSpec);
+  return {
+    pushed: pushedEntries + pushedNotes + pushedMeals,
+    pulled: pulledEntries + pulledNotes + pulledMeals,
+  };
 }
 
 /** Number of records waiting to be uploaded. */

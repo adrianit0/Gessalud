@@ -1,4 +1,4 @@
-import { Plus } from "lucide-react";
+import { Ellipsis, Plus } from "lucide-react";
 import {
   formatGramsValue,
   formatKcalValue,
@@ -11,6 +11,8 @@ interface MealSectionProps {
   meal: Meal;
   entries: DiaryEntry[];
   onAdd: (meal: Meal) => void;
+  /** Opens the meal's options (copy from…, save as meal). */
+  onActions: (meal: Meal) => void;
   onSelect: (entry: DiaryEntry) => void;
 }
 
@@ -34,7 +36,7 @@ function entryDetail(entry: DiaryEntry): string {
 }
 
 /** One meal of the day: totals, its entries and the "+" button. */
-export function MealSection({ meal, entries, onAdd, onSelect }: MealSectionProps) {
+export function MealSection({ meal, entries, onAdd, onActions, onSelect }: MealSectionProps) {
   const totals = sumNutrients(entries);
   const label = mealLabels[meal];
 
@@ -54,6 +56,14 @@ export function MealSection({ meal, entries, onAdd, onSelect }: MealSectionProps
             {formatGramsValue(totals.protein)}
           </p>
         </div>
+        <button
+          type="button"
+          onClick={() => onActions(meal)}
+          aria-label={`Opciones de ${label}`}
+          className="flex size-11 items-center justify-center rounded-full text-muted active:text-accent"
+        >
+          <Ellipsis aria-hidden className="size-5" />
+        </button>
         <button
           type="button"
           onClick={() => onAdd(meal)}

@@ -1,11 +1,22 @@
-import { describe, expect, it } from "vitest";
-import type { Food } from "@/features/foods/api";
+import { describe, expect, it, vi } from "vitest";
+import { EMPTY_FOOD_NUTRITION, type Food } from "@/features/foods/api";
 import type { Recipe } from "@/features/recipes/api";
 import type { ShoppingItem } from "@/features/shopping/api";
 import { itemsFromRecipe, remainingAfterArchive, shoppingQuantitySchema } from "./schemas";
 
+// The foods api is imported for a fixture constant; no Supabase client needed.
+vi.mock("@/lib/supabase", () => ({ supabase: {} }));
+
 function food(id: string, name: string, unit: Food["unit"]): Food {
-  return { id, name, unit, caloriesReference: null, caloriesPending: false, deletedAt: null };
+  return {
+    id,
+    name,
+    unit,
+    caloriesReference: null,
+    caloriesPending: false,
+    deletedAt: null,
+    ...EMPTY_FOOD_NUTRITION,
+  };
 }
 
 function recipe(ingredients: Recipe["ingredients"]): Recipe {

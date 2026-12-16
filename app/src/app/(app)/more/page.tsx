@@ -8,6 +8,7 @@ import {
   MoonStar,
   Salad,
   ShoppingCart,
+  Soup,
 } from "lucide-react";
 import Link from "next/link";
 
@@ -15,7 +16,8 @@ import Link from "next/link";
 // comes first; meals are logged in the Diario tab (It-8 replaced /food).
 const sections = [
   { href: "/recipes", label: "Recetas", icon: BookOpen },
-  { href: "/foods", label: "Catálogo de alimentos", icon: Salad },
+  { href: "/foods", label: "Mis alimentos", icon: Salad },
+  { href: "/saved-meals", label: "Mis comidas", icon: Soup },
   { href: "/shopping", label: "Lista de la compra", icon: ShoppingCart },
   { href: "/hydration", label: "Hidratación", icon: GlassWater },
   { href: "/activity", label: "Deporte", icon: Bike },
