@@ -80,6 +80,6 @@ Decisiones detalladas en `docs/03-tasks/tareas-iteracion-10.md` (D10-1..D10-9):
 Cada petición es una invocación de Edge Function, y el plan gratuito de Supabase (500.000 al mes) se comparte con otras apps del mismo proyecto. Una pasada completa son 9 descargas (una por recurso), y antes se lanzaba al volver a la app (cambio de pestaña o de foco), tras cada cambio y cada minuto. Sustituye a lo que dicen la sección 6 y la ampliación It-10 sobre *cuándo* se sincroniza:
 
 - **Subida** (`requestSync`): tras cada cambio, al volver la red y cada 5 min mientras haya pendientes. Solo llama a los recursos con cambios; si no hay ninguno, no hace ninguna petición.
-- **Pasada completa** (subida + descarga de todo, `refresh`): solo con el botón **"Actualizar"** de la cabecera y **la primera vez en un dispositivo** (hasta que cada recurso se ha descargado una vez; el cursor se guarda aunque el recurso venga vacío).
-- **Volver a la app no sincroniza nada.** Consecuencia: lo que se cambie en otro dispositivo no aparece hasta pulsar "Actualizar".
+- **Pasada completa** (subida + descarga de todo, `refresh`; 9 descargas): **al abrir la app** (una vez por arranque) y con el botón **"Actualizar"** de la cabecera.
+- **Volver a la app** (cambio de pestaña, foco, volver del segundo plano en Android) **no sincroniza nada**. Lo cambiado en otro dispositivo aparece al abrir la app de nuevo o al pulsar "Actualizar".
 - En los módulos online (ADR-005), varios componentes que leen el mismo recurso a la vez comparten **una sola petición** (antes, p. ej., la página de agua y su contador pedían cada uno lo suyo).

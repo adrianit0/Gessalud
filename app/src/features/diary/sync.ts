@@ -240,10 +240,9 @@ async function pullResource<K extends SyncTable>(
     if (page.length > 0) {
       await applyRemote(db, table, page);
       cursor = page[page.length - 1].syncedAt ?? cursor;
+      await db.syncState.put({ resource: table, cursor });
       received += page.length;
     }
-    // Saved even when nothing came: it records that this resource was pulled.
-    await db.syncState.put({ resource: table, cursor });
     if (page.length < PAGE_SIZE) {
       return received;
     }
@@ -275,14 +274,9 @@ export async function pushAll(
   return { pushed, photos };
 }
 
-/** True once every resource has been downloaded at least once on this device. */
-export async function hasPulledAll(db: LocalDb): Promise<boolean> {
-  return (await db.syncState.count()) >= SYNC_ORDER.length;
-}
-
 /**
  * One full sync pass: push everything pending (in order), then pull every
- * resource (one request each). Reserved for the first use on a device and the
+ * resource (one request each). Reserved for opening the app and the
  * "Actualizar" button, to save Edge Function invocations.
  */
 export async function syncAll(db: LocalDb, api: SyncApi = serverSyncApi): Promise<SyncResult> {

@@ -16,7 +16,6 @@ import { DEFAULT_NUTRITION_GOALS, GOALS_ID } from "@/features/diary/goals";
 import type { NewEntryInput } from "@/features/diary/schemas";
 import {
   applyRemote,
-  hasPulledAll,
   keyOf,
   PAGE_SIZE,
   pushAll,
@@ -414,12 +413,10 @@ describe("economical sync (fewer Edge Function calls)", () => {
     expect(await db.syncQueue.count()).toBe(0);
   });
 
-  it("remembers the first full download, even of empty resources", async () => {
+  it("a full pass downloads every resource once (one call each)", async () => {
     const server = new FakeServer();
     const db = freshDb();
-    expect(await hasPulledAll(db)).toBe(false);
     await syncAll(db, server.api());
     expect(server.pulls).toEqual(SYNC_ORDER);
-    expect(await hasPulledAll(db)).toBe(true);
   });
 });

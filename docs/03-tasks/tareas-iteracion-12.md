@@ -16,7 +16,7 @@
 - **D12-7 · Navegación**: "Objetivos" e "Informes" en "Más"; enlace "Objetivos" en la tarjeta de calorías del diario.
 - **D12-8 · Inicio** (mejora pedida tras la fase 5): la pantalla de inicio (`/`) es el **Diario**; el Resumen pasa a `/summary`. `/diary` redirige a `/` para los enlaces antiguos.
 - **D12-9 · Registro rápido ampliado**: el "+" añade **Agua** (contador de vasos de hoy en la propia hoja), **Peso** (formulario en la propia hoja; actualiza el historial si ya estaba cargado, sin pedirlo) y **Sueño** (abre la página de Sueño con el formulario que toque: registrar la noche o completarla).
-- **D12-10 · Sincronización económica**: para no agotar las invocaciones de Edge Functions (plan gratuito compartido con otras apps), solo se sube lo que ha cambiado y solo se descarga con "Actualizar" o la primera vez en un dispositivo; volver a la app no sincroniza. Detalle en ADR-007 (ampliación It-12, sincronización económica).
+- **D12-10 · Sincronización económica**: para no agotar las invocaciones de Edge Functions (plan gratuito compartido con otras apps), solo se sube lo que ha cambiado y solo se descarga todo al abrir la app o con "Actualizar"; volver a la app (cambio de pestaña, segundo plano) no sincroniza. Detalle en ADR-007 (ampliación It-12, sincronización económica).
 
 ## Resumen de estado
 
@@ -39,10 +39,10 @@
 3. "Más" → "Objetivos": poner 1800 kcal en gramos (p. ej. 200 / 60 / 120 g) y guardar; el diario usa el nuevo objetivo.
 4. Poner un objetivo propio para el sábado; el sábado el diario lo usa y el resto de días no.
 5. Cambiar el % de ejercicio a 50: un día con 400 kcal de deporte suma 200 al objetivo.
-6. Sin conexión: cambiar el objetivo, reconectar y comprobar que llega al servidor (y, tras pulsar "Actualizar", a otro dispositivo).
+6. Sin conexión: cambiar el objetivo, reconectar y comprobar que llega al servidor (y, al abrirlo o pulsar "Actualizar", a otro dispositivo).
 7. "Más" → "Informes": semana y mes; comprobar media, días por encima, reparto por comida y alimentos. Los totales de cada día coinciden con el diario.
 8. Al abrir la app se ve el **Diario**; "Resumen" está en la barra inferior.
 9. "+" → **Agua**: "Beber un vaso" suma uno; **Peso**: guardar 70,5 kg y verlo en "Salud"; **Sueño**: abre Sueño con el formulario.
-10. **Sincronización**: con las herramientas de desarrollo del navegador (pestaña Red) o el panel de Supabase, cambiar de pestaña y volver no hace llamadas; añadir una comida hace **una** (`gessalud-diary-entries`); "Actualizar" hace la pasada completa.
+10. **Sincronización**: con las herramientas de desarrollo del navegador (pestaña Red) o el panel de Supabase, cambiar de pestaña y volver no hace llamadas; añadir una comida hace **una** (`gessalud-diary-entries`); abrir la app o pulsar "Actualizar" hace la pasada completa (9 descargas).
 - **Hecho cuando**:
   - [ ] Verificado por el propietario; resultado anotado aquí.

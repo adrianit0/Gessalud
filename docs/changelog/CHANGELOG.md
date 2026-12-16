@@ -16,9 +16,9 @@ Formato: una entrada por iteración, la más reciente arriba.
 
 ### Cambiado
 - La **pantalla de inicio es el Diario** (`/`); el Resumen pasa a `/summary` (`/diary` redirige a `/`).
-- **Sincronización económica** (ahorro de invocaciones de Edge Functions): volver a la app o cambiar de pestaña ya no sincroniza; tras un cambio solo se sube ese recurso; la descarga de todo solo ocurre con "Actualizar" o la primera vez en un dispositivo; el reintento de pendientes pasa de 1 a 5 min. Lo cambiado en otro dispositivo aparece al pulsar "Actualizar".
+- **Sincronización económica** (ahorro de invocaciones de Edge Functions): volver a la app o cambiar de pestaña ya no sincroniza; tras un cambio solo se sube ese recurso; la descarga de todo solo ocurre al abrir la app o con "Actualizar"; el reintento de pendientes pasa de 1 a 5 min. Lo cambiado en otro dispositivo aparece al abrir la app o al pulsar "Actualizar".
 - Los componentes que leen el mismo recurso online a la vez comparten una sola petición (antes la página de agua pedía cada dato dos veces).
-- Tests: 269 en total (subida sin llamadas si no hay cambios, primera descarga recordada, petición compartida, destinos del registro rápido).
+- Tests: 269 en total (subida sin llamadas si no hay cambios, pasada completa = una descarga por recurso, petición compartida, destinos del registro rápido).
 
 ### Pendiente del propietario
 - Aplicar `script-014.sql`; desplegar `gessalud-nutrition-goals`; generar la APK; verificar (T12-08).

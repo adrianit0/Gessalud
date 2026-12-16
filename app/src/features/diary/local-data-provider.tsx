@@ -13,13 +13,7 @@ import {
 import { useSession } from "@/features/auth/session-provider";
 import { isOnline, subscribeConnection } from "@/features/diary/connectivity";
 import { openLocalDb, type LocalDb } from "@/features/diary/local-db";
-import {
-  hasPulledAll,
-  isNetworkError,
-  pendingChanges,
-  pushAll,
-  syncAll,
-} from "@/features/diary/sync";
+import { isNetworkError, pendingChanges, pushAll, syncAll } from "@/features/diary/sync";
 
 /**
  * Offline-first data (ADR-007; automatic since It-10, economical since It-12).
@@ -29,10 +23,11 @@ import {
  *   - upload (`requestSync`): after every write, when the connection comes
  *     back and every few minutes while changes are pending. It calls only the
  *     resources with pending changes; with none, nothing is sent.
- *   - full pass (`refresh`, upload + download of every resource): with the
- *     header "Actualizar" button, and once on the first use on a device
- *     (empty local database).
- * Returning to the app (focus, visibility) syncs nothing.
+ *   - full pass (`refresh`, upload + download of every resource): when the
+ *     app opens (this provider mounts once per launch) and with the header
+ *     "Actualizar" button.
+ * Returning to the app (focus, visibility, resuming from the background)
+ * syncs nothing.
  * Runs are serialized; a request during a run queues one more pass (a full
  * one if any queued request asked for it). Without connection nothing is
  * attempted and the changes wait in the queue.
@@ -130,9 +125,8 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
   const refresh = useCallback(() => runSync("full"), [runSync]);
 
   // Connection: initial state and changes (upload what is pending when it
-  // comes back). On entering the app: the first full download if this device
-  // never had one, otherwise only the pending uploads. This is the sync
-  // engine, not a page fetch (ADR-005 still holds for the online modules).
+  // comes back). On opening the app: one full pass. This is the sync engine,
+  // not a page fetch (ADR-005 still holds for the online modules).
   useEffect(() => {
     let active = true;
     const update = (connected: boolean) => {
@@ -145,19 +139,19 @@ export function LocalDataProvider({ children }: { children: React.ReactNode }) {
         void requestSync();
       }
     };
-    void isOnline().then(async (connected) => {
+    void isOnline().then((connected) => {
       onlineRef.current = connected;
       if (active) {
         setOnline(connected);
       }
-      void ((await hasPulledAll(db)) ? requestSync() : refresh());
+      void refresh();
     });
     const unsubscribe = subscribeConnection(update);
     return () => {
       active = false;
       unsubscribe();
     };
-  }, [db, requestSync, refresh]);
+  }, [requestSync, refresh]);
 
   // Retry the upload every few minutes while something is pending.
   useEffect(() => {
