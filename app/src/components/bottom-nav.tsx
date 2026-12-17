@@ -23,6 +23,7 @@ const moreSection = [
   "/more",
   "/recipes",
   "/foods",
+  "/scanner",
   "/saved-meals",
   "/goals",
   "/reports",

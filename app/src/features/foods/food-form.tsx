@@ -54,6 +54,8 @@ export interface FoodFormValues {
   protein: string;
   salt: string;
   isFavorite: boolean;
+  /** EAN/UPC code of a packaged product (It-16), or "". */
+  barcode: string;
 }
 
 export function emptyFoodValues(): FoodFormValues {
@@ -73,6 +75,7 @@ export function emptyFoodValues(): FoodFormValues {
     protein: "",
     salt: "",
     isFavorite: false,
+    barcode: "",
   };
 }
 
@@ -98,6 +101,7 @@ export function valuesFromFood(food: Food): FoodFormValues {
     protein: toText(food.protein),
     salt: toText(food.salt),
     isFavorite: food.isFavorite,
+    barcode: food.barcode ?? "",
   };
 }
 
@@ -235,8 +239,10 @@ export function FoodForm({
       await onSubmit(input);
     } catch (error) {
       setFormError(
-        // Saved on the device (It-10): the only expected failure is a repeated name.
-        error instanceof Error && error.name === "DuplicateNameError"
+        // Saved on the device (It-10): the only expected failures are a repeated
+        // name or barcode.
+        error instanceof Error &&
+          (error.name === "DuplicateNameError" || error.name === "DuplicateBarcodeError")
           ? error.message
           : "No se pudo guardar el alimento.",
       );
@@ -266,6 +272,16 @@ export function FoodForm({
         value={values.brand}
         onChange={(value) => set("brand", value)}
         error={errors.brand}
+        autoComplete="off"
+      />
+
+      <FormField
+        id="foodBarcode"
+        label="Código de barras (opcional)"
+        inputMode="numeric"
+        value={values.barcode}
+        onChange={(value) => set("barcode", value)}
+        error={errors.barcode}
         autoComplete="off"
       />
 

@@ -36,6 +36,7 @@ const titles: Record<string, string> = {
   "/summary": "Resumen",
   "/recipes": "Recetas",
   "/foods": "Mis alimentos",
+  "/scanner": "Escáner",
   "/saved-meals": "Mis comidas",
   "/goals": "Objetivos",
   "/reports": "Informes",

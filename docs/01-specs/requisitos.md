@@ -49,6 +49,7 @@
 - **HU-088** (It-11): importar el historial desde CSV y exportar a CSV.
 - **HU-089** (It-12): objetivos de kcal y macros en g o % (también por día de la semana y con el % de kcal de ejercicio que se suma) e informes semanales/mensuales (medias, días por encima, reparto por comida, alimentos que más kcal aportan). *Las kcal manuales y los objetivos por día los sustituye HU-090 (It-13).*
 - **HU-090** (It-13): Como usuaria, quiero que la app calcule mis kcal diarias a partir de edad, sexo biológico, altura, peso actual y objetivo, plazo y actividad, sin permitirme un plazo que no sea seguro y proponiéndome uno que sí lo sea (`docs/01-specs/objetivos-calculados.md`).
+- **HU-091..HU-095** (It-16): escanear el código de barras de un producto y ver sus datos de Open Food Facts (kcal, macros, Nutri-Score, NOVA, alérgenos, ingredientes, aditivos), histórico solo en el móvil, añadirlo al diario sin crear alimento, pasarlo a «Mis alimentos» con un toque y crear el alimento si no existe (`docs/01-specs/escaner-codigo-barras.md`).
 
 ### Deporte (M3)
 - **HU-030**: Como usuaria, quiero registrar una actividad (pádel, senderismo, gimnasio u otra) con duración, intensidad percibida, fatiga y notas.
@@ -155,6 +156,8 @@
 - [ ] (It-9) Muevo, copio y duplico entradas; copio una comida o el día entero desde otra fecha (atajo "Copiar desde ayer").
 - [ ] (It-10) Con modo avión registro 3 comidas, cierro la app, la abro y reconecto: todo llega al servidor sin duplicados.
 - [ ] (It-11) Importar el mismo CSV dos veces no añade nada la segunda vez.
+- [ ] (It-16) Escaneo un producto y veo kcal, macros, Nutri-Score, NOVA, alérgenos, ingredientes y aditivos; queda en un histórico del móvil que se consulta sin conexión (HU-091, HU-092).
+- [ ] (It-16) Desde el histórico lo añado al diario sin crear alimento, o lo paso a «Mis alimentos» con un toque; volver a escanearlo abre mi alimento (HU-093, HU-094, HU-095). Ver `escaner-codigo-barras.md`.
 
 ### M3 Deporte
 - [ ] (It-9) Mis deportes propios guardan duración aproximada y kcal gastadas, y los gestiono (crear, editar, borrar) en "Mis deportes".

@@ -34,6 +34,16 @@ export function parseDecimal(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : Number.NaN;
 }
 
+/** A typed or scanned barcode without spaces or dashes ("8 410 000-1" → "84100001"). */
+export function normalizeBarcode(value: string): string {
+  return value.replace(/[\s-]/g, "");
+}
+
+/** EAN-8, UPC-A, EAN-13 or GTIN-14: only digits, 8 to 14 of them (It-16). */
+export function isValidBarcode(value: string): boolean {
+  return /^\d{8,14}$/.test(value);
+}
+
 const optionalCalories = z
   .string()
   .transform(parseDecimal)
@@ -89,6 +99,14 @@ export const foodSchema = z.object({
     .boolean()
     .optional()
     .transform((value) => value ?? false),
+  barcode: z
+    .string()
+    .optional()
+    .transform((value) => normalizeBarcode(value ?? "") || null)
+    .refine(
+      (value) => value === null || isValidBarcode(value),
+      "El código de barras debe tener entre 8 y 14 cifras",
+    ),
 });
 
 export type FoodInput = z.output<typeof foodSchema>;

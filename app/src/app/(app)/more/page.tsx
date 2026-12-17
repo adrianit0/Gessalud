@@ -11,6 +11,7 @@ import {
   Heart,
   MoonStar,
   Salad,
+  ScanBarcode,
   ShoppingCart,
   Soup,
   Sprout,
@@ -24,6 +25,7 @@ import Link from "next/link";
 const sections = [
   { href: "/recipes", label: "Recetas", icon: BookOpen, tone: "bg-protein/15 text-protein" },
   { href: "/foods", label: "Mis alimentos", icon: Salad, tone: "bg-success/15 text-success" },
+  { href: "/scanner", label: "Escáner", icon: ScanBarcode, tone: "bg-warning/15 text-warning" },
   { href: "/saved-meals", label: "Mis comidas", icon: Soup, tone: "bg-warning/15 text-warning" },
   { href: "/goals", label: "Objetivos", icon: Target, tone: "bg-danger/15 text-danger" },
   { href: "/reports", label: "Informes", icon: ChartColumn, tone: "bg-kcal/15 text-kcal" },

@@ -71,6 +71,7 @@ import { WeekStrip } from "@/features/diary/week-strip";
 import type { Food } from "@/features/foods/api";
 import { createFood } from "@/features/foods/repository";
 import type { FoodInput } from "@/features/foods/schemas";
+import { resolveBarcode } from "@/features/scanner/lookup";
 import { useRegisterPageRefresh } from "@/features/shared/data-cache";
 import { addDays, currentTimeHhmm, isoDateOfTimestamp, todayIsoDate } from "@/lib/dates";
 
@@ -520,6 +521,7 @@ export default function DiaryPage() {
             onAddEntries={handleAddEntries}
             onQuickLog={handleQuickLog}
             onCreateFood={handleCreateFood}
+            onResolveBarcode={(code) => resolveBarcode(db, code)}
           />
         </BottomSheet>
       ) : null}

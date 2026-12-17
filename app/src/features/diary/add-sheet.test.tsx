@@ -5,6 +5,8 @@ import { EMPTY_FOOD_NUTRITION, type Food } from "@/features/foods/api";
 import { AddSheet } from "@/features/diary/add-sheet";
 import type { SavedMeal } from "@/features/diary/saved-meals";
 import type { DiaryEntry } from "@/features/diary/schemas";
+import type { ScanResolution } from "@/features/scanner/lookup";
+import type { ScanRecord } from "@/features/scanner/history";
 
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
 
@@ -90,7 +92,37 @@ const savedMeal: SavedMeal = {
   syncedAt: null,
 };
 
-function renderSheet() {
+const scannedCookies: ScanRecord = {
+  barcode: "8400000000017",
+  name: "Galletas integrales",
+  brand: "Marca Ficticia",
+  quantityLabel: "300 g",
+  unit: "gr",
+  kcal: 450,
+  fat: 15,
+  satFat: 2,
+  carbs: 65,
+  sugar: 20,
+  fiber: 8,
+  protein: 9,
+  salt: 0.8,
+  servingSize: 30,
+  servingLabel: "30 g",
+  nutriScore: "c",
+  nova: 4,
+  allergens: ["Gluten"],
+  traces: [],
+  ingredients: null,
+  additives: [],
+  imageUrl: null,
+  foodId: null,
+  firstScannedAt: "2026-12-17T10:00:00.000Z",
+  lastScannedAt: "2026-12-17T10:00:00.000Z",
+  scanCount: 1,
+  fetchedAt: "2026-12-17T10:00:00.000Z",
+};
+
+function renderSheet(onResolveBarcode?: (code: string) => Promise<ScanResolution>) {
   const onAddEntries = vi.fn().mockResolvedValue(undefined);
   render(
     <AddSheet
@@ -104,10 +136,66 @@ function renderSheet() {
       onAddEntries={onAddEntries}
       onQuickLog={vi.fn()}
       onCreateFood={vi.fn()}
+      onResolveBarcode={onResolveBarcode}
     />,
   );
   return onAddEntries;
 }
+
+describe("AddSheet · barcode (It-16)", () => {
+  it("hides the scan button without a resolver", () => {
+    renderSheet();
+    expect(
+      screen.queryByRole("button", { name: "Escanear código de barras" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("a typed code opens the portion picker and logs the product without a food", async () => {
+    const resolve = vi.fn(
+      async (): Promise<ScanResolution> => ({
+        kind: "product",
+        record: scannedCookies,
+        fromHistory: false,
+      }),
+    );
+    const onAddEntries = renderSheet(resolve);
+    await userEvent.click(screen.getByRole("button", { name: "Escanear código de barras" }));
+    await userEvent.type(screen.getByLabelText("Código de barras"), "8400000000017");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar código" }));
+    expect(resolve).toHaveBeenCalledWith("8400000000017");
+    expect(
+      await screen.findByRole("heading", { name: "Galletas integrales (Marca Ficticia)" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Añadir" }));
+    expect(onAddEntries).toHaveBeenCalledWith([
+      expect.objectContaining({ foodId: null, meal: "breakfast", quantity: 30, kcal: 135 }),
+    ]);
+  });
+
+  it("a code of my own food opens that food", async () => {
+    const resolve = vi.fn(
+      async (): Promise<ScanResolution> => ({ kind: "food", food: oats, record: null }),
+    );
+    renderSheet(resolve);
+    await userEvent.click(screen.getByRole("button", { name: "Escanear código de barras" }));
+    await userEvent.type(screen.getByLabelText("Código de barras"), "12345678");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar código" }));
+    expect(await screen.findByRole("heading", { name: "Avena" })).toBeInTheDocument();
+  });
+
+  it("offers to create the food when Open Food Facts does not have it", async () => {
+    const resolve = vi.fn(
+      async (): Promise<ScanResolution> => ({ kind: "not_found", barcode: "12345678" }),
+    );
+    renderSheet(resolve);
+    await userEvent.click(screen.getByRole("button", { name: "Escanear código de barras" }));
+    await userEvent.type(screen.getByLabelText("Código de barras"), "12345678");
+    await userEvent.click(screen.getByRole("button", { name: "Buscar código" }));
+    expect(await screen.findByText(/no está en Open Food Facts/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Crear alimento con este código" }));
+    expect(screen.getByLabelText("Código de barras (opcional)")).toHaveValue("12345678");
+  });
+});
 
 describe("AddSheet", () => {
   it("repeats a recent item with one tap on its +", async () => {

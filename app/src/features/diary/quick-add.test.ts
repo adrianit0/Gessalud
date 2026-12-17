@@ -43,6 +43,11 @@ describe("quick add targets", () => {
     expect(quickAddRoute("activity")).toBe("/");
     expect(quickAddRoute("sleep")).toBe("/sleep");
   });
+
+  it("the barcode scanner opens in its own page (It-16)", () => {
+    expect(isDiaryQuickAdd("scan")).toBe(false);
+    expect(quickAddRoute("scan")).toBe("/scanner");
+  });
 });
 
 describe("mealForTime", () => {

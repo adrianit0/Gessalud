@@ -54,6 +54,7 @@ El MVP cubre el caso de uso nuclear: *controlar peso y sostener un hábito sin r
 | **It-11** ☑ | **Diario · fase 4** (código 2026-12-16): importar CSV de nutrición y ejercicio (kcal opcionales en deporte) y exportar CSV resumen/detallado |
 | **It-12** 🔄 | **Diario · fase 5** (código 2026-12-16): objetivos (kcal y macros en g o %, por día de la semana, % de kcal de ejercicio) e informes semanales/mensuales |
 | **It-13** 🔄 | **Objetivos calculados** (código 2026-12-16): cuestionario de 7 datos, BMR Mifflin-St Jeor + actividad, tres límites de seguridad (velocidad, ingesta mínima, déficit máximo) y propuesta de plazo; sin objetivos por día (ADR-008) |
+| **It-16** 🔄 | **Escáner de código de barras** (código 2026-12-17; adelantada a It-14/It-15 por prioridad del propietario): Open Food Facts desde el móvil, ficha con Nutri-Score/NOVA/alérgenos/ingredientes/aditivos, histórico solo local, añadir al diario y pasar a «Mis alimentos» en un toque (ADR-009) |
 | **It-14** | Dashboard completo: todas las tarjetas, progreso semanal/mensual, alertas configurables, síntomas (catálogo + registro) y avisos sanitarios |
 | **It-15** | Exportación JSON, borrado de cuenta (Edge Function), accesibilidad, estados vacíos finales, APK firmado. (El endurecimiento de CORS queda descartado por decisión del propietario, 2026-06-13: las funciones de auth se comparten entre sus 3 proyectos personales — ver RS-04) |
 

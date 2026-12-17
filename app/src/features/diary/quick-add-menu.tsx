@@ -1,4 +1,4 @@
-import { Flame, GlassWater, MoonStar, Scale, Zap } from "lucide-react";
+import { Flame, GlassWater, MoonStar, Scale, ScanBarcode, Zap } from "lucide-react";
 import type { QuickAddOption } from "@/features/diary/quick-add";
 
 interface QuickAddMenuProps {
@@ -14,11 +14,13 @@ const secondary = [
   { option: "water", label: "Agua", icon: GlassWater, circle: "bg-carbs" },
   { option: "weight", label: "Peso", icon: Scale, circle: "bg-accent" },
   { option: "sleep", label: "Sueño", icon: MoonStar, circle: "bg-fat" },
+  { option: "scan", label: "Escanear", icon: ScanBarcode, circle: "bg-warning" },
 ] as const;
 
 /**
  * Content of the bottom bar "+" sheet: food (left) and physical activity
- * (right) as the main options, and water, weight and sleep below.
+ * (right) as the main options, and water, weight, sleep and the barcode
+ * scanner (It-16) below.
  */
 export function QuickAddMenu({ onSelect }: QuickAddMenuProps) {
   return (
@@ -38,14 +40,16 @@ export function QuickAddMenu({ onSelect }: QuickAddMenuProps) {
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-4 gap-2">
         {secondary.map(({ option, label, icon: Icon, circle }) => (
           <button
             key={option}
             type="button"
             onClick={() => onSelect(option)}
-            aria-label={`Registrar ${label.toLowerCase()}`}
-            className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl bg-surface-raised p-3 text-center active:bg-border"
+            aria-label={
+              option === "scan" ? "Escanear código de barras" : `Registrar ${label.toLowerCase()}`
+            }
+            className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl bg-surface-raised p-2 text-center active:bg-border"
           >
             <span className={`flex size-10 items-center justify-center rounded-full ${circle}`}>
               <Icon aria-hidden className="size-5 text-background" strokeWidth={2.5} />

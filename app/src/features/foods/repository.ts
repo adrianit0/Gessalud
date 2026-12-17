@@ -29,8 +29,42 @@ async function assertUniqueName(db: LocalDb, name: string, exceptId?: string): P
   }
 }
 
+/** A barcode already used by another live food of the user (It-16). */
+export class DuplicateBarcodeError extends Error {
+  constructor(readonly food: Food) {
+    super(`El código de barras ya es de «${food.name}».`);
+    this.name = "DuplicateBarcodeError";
+  }
+}
+
+/** The live food with this barcode, if any (scanning opens it instead of Open Food Facts). */
+export async function findFoodByBarcode(
+  db: LocalDb,
+  barcode: string,
+  exceptId?: string,
+): Promise<Food | undefined> {
+  return db.foods
+    .filter((food) => food.deletedAt === null && food.id !== exceptId && food.barcode === barcode)
+    .first();
+}
+
+async function assertUniqueBarcode(
+  db: LocalDb,
+  barcode: string | null | undefined,
+  exceptId?: string,
+): Promise<void> {
+  if (!barcode) {
+    return;
+  }
+  const clash = await findFoodByBarcode(db, barcode, exceptId);
+  if (clash) {
+    throw new DuplicateBarcodeError(clash);
+  }
+}
+
 export async function createFood(db: LocalDb, input: NewFoodInput): Promise<Food> {
   await assertUniqueName(db, input.name);
+  await assertUniqueBarcode(db, input.barcode);
   const now = nextTimestamp();
   const food: Food = {
     id: newId(),
@@ -48,6 +82,7 @@ export async function createFood(db: LocalDb, input: NewFoodInput): Promise<Food
     protein: input.protein ?? null,
     salt: input.salt ?? null,
     isFavorite: input.isFavorite ?? false,
+    barcode: input.barcode ?? null,
     deletedAt: null,
     createdAt: now,
     updatedAt: now,
@@ -74,6 +109,7 @@ export async function updateFood(
   input: Omit<FoodInput, "unit">,
 ): Promise<Food> {
   await assertUniqueName(db, input.name, id);
+  await assertUniqueBarcode(db, input.barcode, id);
   return changeFood(db, id, { ...input, name: input.name.trim() });
 }
 

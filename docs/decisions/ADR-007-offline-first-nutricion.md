@@ -83,3 +83,8 @@ Cada petición es una invocación de Edge Function, y el plan gratuito de Supaba
 - **Pasada completa** (subida + descarga de todo, `refresh`; 9 descargas): **al abrir la app** (una vez por arranque) y con el botón **"Actualizar"** de la cabecera.
 - **Volver a la app** (cambio de pestaña, foco, volver del segundo plano en Android) **no sincroniza nada**. Lo cambiado en otro dispositivo aparece al abrir la app de nuevo o al pulsar "Actualizar".
 - En los módulos online (ADR-005), varios componentes que leen el mismo recurso a la vez comparten **una sola petición** (antes, p. ej., la página de agua y su contador pedían cada uno lo suyo).
+
+## Ampliación It-16 (2026-12-17): histórico del escáner
+
+- Versión 5 de Dexie: tabla **`scannedProducts`** (clave = código de barras) con el histórico de productos escaneados. **No es un recurso sincronizable** (no está en `SyncTable` ni pasa por la cola): vive solo en el móvil por decisión del propietario (ADR-009, D16-1).
+- `gessalud_foods` gana `barcode` y viaja con la sincronización normal de alimentos (`script-016.sql`).

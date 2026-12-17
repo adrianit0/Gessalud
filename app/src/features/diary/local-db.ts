@@ -5,6 +5,7 @@ import type { NutritionGoals } from "@/features/diary/goals";
 import type { DayNote, DiaryEntry } from "@/features/diary/schemas";
 import type { Food } from "@/features/foods/api";
 import type { LocalRecipe, RecipeRating } from "@/features/recipes/api";
+import type { ScanRecord } from "@/features/scanner/history";
 
 /**
  * Record type of each synced table (ADR-007). Order of the keys is not the
@@ -85,6 +86,8 @@ export class LocalDb extends Dexie {
   syncIssues!: Table<SyncIssue, [string, string]>;
   syncQueue!: Table<SyncMarker, [SyncTable, string]>;
   syncState!: Table<SyncStateRow, SyncTable>;
+  /** Barcode scan history (It-16): device only, never synced (ADR-009). */
+  scannedProducts!: Table<ScanRecord, string>;
 
   constructor(name: string) {
     super(name);
@@ -112,6 +115,10 @@ export class LocalDb extends Dexie {
     // It-12: nutrition goals (one record per user).
     this.version(4).stores({
       nutritionGoals: "id",
+    });
+    // It-16: barcode scan history, kept only on the device (not a SyncTable).
+    this.version(5).stores({
+      scannedProducts: "barcode, lastScannedAt",
     });
   }
 }

@@ -7,7 +7,7 @@ import type { Meal } from "@/features/diary/schemas";
  * here while the app navigates, so it works from any page (and when the page
  * is already open).
  */
-export type QuickAddKind = "food" | "activity" | "sleep";
+export type QuickAddKind = "food" | "activity" | "sleep" | "scan";
 
 /** Everything the "+" menu offers. */
 export type QuickAddOption = QuickAddKind | "water" | "weight";
@@ -19,7 +19,10 @@ export function isDiaryQuickAdd(kind: QuickAddKind | null): kind is "food" | "ac
 
 /** Route of the page that opens each quick add form. */
 export function quickAddRoute(kind: QuickAddKind): string {
-  return kind === "sleep" ? "/sleep" : "/";
+  if (kind === "sleep") {
+    return "/sleep";
+  }
+  return kind === "scan" ? "/scanner" : "/";
 }
 
 type Listener = (kind: QuickAddKind) => void;

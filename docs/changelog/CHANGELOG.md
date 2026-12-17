@@ -2,6 +2,28 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 16 — Escáner de código de barras (código 2026-12-17; pendiente aplicar/desplegar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-16.md`; especificación `docs/01-specs/escaner-codigo-barras.md`; ADR-009. Backend: `script-016.sql` y cambio en `gessalud-foods`. Se adelanta a It-14/It-15 por prioridad del propietario.
+
+### Añadido
+- Página **«Escáner»** (en «Más» y en el «+» como **«Escanear»**): escanea con el escáner de Google Play (sin permiso de cámara) o escribe el código. Consulta **Open Food Facts** directamente desde el móvil (solo viaja el código).
+- **Ficha del producto**: foto, marca, cantidad, **Nutri-Score**, **NOVA**, tabla **por 100 g/ml y por ración** (kcal, grasas, saturadas, hidratos, azúcares, fibra, proteínas, sal), **alérgenos** (los 14 de la UE en español), **trazas**, **aditivos** e **ingredientes**. Sin kcal se calculan desde los kJ; sin sal, desde el sodio.
+- **Histórico de búsqueda solo en el móvil** (hasta 200 productos, el último arriba, con buscador): no va a «Mis alimentos» ni se sincroniza, y sirve para consultar sin conexión.
+- **«Añadir al diario»** con elección de ración, comida y hora, sin crear alimento.
+- **«Pasar a Mis alimentos»** en un toque (con código, marca, ración y todos los valores; nombre libre automático). El producto sigue en el histórico marcado «En Mis alimentos».
+- Si el producto no está en Open Food Facts: **«Crear alimento con este código»**.
+- **Diario → «Registrar»**: icono de escanear junto al buscador; tras escanear se abre la elección de ración en esa comida.
+- «Mis alimentos»: campo opcional **«Código de barras»** (8–14 cifras, sin repetir entre alimentos). Escanear un código tuyo abre tu alimento.
+- Tests: 317 en total — lectura de Open Food Facts (campos, kJ, sodio, g/ml, alérgenos, aditivos, errores y sin red), histórico (orden, enlace, límite de 200, nunca en la cola), resolución (mi alimento → histórico sin red → Open Food Facts), paso a «Mis alimentos» (valores, nombre libre, código ya usado), entrada del diario sin alimento, hoja «Añadir» y atajo.
+
+### Cambiado
+- El «+» de la barra inferior tiene cuatro accesos pequeños: Agua, Peso, Sueño y Escanear.
+- `gessalud_foods` gana `barcode` (`script-016.sql`); `gessalud-foods` lo lee y lo guarda.
+
+### Pendiente del propietario
+- Aplicar `script-016.sql` (antes de desplegar la función); desplegar `gessalud-foods`; `npx cap sync android` (plugin nuevo) y generar la APK; verificar (T16-09).
+
 ## Rediseño visual: de verde a azul (2026-12-16)
 
 ### Cambiado

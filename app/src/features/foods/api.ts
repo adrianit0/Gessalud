@@ -19,6 +19,7 @@ export interface FoodNutrition {
 /** Defaults for the fields added after It-5 (handy for fixtures and new foods). */
 export const EMPTY_FOOD_NUTRITION: FoodNutrition & {
   brand: null;
+  barcode: null;
   servingSize: null;
   isFavorite: false;
   createdAt: string;
@@ -26,6 +27,7 @@ export const EMPTY_FOOD_NUTRITION: FoodNutrition & {
   syncedAt: null;
 } = {
   brand: null,
+  barcode: null,
   servingSize: null,
   fat: null,
   satFat: null,
@@ -58,6 +60,11 @@ export interface Food extends FoodNutrition {
   /** Serving size in the food's unit (e.g. 30 gr), or null. */
   servingSize: number | null;
   isFavorite: boolean;
+  /**
+   * EAN/UPC/GTIN code (8–14 digits) of a packaged product (It-16, ADR-009).
+   * Optional: foods stored on the device before It-16 do not have it.
+   */
+  barcode?: string | null;
   createdAt: string;
   /** Set by the device; the newest wins on conflicts. */
   updatedAt: string;
@@ -95,6 +102,8 @@ interface FoodRow {
   protein: NumericValue;
   salt: NumericValue;
   is_favorite: boolean;
+  /** Missing until script-016.sql is applied. */
+  barcode?: string | null;
   created_at: string;
   updated_at: string;
   synced_at: string;
@@ -122,6 +131,7 @@ export function toFood(row: FoodRow): Food {
     protein: optionalNumber(row.protein),
     salt: optionalNumber(row.salt),
     isFavorite: row.is_favorite ?? false,
+    barcode: row.barcode ?? null,
     createdAt: toIsoTimestamp(row.created_at),
     updatedAt: toIsoTimestamp(row.updated_at),
     syncedAt: row.synced_at,

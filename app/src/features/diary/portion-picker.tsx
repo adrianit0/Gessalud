@@ -15,9 +15,13 @@ import {
   type NewEntryInput,
   type Nutrients,
 } from "@/features/diary/schemas";
+import type { ScannedProduct } from "@/features/scanner/product";
+import { buildScanEntry, productAsFood } from "@/features/scanner/to-food";
 
 export type PickerTarget =
   | { kind: "food"; food: Food }
+  /** A scanned product not in "Mis alimentos" (It-16): logged without a food. */
+  | { kind: "scan"; product: ScannedProduct }
   | {
       kind: "recipe";
       recipe: { id: string; name: string };
@@ -45,9 +49,16 @@ export function PortionPicker({
   defaultTime,
   onAdd,
 }: PortionPickerProps) {
-  const options = target.kind === "food" ? portionOptions(target.food) : [RECIPE_PORTION];
+  // A scanned product behaves like a food for the portions (values per 100 g/ml).
+  const food =
+    target.kind === "food"
+      ? target.food
+      : target.kind === "scan"
+        ? productAsFood(target.product)
+        : null;
+  const options = food ? portionOptions(food) : [RECIPE_PORTION];
   const [portionId, setPortionId] = useState<Portion["id"]>(
-    target.kind === "food" ? defaultPortion(target.food).id : "serving",
+    food ? defaultPortion(food).id : "serving",
   );
   const [count, setCount] = useState("1");
   const [meal, setMeal] = useState<Meal>(initialMeal);
@@ -68,10 +79,12 @@ export function PortionPicker({
       ? null
       : target.kind === "food"
         ? buildFoodEntry(target.food, portion, validCount, slot)
-        : buildRecipeEntry(target.recipe, target.perServing, validCount, slot);
+        : target.kind === "scan"
+          ? buildScanEntry(target.product, portion, validCount, slot)
+          : buildRecipeEntry(target.recipe, target.perServing, validCount, slot);
 
   const kcalUnknown =
-    target.kind === "food" ? target.food.caloriesReference === null : !target.perServing.complete;
+    target.kind === "recipe" ? !target.perServing.complete : food?.caloriesReference === null;
 
   async function handleAdd(event: React.FormEvent) {
     event.preventDefault();
@@ -88,7 +101,7 @@ export function PortionPicker({
     }
   }
 
-  const title = target.kind === "food" ? foodDisplayName(target.food) : target.recipe.name;
+  const title = food ? foodDisplayName(food) : target.kind === "recipe" ? target.recipe.name : "";
 
   return (
     <form onSubmit={handleAdd} noValidate className="flex flex-col gap-4">
@@ -157,7 +170,9 @@ export function PortionPicker({
             <TriangleAlert aria-hidden className="size-4 shrink-0" />
             {target.kind === "food"
               ? "Este alimento aún no tiene calorías: se registrará con 0 kcal."
-              : "A algún ingrediente le faltan calorías: el total puede quedarse corto."}
+              : target.kind === "scan"
+                ? "Open Food Facts no tiene las calorías de este producto: se registrará con 0 kcal."
+                : "A algún ingrediente le faltan calorías: el total puede quedarse corto."}
           </p>
         ) : null}
       </section>

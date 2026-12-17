@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronLeft, Plus, Search, Star, Zap } from "lucide-react";
+import { ChevronLeft, PackageSearch, Plus, ScanBarcode, Search, Star, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { Food } from "@/features/foods/api";
-import { FoodForm } from "@/features/foods/food-form";
+import { emptyFoodValues, FoodForm } from "@/features/foods/food-form";
 import {
   defaultPortion,
   formatAmount,
@@ -35,6 +35,8 @@ import {
   recentSuggestions,
   type Suggestion,
 } from "@/features/diary/suggestions";
+import { BarcodeEntry } from "@/features/scanner/barcode-entry";
+import type { ScanResolution } from "@/features/scanner/lookup";
 
 type Tab = "recent" | "frequent" | "favorites";
 
@@ -43,7 +45,8 @@ type View =
   | { kind: "picker"; target: PickerTarget }
   | { kind: "saved"; meal: SavedMeal }
   | { kind: "quick" }
-  | { kind: "newFood" };
+  | { kind: "newFood"; barcode?: string }
+  | { kind: "scan" };
 
 interface AddSheetProps {
   date: string;
@@ -58,6 +61,8 @@ interface AddSheetProps {
   onAddEntries: (inputs: NewEntryInput[]) => Promise<void>;
   onQuickLog: (result: EntryFormResult) => Promise<void>;
   onCreateFood: (input: FoodInput) => Promise<Food>;
+  /** Barcode lookup (It-16): my foods, then the scan history, then Open Food Facts. */
+  onResolveBarcode?: (code: string) => Promise<ScanResolution>;
 }
 
 const tabLabels: Record<Tab, string> = {
@@ -126,8 +131,12 @@ export function AddSheet({
   onAddEntries,
   onQuickLog,
   onCreateFood,
+  onResolveBarcode,
 }: AddSheetProps) {
   const [view, setView] = useState<View>({ kind: "browse" });
+  const [scanBusy, setScanBusy] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("recent");
   const [query, setQuery] = useState("");
   const [isAdding, setIsAdding] = useState(false);
@@ -159,6 +168,37 @@ export function AddSheet({
 
   function openFood(food: Food) {
     setView({ kind: "picker", target: { kind: "food", food } });
+  }
+
+  /** A scanned code opens the portion picker: my food if it has the code, else the product. */
+  async function handleScanCode(code: string) {
+    if (!onResolveBarcode) {
+      return;
+    }
+    setScanBusy(true);
+    setScanError(null);
+    setNotFound(null);
+    try {
+      const resolution = await onResolveBarcode(code);
+      if (resolution.kind === "not_found") {
+        setNotFound(resolution.barcode);
+        return;
+      }
+      if (resolution.kind === "food") {
+        openFood(resolution.food);
+        return;
+      }
+      const linked = resolution.record.foodId ? foodsById.get(resolution.record.foodId) : undefined;
+      if (linked && linked.deletedAt === null) {
+        openFood(linked);
+        return;
+      }
+      setView({ kind: "picker", target: { kind: "scan", product: resolution.record } });
+    } catch (error) {
+      setScanError(error instanceof Error ? error.message : "No se pudo buscar el producto.");
+    } finally {
+      setScanBusy(false);
+    }
   }
 
   function openRecipe(recipe: Recipe) {
@@ -293,11 +333,51 @@ export function AddSheet({
     );
   }
 
+  if (view.kind === "scan") {
+    return (
+      <div className="flex flex-col gap-3">
+        {backButton()}
+        <BarcodeEntry
+          onCode={(code) => void handleScanCode(code)}
+          busy={scanBusy}
+          scanRequest={1}
+        />
+        {scanBusy ? (
+          <p role="status" className="text-sm text-muted">
+            Buscando el producto…
+          </p>
+        ) : null}
+        {scanError ? (
+          <p role="alert" className="rounded-lg bg-danger/10 p-3 text-sm text-danger">
+            {scanError}
+          </p>
+        ) : null}
+        {notFound ? (
+          <div className="flex flex-col gap-2 rounded-lg bg-warning/10 p-3">
+            <p className="flex gap-2 text-sm">
+              <PackageSearch aria-hidden className="mt-0.5 size-4 shrink-0 text-warning" />
+              El código {notFound} no está en Open Food Facts.
+            </p>
+            <button
+              type="button"
+              onClick={() => setView({ kind: "newFood", barcode: notFound })}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-lg border border-border text-sm font-medium"
+            >
+              <Plus aria-hidden className="size-4 text-accent" />
+              Crear alimento con este código
+            </button>
+          </div>
+        ) : null}
+      </div>
+    );
+  }
+
   if (view.kind === "newFood") {
     return (
       <div className="flex flex-col gap-2">
         {backButton()}
         <FoodForm
+          initial={view.barcode ? { ...emptyFoodValues(), barcode: view.barcode } : undefined}
           submitLabel="Crear y elegir ración"
           submittingLabel="Creando…"
           onSubmit={async (input) => {
@@ -359,6 +439,20 @@ export function AddSheet({
           placeholder="Buscar alimentos, comidas o recetas"
           className="min-h-11 flex-1 bg-transparent text-base text-foreground outline-none"
         />
+        {onResolveBarcode ? (
+          <button
+            type="button"
+            onClick={() => {
+              setScanError(null);
+              setNotFound(null);
+              setView({ kind: "scan" });
+            }}
+            aria-label="Escanear código de barras"
+            className="-mr-2 flex size-11 shrink-0 items-center justify-center text-accent"
+          >
+            <ScanBarcode aria-hidden className="size-5" />
+          </button>
+        ) : null}
       </div>
 
       <div className="grid grid-cols-2 gap-2">
