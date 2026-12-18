@@ -28,6 +28,7 @@ import { useLocalData } from "@/features/diary/local-data-provider";
 import {
   useActivityLogs,
   useActivityTypes,
+  useDiaryStreak,
   useFoods,
   useNutritionGoals,
   useRecipes,
@@ -66,6 +67,10 @@ import {
   type Meal,
   type NewEntryInput,
 } from "@/features/diary/schemas";
+import { celebrationMessage } from "@/features/diary/streak";
+import { StreakCard } from "@/features/diary/streak-card";
+import { StreakDetails } from "@/features/diary/streak-details";
+import { StreakToast } from "@/features/diary/streak-toast";
 import { shortDateLabel, weekDates } from "@/features/diary/week";
 import { WeekStrip } from "@/features/diary/week-strip";
 import type { Food } from "@/features/foods/api";
@@ -88,6 +93,7 @@ type SheetState =
   | { mode: "meal"; meal: Meal }
   | { mode: "activity" }
   | { mode: "activityEdit"; log: ActivityLog }
+  | { mode: "streak" }
   | null;
 
 interface UndoState {
@@ -187,6 +193,21 @@ export default function DiaryPage() {
       .toArray();
     return new Set(rows.filter((row) => !row.deletedAt).map((row) => row.entryDate));
   }, [db, weekStart, weekEnd]);
+
+  // Food diary streak (It-17). When today goes from "nothing logged" to
+  // "logged" while the page is open, the streak grew: celebrate it. Adjusted
+  // during render (not in an effect) so the first load never celebrates.
+  const streak = useDiaryStreak(today);
+  const loggedToday = streak?.loggedToday;
+  const [seenLoggedToday, setSeenLoggedToday] = useState(loggedToday);
+  const [celebration, setCelebration] = useState<string | null>(null);
+  if (loggedToday !== seenLoggedToday) {
+    setSeenLoggedToday(loggedToday);
+    if (seenLoggedToday === false && loggedToday === true && streak) {
+      setCelebration(celebrationMessage(streak.current));
+    }
+  }
+  const dismissCelebration = useCallback(() => setCelebration(null), []);
 
   // The header "Actualizar" button runs a full sync pass (upload + download).
   useRegisterPageRefresh(refresh);
@@ -433,6 +454,14 @@ export default function DiaryPage() {
         </p>
       ) : null}
 
+      {streak ? (
+        <StreakCard
+          streak={streak}
+          onOpenDetails={() => setSheet({ mode: "streak" })}
+          onRecover={() => setDate(addDays(today, -1))}
+        />
+      ) : null}
+
       {groups === null ? (
         <p role="status" className="py-8 text-center text-sm text-muted">
           Cargando diario…
@@ -597,6 +626,16 @@ export default function DiaryPage() {
             Eliminar actividad
           </button>
         </BottomSheet>
+      ) : null}
+
+      {sheet?.mode === "streak" && streak ? (
+        <BottomSheet title="Racha del diario" onClose={closeSheet}>
+          <StreakDetails streak={streak} today={today} />
+        </BottomSheet>
+      ) : null}
+
+      {celebration ? (
+        <StreakToast key={celebration} message={celebration} onDismiss={dismissCelebration} />
       ) : null}
 
       {undo ? (

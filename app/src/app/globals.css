@@ -31,6 +31,8 @@
   --color-carbs: #5eead4;
   --color-fat: #d8b4fe;
   --color-protein: #fdba74;
+  /* Food diary streak (It-17): flame and streak figures. */
+  --color-streak: #ffb27a;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }

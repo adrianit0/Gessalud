@@ -36,6 +36,7 @@ La documentación inicial fijaba "modo claro inicialmente, modo oscuro como evol
 | `carbs` | `#5EEAD4` | Barra de carbohidratos | ≥ 3:1 sobre background |
 | `fat` | `#D8B4FE` | Barra de grasas | ≥ 3:1 sobre background |
 | `protein` | `#FDBA74` | Barra de proteínas (distinto de `warning`) | ≥ 3:1 sobre background |
+| `streak` | `#FFB27A` | Racha del diario (It-17): llama, cifra de la racha, días del calendario e hitos | ≈4,6:1 sobre surface (AA); texto `background` encima ≈11:1 |
 
 > Ampliación 2026-12-16 (It-8, referencia visual del propietario): colores propios para calorías y macros en las barras del diario. El exceso sobre el objetivo se dibuja **rayado** y se acompaña de texto ("de más" / "por encima"), nunca solo con color.
 

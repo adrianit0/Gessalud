@@ -4,6 +4,7 @@ import { useLiveQuery } from "dexie-react-hooks";
 import type { ActivityLog, ActivityType } from "@/features/activity/api";
 import { GOALS_ID, type NutritionGoals } from "@/features/diary/goals";
 import { useLocalData } from "@/features/diary/local-data-provider";
+import { diaryStreak, type DiaryStreak } from "@/features/diary/streak";
 import type { Food } from "@/features/foods/api";
 import type { Recipe } from "@/features/recipes/api";
 
@@ -69,4 +70,21 @@ export function useNutritionGoals(): NutritionGoals | null | undefined {
     const goals = await db.nutritionGoals.get(GOALS_ID);
     return goals ? { ...goals, plan: goals.plan ?? null } : null;
   }, [db]);
+}
+
+/**
+ * Food diary streak up to `today` (It-17): reads only the dates of the live
+ * entries and recomputes on every diary write. Local only: no server call.
+ */
+export function useDiaryStreak(today: string): DiaryStreak | undefined {
+  const { db } = useLocalData();
+  return useLiveQuery(async () => {
+    const dates = new Set<string>();
+    await db.diaryEntries.each((entry) => {
+      if (!entry.deletedAt && entry.entryDate <= today) {
+        dates.add(entry.entryDate);
+      }
+    });
+    return diaryStreak(dates, today);
+  }, [db, today]);
 }

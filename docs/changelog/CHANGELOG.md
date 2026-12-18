@@ -2,6 +2,22 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 17 — Racha del diario de comida (código 2026-12-18; pendiente verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-17.md`. Sin backend: no hay SQL ni funciones que aplicar.
+
+### Añadido
+- Tarjeta **«Racha del diario»** en el Diario (bajo la semana): días seguidos con al menos un alimento registrado, **récord**, llama encendida cuando hoy ya está registrado y **barra hacia el siguiente hito** (3, 7, 14, 30, 60, 100, 180 y 365 días).
+- Mensajes que siempre dicen qué hacer hoy: **«en riesgo»** si hoy aún no hay nada, cuenta atrás al siguiente hito, «¡Tu mejor racha!» y, si ayer quedó vacío, **«Completar ayer»** para recuperar la racha (solo el día anterior).
+- **Celebración** arriba de la pantalla cuando el primer registro del día alarga la racha, con mensaje propio en cada hito.
+- Hoja **«Ver racha»**: racha actual, mejor racha, días registrados, calendario de las últimas 4 semanas e hitos conseguidos.
+- Se calcula en el móvil desde la base local: funciona sin conexión y no gasta invocaciones de Edge Functions.
+- Color `streak` (`#FFB27A`) en el ADR-002.
+- Tests: 337 en total — cálculo (racha, en riesgo, recuperar ayer, récord entre meses, días futuros, calendario), mensajes, tarjeta y hoja.
+
+### Pendiente del propietario
+- Generar la APK y verificar (T17-08).
+
 ## Iteración 16 — Escáner de código de barras (código 2026-12-17; pendiente aplicar/desplegar y verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-16.md`; especificación `docs/01-specs/escaner-codigo-barras.md`; ADR-009. Backend: `script-016.sql` y cambio en `gessalud-foods`. Se adelanta a It-14/It-15 por prioridad del propietario.
