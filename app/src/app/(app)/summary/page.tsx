@@ -13,12 +13,18 @@ import {
 } from "lucide-react";
 import { useLiveQuery } from "dexie-react-hooks";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useCallback, useState } from "react";
+import { BottomSheet } from "@/components/bottom-sheet";
 import { EmptyState } from "@/components/empty-state";
 import { weeklyActivity } from "@/features/activity/frequency";
+import { requestDiaryDate } from "@/features/diary/date-request";
 import { useLocalData } from "@/features/diary/local-data-provider";
-import { useActivityLogs } from "@/features/diary/local-hooks";
+import { useActivityLogs, useDiaryStreak } from "@/features/diary/local-hooks";
 import { formatKcalValue, sumNutrients } from "@/features/diary/nutrition";
 import { listDayEntries } from "@/features/diary/repository";
+import { StreakCard } from "@/features/diary/streak-card";
+import { StreakDetails } from "@/features/diary/streak-details";
 import { type Habit } from "@/features/habits/api";
 import { habitDays } from "@/features/habits/streak";
 import { HydrationTracker } from "@/features/hydration/hydration-tracker";
@@ -36,7 +42,7 @@ import {
 } from "@/features/shared/resources";
 import { bmiWhoRange, calculateBmi } from "@/features/weight/bmi";
 import { formatDateEs, formatDeltaKg, formatKg } from "@/features/weight/stats";
-import { daysBetween, todayIsoDate } from "@/lib/dates";
+import { addDays, daysBetween, todayIsoDate } from "@/lib/dates";
 
 export default function DashboardPage() {
   const weightsRes = useResource(weightLogsResource);
@@ -51,6 +57,31 @@ export default function DashboardPage() {
   const { db } = useLocalData();
   const localActivityLogs = useActivityLogs();
   const todayEntries = useLiveQuery(() => listDayEntries(db, todayIsoDate()), [db]) ?? [];
+
+  // Food diary streak (It-17): on top of the summary, details in a sheet.
+  // "Completar ayer" opens the diary on yesterday.
+  const router = useRouter();
+  const [streakToday] = useState(todayIsoDate);
+  const streak = useDiaryStreak(streakToday);
+  const [showStreak, setShowStreak] = useState(false);
+  const closeStreak = useCallback(() => setShowStreak(false), []);
+  const streakSection = streak ? (
+    <>
+      <StreakCard
+        streak={streak}
+        onOpenDetails={() => setShowStreak(true)}
+        onRecover={() => {
+          requestDiaryDate(addDays(streakToday, -1));
+          router.push("/");
+        }}
+      />
+      {showStreak ? (
+        <BottomSheet title="Racha del diario" onClose={closeStreak}>
+          <StreakDetails streak={streak} today={streakToday} />
+        </BottomSheet>
+      ) : null}
+    </>
+  ) : null;
 
   useRegisterPageRefresh(
     weightsRes.refresh,
@@ -133,6 +164,7 @@ export default function DashboardPage() {
     // Hydration always has its space on the dashboard, even on a fresh start.
     return (
       <div className="flex flex-1 flex-col gap-4 p-4">
+        {streakSection}
         <HydrationTracker />
         <EmptyState
           icon={LayoutDashboard}
@@ -172,6 +204,7 @@ export default function DashboardPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
+      {streakSection}
       {/* Hydration has its own interactive space at the top of the dashboard. */}
       <HydrationTracker />
 

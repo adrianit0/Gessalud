@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { useLocalData, type SyncStatus } from "@/features/diary/local-data-provider";
+import { StreakBadge } from "@/features/diary/streak-badge";
 import { usePageRefresh } from "@/features/shared/data-cache";
 
 function plural(count: number, one: string, many: string): string {
@@ -80,6 +81,7 @@ export function AppHeader() {
       <div className="mx-auto flex min-h-14 w-full max-w-md items-center justify-between px-4">
         <h1 className="text-lg font-semibold">{title}</h1>
         <div className="flex items-center">
+          <StreakBadge />
           {canRefresh ? (
             <button
               type="button"

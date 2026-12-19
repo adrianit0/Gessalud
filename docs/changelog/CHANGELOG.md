@@ -2,18 +2,36 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 18 — Informe de progreso con refuerzo positivo (código 2026-12-19; pendiente verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-18.md`. Sin backend: no hay SQL ni funciones que aplicar.
+
+### Añadido
+- Tarjeta **«Tu progreso»** arriba de «Informes»: con los días seguidos registrados hasta ayer (mínimo 7, máximo 14) compara tu media con el objetivo del plan y estima **cuánto te queda** para tu peso objetivo (semanas y mes aproximado), con el gasto recalculado con tu último peso.
+- Mensajes de ánimo: **«¡Enhorabuena! Vas mejor de lo previsto»** con los **días que te ahorras**; **«¡Vas según el plan!»**; **«Vas por buen camino, aunque algo más despacio»** con los días de más y cuánto recortar; **«no se estima pérdida»** animando a bajar poco a poco, sin culpa; «Ya llevas N kg menos…» si has registrado tu peso; **objetivo alcanzado**; mantenimiento.
+- **Aviso de salud** sin estimaciones cuando la media está claramente por debajo del objetivo y rompe un límite de Objetivos (ingesta mínima, déficit máximo o más del 1 %/semana), o cuando el peso registrado baja más del 1 %/semana: pide registrar todo, comer más y consultar con un médico o dietista-nutricionista.
+- Aviso al final del informe: las estimaciones son orientativas.
+- Tests: 369 en total — días seguidos, hoy excluido, déficit con ejercicio y último peso, adelantado/en plan/más despacio/sin pérdida, límites, tendencia de peso, sin conexión, mensajes y tarjeta.
+
+### Cambiado
+- **Hoy ya no entra en las medias** de los informes ni en «por encima del objetivo» (aún no está completo); aparece «en curso» en el detalle.
+
+### Pendiente del propietario
+- Generar la APK y verificar (T18-06).
+
 ## Iteración 17 — Racha del diario de comida (código 2026-12-18; pendiente verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-17.md`. Sin backend: no hay SQL ni funciones que aplicar.
 
 ### Añadido
-- Tarjeta **«Racha del diario»** en el Diario (bajo la semana): días seguidos con al menos un alimento registrado, **récord**, llama encendida cuando hoy ya está registrado y **barra hacia el siguiente hito** (3, 7, 14, 30, 60, 100, 180 y 365 días).
-- Mensajes que siempre dicen qué hacer hoy: **«en riesgo»** si hoy aún no hay nada, cuenta atrás al siguiente hito, «¡Tu mejor racha!» y, si ayer quedó vacío, **«Completar ayer»** para recuperar la racha (solo el día anterior).
-- **Celebración** arriba de la pantalla cuando el primer registro del día alarga la racha, con mensaje propio en cada hito.
+- **Llama con los días de racha en la cabecera** de todas las páginas, a la izquierda de «Actualizar» (rellena si hoy ya está registrado, contorno si está en riesgo, gris sin racha); lleva a «Resumen».
+- Tarjeta **«Racha del diario»** arriba de **«Resumen»** (el Diario solo muestra información del diario): días seguidos con al menos un alimento registrado, **récord**, llama encendida cuando hoy ya está registrado y **barra hacia el siguiente hito** (3, 7, 14, 30, 60, 100, 180 y 365 días).
+- Mensajes que siempre dicen qué hacer hoy: **«en riesgo»** si hoy aún no hay nada, cuenta atrás al siguiente hito, «¡Tu mejor racha!» y, si ayer quedó vacío, **«Completar ayer»**, que abre el Diario en ayer para recuperar la racha (solo el día anterior).
+- **Celebración** arriba de la pantalla cuando el primer registro del día alarga la racha (registres desde donde registres), con mensaje propio en cada hito.
 - Hoja **«Ver racha»**: racha actual, mejor racha, días registrados, calendario de las últimas 4 semanas e hitos conseguidos.
 - Se calcula en el móvil desde la base local: funciona sin conexión y no gasta invocaciones de Edge Functions.
 - Color `streak` (`#FFB27A`) en el ADR-002.
-- Tests: 337 en total — cálculo (racha, en riesgo, recuperar ayer, récord entre meses, días futuros, calendario), mensajes, tarjeta y hoja.
+- Tests: 341 en total — cálculo (racha, en riesgo, recuperar ayer, récord entre meses, días futuros, calendario), mensajes, tarjeta, hoja y llama de la cabecera (incluida la celebración).
 
 ### Pendiente del propietario
 - Generar la APK y verificar (T17-08).

@@ -8,6 +8,7 @@ interface ReportViewProps {
   report: PeriodReport;
   period: ReportPeriod;
   dates: string[];
+  today: string;
 }
 
 const macroRows = [
@@ -36,21 +37,32 @@ const cardClass = "flex flex-col gap-3 rounded-xl border border-border bg-surfac
 /**
  * Body of a report with at least one logged day (It-12): daily average, kcal
  * per day against the goal, share per meal, top foods and the per-day list
- * (the chart's table view).
+ * (the chart's table view). Today is shown "en curso" and left out of the
+ * averages (It-18).
  */
-export function ReportView({ report, period, dates }: ReportViewProps) {
+export function ReportView({ report, period, dates, today }: ReportViewProps) {
+  const includesToday = dates.includes(today);
   return (
     <>
       <section aria-labelledby="report-average" className={cardClass}>
         <h3 id="report-average" className="text-sm font-medium text-muted">
           Media diaria
         </h3>
-        <p>
-          <span className="text-3xl font-bold">{formatKcalValue(report.average.kcal)}</span>{" "}
-          <span className="text-sm text-muted">
-            / {formatKcalValue(report.averageGoalKcal)} kcal de objetivo
-          </span>
-        </p>
+        {report.loggedDays > 0 ? (
+          <p>
+            <span className="text-3xl font-bold">{formatKcalValue(report.average.kcal)}</span>{" "}
+            <span className="text-sm text-muted">
+              / {formatKcalValue(report.averageGoalKcal)} kcal de objetivo
+            </span>
+          </p>
+        ) : (
+          <p className="text-sm">
+            Aún no hay días terminados en este periodo: hoy entra en la media a partir de mañana.
+          </p>
+        )}
+        {includesToday && report.loggedDays > 0 ? (
+          <p className="text-xs text-muted">Sin contar hoy, que aún está en curso.</p>
+        ) : null}
         <dl className="grid grid-cols-3 gap-2">
           {macroRows.map(({ key, label, dot }) => (
             <div key={key} className="flex min-w-0 flex-col gap-0.5">
@@ -184,7 +196,7 @@ export function ReportView({ report, period, dates }: ReportViewProps) {
                 <div className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="font-medium capitalize">
                     {dayLabel(day.date)}
-                    {day.counts ? "" : " · planificado"}
+                    {day.date === today ? " · en curso" : day.date > today ? " · planificado" : ""}
                   </span>
                   <span>
                     <span className="font-semibold">{formatKcalValue(day.totals.kcal)}</span>{" "}

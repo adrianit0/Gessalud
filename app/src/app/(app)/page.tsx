@@ -18,6 +18,7 @@ import type { ActivityLogInput, ActivityTypeInput } from "@/features/activity/sc
 import { AddSheet } from "@/features/diary/add-sheet";
 import { DayActivities } from "@/features/diary/day-activities";
 import { CopyFrom } from "@/features/diary/copy-from";
+import { clearDiaryDate, peekDiaryDate } from "@/features/diary/date-request";
 import { DayNoteEditor } from "@/features/diary/day-note-editor";
 import { DaySummary } from "@/features/diary/day-summary";
 import { EntryActions } from "@/features/diary/entry-actions";
@@ -28,7 +29,6 @@ import { useLocalData } from "@/features/diary/local-data-provider";
 import {
   useActivityLogs,
   useActivityTypes,
-  useDiaryStreak,
   useFoods,
   useNutritionGoals,
   useRecipes,
@@ -67,10 +67,6 @@ import {
   type Meal,
   type NewEntryInput,
 } from "@/features/diary/schemas";
-import { celebrationMessage } from "@/features/diary/streak";
-import { StreakCard } from "@/features/diary/streak-card";
-import { StreakDetails } from "@/features/diary/streak-details";
-import { StreakToast } from "@/features/diary/streak-toast";
 import { shortDateLabel, weekDates } from "@/features/diary/week";
 import { WeekStrip } from "@/features/diary/week-strip";
 import type { Food } from "@/features/foods/api";
@@ -93,7 +89,6 @@ type SheetState =
   | { mode: "meal"; meal: Meal }
   | { mode: "activity" }
   | { mode: "activityEdit"; log: ActivityLog }
-  | { mode: "streak" }
   | null;
 
 interface UndoState {
@@ -132,7 +127,8 @@ function plural(count: number, one: string, many: string): string {
 export default function DiaryPage() {
   const { db, userId, requestSync, refresh } = useLocalData();
   const [today] = useState(todayIsoDate);
-  const [date, setDate] = useState(today);
+  // A date asked for before navigating here (streak "Completar ayer") opens first.
+  const [date, setDate] = useState(() => peekDiaryDate() ?? today);
   // A quick add asked for before navigating here opens on mount.
   const [sheet, setSheet] = useState<SheetState>(() => quickAddSheet(peekQuickAdd()));
   const [undo, setUndo] = useState<UndoState | null>(null);
@@ -194,27 +190,14 @@ export default function DiaryPage() {
     return new Set(rows.filter((row) => !row.deletedAt).map((row) => row.entryDate));
   }, [db, weekStart, weekEnd]);
 
-  // Food diary streak (It-17). When today goes from "nothing logged" to
-  // "logged" while the page is open, the streak grew: celebrate it. Adjusted
-  // during render (not in an effect) so the first load never celebrates.
-  const streak = useDiaryStreak(today);
-  const loggedToday = streak?.loggedToday;
-  const [seenLoggedToday, setSeenLoggedToday] = useState(loggedToday);
-  const [celebration, setCelebration] = useState<string | null>(null);
-  if (loggedToday !== seenLoggedToday) {
-    setSeenLoggedToday(loggedToday);
-    if (seenLoggedToday === false && loggedToday === true && streak) {
-      setCelebration(celebrationMessage(streak.current));
-    }
-  }
-  const dismissCelebration = useCallback(() => setCelebration(null), []);
-
   // The header "Actualizar" button runs a full sync pass (upload + download).
   useRegisterPageRefresh(refresh);
 
   // Quick add from the bottom bar: the pending request is consumed here, and
   // later requests (with the diary open) open their sheet on the viewed day.
+  // A date asked for from another page ("Completar ayer" of the streak) too.
   useEffect(() => {
+    clearDiaryDate();
     if (isDiaryQuickAdd(peekQuickAdd())) {
       clearQuickAdd();
     }
@@ -454,14 +437,6 @@ export default function DiaryPage() {
         </p>
       ) : null}
 
-      {streak ? (
-        <StreakCard
-          streak={streak}
-          onOpenDetails={() => setSheet({ mode: "streak" })}
-          onRecover={() => setDate(addDays(today, -1))}
-        />
-      ) : null}
-
       {groups === null ? (
         <p role="status" className="py-8 text-center text-sm text-muted">
           Cargando diario…
@@ -626,16 +601,6 @@ export default function DiaryPage() {
             Eliminar actividad
           </button>
         </BottomSheet>
-      ) : null}
-
-      {sheet?.mode === "streak" && streak ? (
-        <BottomSheet title="Racha del diario" onClose={closeSheet}>
-          <StreakDetails streak={streak} today={today} />
-        </BottomSheet>
-      ) : null}
-
-      {celebration ? (
-        <StreakToast key={celebration} message={celebration} onDismiss={dismissCelebration} />
       ) : null}
 
       {undo ? (

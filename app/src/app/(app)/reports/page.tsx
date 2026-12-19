@@ -6,6 +6,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { useLocalData } from "@/features/diary/local-data-provider";
 import { useActivityLogs, useNutritionGoals } from "@/features/diary/local-hooks";
+import { buildProgress, PROGRESS_MAX_DAYS } from "@/features/diary/progress";
+import { ProgressCard } from "@/features/diary/progress-card";
+import { PROGRESS_DISCLAIMER } from "@/features/diary/progress-messages";
 import {
   buildReport,
   periodDates,
@@ -14,8 +17,9 @@ import {
   type ReportPeriod,
 } from "@/features/diary/reports";
 import { ReportView } from "@/features/diary/report-view";
-import { useRegisterPageRefresh } from "@/features/shared/data-cache";
-import { todayIsoDate } from "@/lib/dates";
+import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
+import { weightLogsResource } from "@/features/shared/resources";
+import { addDays, todayIsoDate } from "@/lib/dates";
 
 const periodOptions: { value: ReportPeriod; label: string }[] = [
   { value: "week", label: "Semana" },
@@ -26,7 +30,13 @@ const periodOptions: { value: ReportPeriod; label: string }[] = [
  * Reports (It-12): week or month of the nutrition diary — kcal per day against
  * the goal, daily average, days over the goal, share of kcal per meal and the
  * foods that bring the most kcal. Computed on the device from the local
- * database, so it works offline (ADR-007).
+ * database, so it works offline (ADR-007). Today is not in the averages: it is
+ * not over yet (It-18).
+ *
+ * On top, "Tu progreso" (It-18): the last consecutive days logged before today
+ * against the weight plan, with encouragement and the time left, or a direct
+ * warning when the intake is not healthy. The weight logs come from the shared
+ * cache (fetched once, ADR-005); without them the plan's start weight is used.
  */
 export default function ReportsPage() {
   const { db, refresh } = useLocalData();
@@ -47,8 +57,18 @@ export default function ReportsPage() {
   );
   const activityLogs = useActivityLogs();
   const goals = useNutritionGoals();
+  const weightsRes = useResource(weightLogsResource);
 
-  useRegisterPageRefresh(refresh);
+  // Progress: the days before today, up to the most the estimate uses.
+  const progressStart = addDays(today, -PROGRESS_MAX_DAYS);
+  const progressEnd = addDays(today, -1);
+  const recentEntries = useLiveQuery(
+    () =>
+      db.diaryEntries.where("entryDate").between(progressStart, progressEnd, true, true).toArray(),
+    [db, progressStart, progressEnd],
+  );
+
+  useRegisterPageRefresh(refresh, weightsRes.refresh);
 
   const isCurrentOrLater = end >= today;
   const ready =
@@ -58,9 +78,25 @@ export default function ReportsPage() {
     activityLogs !== undefined &&
     goals !== undefined;
   const report = ready ? buildReport(entries.rows, activityLogs, goals, dates, today) : null;
+  const hasEntriesUpToToday = report?.days.some((day) => day.hasEntries && day.date <= today);
+
+  const weightLogs = weightsRes.loaded
+    ? (weightsRes.data ?? [])
+    : weightsRes.error
+      ? null
+      : undefined;
+  const progress =
+    recentEntries !== undefined &&
+    activityLogs !== undefined &&
+    goals !== undefined &&
+    weightLogs !== undefined
+      ? buildProgress({ entries: recentEntries, activityLogs, goals, weightLogs, today })
+      : undefined;
 
   return (
     <div className="flex flex-col gap-4 p-4 pb-8">
+      <ProgressCard progress={progress} />
+
       <div
         role="radiogroup"
         aria-label="Periodo del informe"
@@ -112,7 +148,7 @@ export default function ReportsPage() {
         <p role="status" className="py-8 text-center text-sm text-muted">
           Cargando informe…
         </p>
-      ) : report.loggedDays === 0 ? (
+      ) : !hasEntriesUpToToday ? (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-border bg-surface p-6 text-center">
           <p className="text-base font-semibold">Sin registros en este periodo</p>
           <p className="text-sm text-muted">
@@ -127,8 +163,10 @@ export default function ReportsPage() {
           </Link>
         </div>
       ) : (
-        <ReportView report={report} period={period} dates={dates} />
+        <ReportView report={report} period={period} dates={dates} today={today} />
       )}
+
+      <p className="text-xs text-muted">{PROGRESS_DISCLAIMER}</p>
     </div>
   );
 }

@@ -60,7 +60,7 @@ export interface DayReport {
   /** Goal of the day in grams, exercise share included. */
   goals: DailyGoals;
   hasEntries: boolean;
-  /** Counts for averages: has entries and is not in the future. */
+  /** Counts for averages: has entries and is a closed day (before today). */
   counts: boolean;
   isOver: boolean;
 }
@@ -82,7 +82,7 @@ export interface TopFood {
 
 export interface PeriodReport {
   days: DayReport[];
-  /** Days with entries up to today (the base of the averages). */
+  /** Days with entries before today (the base of the averages). */
   loggedDays: number;
   /** Daily average of the counted days (all 0 without any). */
   average: { kcal: number; fat: number; carbs: number; protein: number };
@@ -108,7 +108,9 @@ function foodKey(entry: DiaryEntry): string {
 
 /**
  * Builds the report of some dates. Future days are listed but do not count
- * for averages, days over the goal, meals or foods (they are only planned).
+ * for anything (they are only planned). Today is listed and counts for meals
+ * and foods, but not for the averages or the days over the goal (It-18): its
+ * meals are not all logged yet, so it would lower the average.
  */
 export function buildReport(
   entries: DiaryEntry[],
@@ -130,7 +132,7 @@ export function buildReport(
     const totals = sumNutrients(dayEntries);
     const dayGoals = dailyGoalsFor(goals, burnedCalories(logsOfDay(activityLogs, date)));
     const hasEntries = dayEntries.length > 0;
-    const counts = hasEntries && date <= today;
+    const counts = hasEntries && date < today;
     return {
       date,
       totals,

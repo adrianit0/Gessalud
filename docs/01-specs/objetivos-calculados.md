@@ -72,6 +72,8 @@ Son límites técnicos prudentes de la app, no umbrales médicos.
 
 Recalcular con la evolución real: registro de peso diario opcional, media móvil de 7 días, comparar evolución real y esperada, revisar cada 2–4 semanas, recalcular el TDEE con el nuevo peso, **no reducir kcal ante un estancamiento puntual** (analizar tendencias; el peso diario fluctúa por líquidos y contenido digestivo). Hasta entonces, la página invita a recalcular cuando el peso haya variado unos kilos.
 
+> **It-18 (2026-12-19)** cubre una parte en «Informes» («Tu progreso»): estima el ritmo con la ingesta de los últimos días seguidos y el gasto recalculado con el último peso, compara con el plan y repite estos mismos límites de seguridad sobre la media real. El plan guardado no se recalcula solo. Detalle en `docs/03-tasks/tareas-iteracion-18.md`.
+
 ## 8. Criterios de aceptación
 
 1. Hombre 30/180/90, moderado, 80 kg en 30 semanas → 2.547 kcal, sin aviso.

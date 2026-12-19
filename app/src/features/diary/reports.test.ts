@@ -103,6 +103,16 @@ describe("buildReport", () => {
     });
   });
 
+  it("leaves today out of the averages, but not out of meals and foods", () => {
+    const entries = [entry("2026-12-15", "lunch", 2000), entry(today, "lunch", 3000)];
+    const report = buildReport(entries, [], goals, week, today);
+    expect(report.loggedDays).toBe(1);
+    expect(report.average.kcal).toBe(2000);
+    expect(report.daysOver).toBe(0);
+    expect(report.days[2]).toMatchObject({ hasEntries: true, counts: false, isOver: false });
+    expect(report.meals.find((meal) => meal.meal === "lunch")?.kcal).toBe(5000);
+  });
+
   it("day totals equal the sum of their entries", () => {
     const entries = [
       entry("2026-12-15", "breakfast", 320.4, { fat: 9.5, carbs: 45, protein: 11 }),
