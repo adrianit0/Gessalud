@@ -2,12 +2,13 @@ import type { Meal } from "@/features/diary/schemas";
 
 /**
  * Quick add from the bottom bar "+" button. Water and weight open in a sheet
- * of the bar itself; food and activity open in the diary and sleep in its
- * page: the bar asks for the form and that page opens it. The request waits
+ * of the bar itself; food and activity open in the diary; sleep, the
+ * shopping list (It-20) and the scanner in their pages: the bar asks for the
+ * form and that page opens it. The request waits
  * here while the app navigates, so it works from any page (and when the page
  * is already open).
  */
-export type QuickAddKind = "food" | "activity" | "sleep" | "scan";
+export type QuickAddKind = "food" | "activity" | "sleep" | "scan" | "shopping";
 
 /** Everything the "+" menu offers. */
 export type QuickAddOption = QuickAddKind | "water" | "weight";
@@ -21,6 +22,9 @@ export function isDiaryQuickAdd(kind: QuickAddKind | null): kind is "food" | "ac
 export function quickAddRoute(kind: QuickAddKind): string {
   if (kind === "sleep") {
     return "/sleep";
+  }
+  if (kind === "shopping") {
+    return "/shopping";
   }
   return kind === "scan" ? "/scanner" : "/";
 }

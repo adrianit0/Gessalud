@@ -6,7 +6,11 @@ import {
   type HydrationLog,
   type HydrationSettings,
 } from "@/features/hydration/api";
-import { listShoppingItems, type ShoppingItem } from "@/features/shopping/api";
+import {
+  listRecentShoppingItems,
+  listShoppingItems,
+  type ShoppingItem,
+} from "@/features/shopping/api";
 import { getProfileSettings, type ProfileSettings } from "@/features/profile/api";
 import { listSleepLogs, listSleepTags, type SleepLog, type SleepTag } from "@/features/sleep/api";
 import { listWeightLogs, type WeightLog } from "@/features/weight/api";
@@ -67,4 +71,10 @@ export const hydrationSettingsResource: Resource<HydrationSettings | null> = {
 export const hydrationLogsResource: Resource<HydrationLog[]> = {
   key: "hydrationLogs",
   fetch: listHydrationLogs,
+};
+
+/** «Recientes» of the shopping «Añadir» sheet: fetched the first time it opens. */
+export const shoppingRecentResource: Resource<ShoppingItem[]> = {
+  key: "shoppingRecent",
+  fetch: listRecentShoppingItems,
 };

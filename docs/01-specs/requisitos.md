@@ -35,6 +35,7 @@
 - **HU-022** *(aparcada)*: ~~registrar el consumo de grupos configurables (pan, pasta, arroz...) para detectar patrones~~. Sustituida por el catálogo de alimentos (`gessalud_foods`); los patrones por grupo se reevaluarán más adelante (posible reimplementación sobre alimentos).
 - **HU-023** (It-5): Como usuaria, quiero crear recetas con ingredientes reutilizables, donde cada ingrediente es un alimento (elegido o creado) con una cantidad y una unidad (unidad/peso/líquido).
 - **HU-024** (It-6): Como usuaria, quiero enviar los ingredientes de una receta a una lista de la compra, marcar lo comprado y archivar la compra completada conservando lo pendiente.
+- **HU-110** (It-20): Como usuaria, quiero añadir productos a la lista de la compra sin pasar por una receta: desde mis alimentos (Recientes, Favoritos, Alimentos, buscador y escáner), creando un alimento nuevo o apuntando solo el nombre, también desde el botón «+» (Compra), y ver en Resumen que tengo productos por comprar.
 - **HU-025** (It-7): Como usuaria, quiero fijar un objetivo de agua diario y un tamaño de vaso, e ir marcando los vasos que bebo, reiniciándose cada día.
 
 ### Diario nutricional (M8) — prioridad del propietario (2026-12-16)
@@ -153,6 +154,7 @@
 ### M2 Alimentación, recetario, compra e hidratación
 - [~] (It-5) Puedo gestionar un catálogo de alimentos (propio) y crear recetas con ingredientes (alimento + cantidad decimal + unidad ud/gr/ml heredada del alimento), reutilizando alimentos entre recetas. *Implementado en It-5 (HU-023): `/foods` (catálogo propio creado vacío, edición de solo nombre/calorías, borrado lógico, aviso `(!)` sin calorías) y `/recipes` (info completa + foto privada, ingredientes con alta al vuelo, calorías por ración autocalculadas, borradores con aviso `(!!)` y guard de salida sin guardar). El catálogo es solo propio (sin seed global, decisión del propietario). Checks limpios; verificación del propietario pendiente (T5-07).*
 - [ ] (It-6) Puedo enviar los ingredientes de una receta a la lista de la compra, eliminar/editar cantidad/marcar comprado, y archivar la compra completada conservando lo no comprado.
+- [ ] (It-20) Puedo añadir a la compra desde el popup «Añadir a la compra» (Recientes / Favoritos / Alimentos, buscador con escáner, «Registro rápido» solo con el nombre y «Nuevo alimento»), con cantidad opcional, sin duplicar lo que ya está pendiente; el «+» de la barra ofrece «Compra»; y Resumen avisa, bajo la racha, de los productos por comprar (HU-110).
 - [ ] (It-7) Puedo crear, ver, editar y borrar comidas (receta / alimento / libre con calorías) y consultar el historial por día.
 - [ ] (It-7) Puedo fijar objetivo de agua y tamaño de vaso, marcar los vasos bebidos y el contador se reinicia cada día.
 - [ ] *(Aparcado)* ~~Las bebidas permiten marcar contenido de azúcar y se totaliza el azúcar líquido del día~~ (HU-021, reevaluación posterior).

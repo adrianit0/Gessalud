@@ -1,4 +1,4 @@
-import { Flame, GlassWater, MoonStar, Scale, ScanBarcode, Zap } from "lucide-react";
+import { Flame, GlassWater, MoonStar, Scale, ScanBarcode, ShoppingCart, Zap } from "lucide-react";
 import type { QuickAddOption } from "@/features/diary/quick-add";
 
 interface QuickAddMenuProps {
@@ -14,13 +14,14 @@ const secondary = [
   { option: "water", label: "Agua", icon: GlassWater, circle: "bg-carbs" },
   { option: "weight", label: "Peso", icon: Scale, circle: "bg-accent" },
   { option: "sleep", label: "Sueño", icon: MoonStar, circle: "bg-fat" },
+  { option: "shopping", label: "Compra", icon: ShoppingCart, circle: "bg-success" },
   { option: "scan", label: "Escanear", icon: ScanBarcode, circle: "bg-warning" },
 ] as const;
 
 /**
  * Content of the bottom bar "+" sheet: food (left) and physical activity
- * (right) as the main options, and water, weight, sleep and the barcode
- * scanner (It-16) below.
+ * (right) as the main options, and water, weight, sleep, the shopping list
+ * (It-20) and the barcode scanner (It-16) below.
  */
 export function QuickAddMenu({ onSelect }: QuickAddMenuProps) {
   return (
@@ -40,21 +41,25 @@ export function QuickAddMenu({ onSelect }: QuickAddMenuProps) {
           </button>
         ))}
       </div>
-      <div className="grid grid-cols-4 gap-2">
+      <div className="grid grid-cols-5 gap-1.5">
         {secondary.map(({ option, label, icon: Icon, circle }) => (
           <button
             key={option}
             type="button"
             onClick={() => onSelect(option)}
             aria-label={
-              option === "scan" ? "Escanear código de barras" : `Registrar ${label.toLowerCase()}`
+              option === "scan"
+                ? "Escanear código de barras"
+                : option === "shopping"
+                  ? "Añadir a la lista de la compra"
+                  : `Registrar ${label.toLowerCase()}`
             }
-            className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl bg-surface-raised p-2 text-center active:bg-border"
+            className="flex min-h-24 min-w-0 flex-col items-center justify-center gap-2 rounded-xl bg-surface-raised px-0.5 py-2 text-center active:bg-border"
           >
             <span className={`flex size-10 items-center justify-center rounded-full ${circle}`}>
               <Icon aria-hidden className="size-5 text-background" strokeWidth={2.5} />
             </span>
-            <span className="text-sm font-medium">{label}</span>
+            <span className="text-xs font-medium">{label}</span>
           </button>
         ))}
       </div>

@@ -2,6 +2,24 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 20 — Lista de la compra mejorada (código 2026-12-21; pendiente aplicar/desplegar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-20.md` (HU-110). Backend: `script-018.sql` y la nueva versión de `gessalud-shopping`.
+
+### Añadido
+- Popup **«Añadir a la compra»** como el de registrar comida: pestañas **Recientes** (lo último que has añadido a la compra), **Favoritos** y **Alimentos**; **buscador con escáner** de código de barras; **Registro rápido** (nombre del producto y cantidad) y **Nuevo alimento** (el mismo formulario del diario).
+- **Al añadir siempre se elige la cantidad**: 1 ud por defecto (en Recientes, la de la última vez), con − / + y unidad ud / ml / gr; se puede dejar vacía. El popup queda abierto para añadir varios seguidos y marca lo que ya está «En la lista».
+- **«Compra»** en el botón «+» de la barra inferior: abre la lista con el popup.
+- **Resumen** avisa, justo debajo de la racha, de los productos por comprar (cuántos y los primeros nombres) y lleva a la lista.
+- Tests: 433 en total — cantidad opcional, nombre, Recientes sin repetidos, pendientes, el popup (pestañas, registro rápido, «+», cantidad, búsqueda) y la fila de la lista (editar cantidad y unidad con el lápiz).
+
+### Cambiado
+- Las líneas de la compra pueden no tener cantidad. Cada línea muestra su cantidad y unidad y el lápiz edita las dos. Añadir algo que ya está pendiente no lo duplica (con la misma unidad suma la cantidad).
+- «Compra completa» pasa a botón secundario; el principal es «Añadir productos».
+
+### Pendiente del propietario
+- Aplicar `script-018.sql` (antes de desplegar); desplegar `gessalud-shopping`; generar la APK y verificar (T20-09).
+
 ## Iteración 19 — Gimnasio (código 2026-12-21; pendiente aplicar/desplegar y verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-19.md`; especificación `docs/01-specs/gimnasio.md`; ADR-010. Backend: `script-017.sql` y las funciones `gessalud-gym-exercises`, `gessalud-gym-routines` y `gessalud-gym-workouts`.

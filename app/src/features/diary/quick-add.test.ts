@@ -48,6 +48,11 @@ describe("quick add targets", () => {
     expect(isDiaryQuickAdd("scan")).toBe(false);
     expect(quickAddRoute("scan")).toBe("/scanner");
   });
+
+  it("the shopping list opens its «Añadir» sheet in its own page (It-20)", () => {
+    expect(isDiaryQuickAdd("shopping")).toBe(false);
+    expect(quickAddRoute("shopping")).toBe("/shopping");
+  });
 });
 
 describe("mealForTime", () => {

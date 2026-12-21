@@ -13,6 +13,7 @@ import {
 } from "@/features/foods/nutrition";
 import type { FoodInput } from "@/features/foods/schemas";
 import type { Recipe } from "@/features/recipes/api";
+import { CatalogRow } from "@/features/diary/catalog-row";
 import { EntryForm, type EntryFormResult } from "@/features/diary/entry-form";
 import {
   buildFoodEntry,
@@ -81,38 +82,6 @@ function entryDetail(entry: DiaryEntry): string {
         } · `
       : "";
   return `${amount}${formatKcalValue(entry.kcal)} kcal`;
-}
-
-interface RowProps {
-  title: string;
-  detail: string;
-  onOpen?: () => void;
-  onQuickAdd: () => void;
-  quickAddLabel: string;
-}
-
-/** List row: tap opens the detail; the "+" adds right away (≤ 3 taps in total). */
-function Row({ title, detail, onOpen, onQuickAdd, quickAddLabel }: RowProps) {
-  return (
-    <li className="flex items-center gap-2 border-b border-border last:border-b-0">
-      <button
-        type="button"
-        onClick={onOpen ?? onQuickAdd}
-        className="flex min-h-14 min-w-0 flex-1 flex-col justify-center py-2 text-left"
-      >
-        <span className="truncate text-sm font-medium">{title}</span>
-        <span className="text-xs text-muted">{detail}</span>
-      </button>
-      <button
-        type="button"
-        onClick={onQuickAdd}
-        aria-label={quickAddLabel}
-        className="flex size-11 shrink-0 items-center justify-center rounded-full border border-border text-accent active:bg-surface-raised"
-      >
-        <Plus aria-hidden className="size-5" />
-      </button>
-    </li>
-  );
 }
 
 /**
@@ -243,7 +212,7 @@ export function AddSheet({
         }),
       ]);
     return (
-      <Row
+      <CatalogRow
         key={suggestion.key}
         title={title}
         detail={
@@ -413,7 +382,7 @@ export function AddSheet({
     const portion = defaultPortion(food);
     const values = buildFoodEntry(food, portion, 1, slot);
     return (
-      <Row
+      <CatalogRow
         key={food.id}
         title={foodDisplayName(food)}
         detail={`${portion.label} · ${formatKcalValue(values.kcal)} kcal`}
@@ -481,7 +450,7 @@ export function AddSheet({
             {
               title: "Comidas guardadas",
               rows: savedResults.map((item) => (
-                <Row
+                <CatalogRow
                   key={item.id}
                   title={item.name}
                   detail={`${item.items.length} alimentos · ${formatKcalValue(
@@ -496,7 +465,7 @@ export function AddSheet({
             {
               title: "Recetas",
               rows: recipeResults.map((recipe) => (
-                <Row
+                <CatalogRow
                   key={recipe.id}
                   title={recipe.name}
                   detail={`Ración · ${formatKcalValue(recipePerServing.get(recipe.id)?.kcal ?? 0)} kcal`}
@@ -570,7 +539,7 @@ export function AddSheet({
           </h3>
           <ul>
             {savedMeals.map((item) => (
-              <Row
+              <CatalogRow
                 key={item.id}
                 title={item.name}
                 detail={`${item.items.length} alimentos`}

@@ -73,7 +73,7 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_recipe_ingredients` | It-5 (creada) | Ingredientes de receta (unidad heredada del alimento) | `recipe_id` (on delete cascade), `food_id` (sin cascade: borrado lógico), `quantity numeric` (decimales, > 0), `position` |
 | `gessalud_recipe_steps` | It-5 (script-005) | Pasos de la receta, cada uno con foto opcional | `recipe_id` (on delete cascade), `instruction text?`, `image_path?` (bucket privado `gessalud`, ruta `<uid>/steps/…`), `position`. Pasos vacíos no se guardan |
 | `gessalud_recipe_ratings` | It-5 (script-007) | Valoraciones tras cocinar (modo visualización) | `recipe_id` (on delete cascade), `stars int` (1-5), `note?`, `created_at`. Histórico: una fila por sesión; la receta muestra la media |
-| `gessalud_shopping_items` | It-6 (script-006) | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
+| `gessalud_shopping_items` | It-6 (script-006); It-20 (script-018) | Lista de la compra | `user_id`, `food_id`/`name`, `quantity?`, `unit?` (opcionales desde It-20, siempre juntas: check `(quantity is null) = (unit is null)`), `is_bought`, `archived_at`. Índice de «Recientes» `(user_id, created_at desc)` |
 | `gessalud_hydration_settings` | It-7 (script-008) | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
 | `gessalud_hydration_logs` | It-7 (script-008) | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
 
@@ -171,7 +171,7 @@ gessalud_food_logs >──< gessalud_food_groups       (vía gessalud_food_log_g
 | `gessalud_recipe_ingredients` | It-5 (creada) | Ingredientes de receta (unidad heredada del alimento) | `recipe_id` (on delete cascade), `food_id` (sin cascade: borrado lógico), `quantity numeric` (decimales, > 0), `position` |
 | `gessalud_recipe_steps` | It-5 (script-005) | Pasos de la receta, cada uno con foto opcional | `recipe_id` (on delete cascade), `instruction text?`, `image_path?` (bucket privado `gessalud`, ruta `<uid>/steps/…`), `position`. Pasos vacíos no se guardan |
 | `gessalud_recipe_ratings` | It-5 (script-007) | Valoraciones tras cocinar (modo visualización) | `recipe_id` (on delete cascade), `stars int` (1-5), `note?`, `created_at`. Histórico: una fila por sesión; la receta muestra la media |
-| `gessalud_shopping_items` | It-6 (script-006) | Lista de la compra | `user_id`, `food_id`/`name`, `quantity`, `unit`, `is_bought`, `archived_at` |
+| `gessalud_shopping_items` | It-6 (script-006); It-20 (script-018) | Lista de la compra | `user_id`, `food_id`/`name`, `quantity?`, `unit?` (opcionales desde It-20, siempre juntas: check `(quantity is null) = (unit is null)`), `is_bought`, `archived_at`. Índice de «Recientes» `(user_id, created_at desc)` |
 | `gessalud_hydration_settings` | It-7 (script-008) | Configuración de hidratación (1:1) | `user_id` (PK), `daily_goal_ml`, `glass_size_ml` (250/330/500), `updated_at` |
 | `gessalud_hydration_logs` | It-7 (script-008) | Contador diario de vasos | `user_id`, `day date`, `glasses int`, PK `(user_id, day)` |
 

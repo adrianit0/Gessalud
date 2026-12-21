@@ -2,7 +2,18 @@ import { describe, expect, it, vi } from "vitest";
 import { EMPTY_FOOD_NUTRITION, type Food } from "@/features/foods/api";
 import type { Recipe } from "@/features/recipes/api";
 import type { ShoppingItem } from "@/features/shopping/api";
-import { itemsFromRecipe, remainingAfterArchive, shoppingQuantitySchema } from "./schemas";
+import {
+  formatShoppingQuantity,
+  itemFromFood,
+  itemsFromRecipe,
+  optionalShoppingQuantitySchema,
+  pendingProductKeys,
+  productKey,
+  recentShoppingProducts,
+  remainingAfterArchive,
+  shoppingNameSchema,
+  shoppingQuantitySchema,
+} from "./schemas";
 
 // The foods api is imported for a fixture constant; no Supabase client needed.
 vi.mock("@/lib/supabase", () => ({ supabase: {} }));
@@ -95,5 +106,81 @@ describe("remainingAfterArchive", () => {
   it("deja solo los no comprados", () => {
     const remaining = remainingAfterArchive([item("a", true), item("b", false), item("c", true)]);
     expect(remaining.map((row) => row.id)).toEqual(["b"]);
+  });
+});
+
+describe("optionalShoppingQuantitySchema", () => {
+  it("vacío es sin cantidad", () => {
+    const result = optionalShoppingQuantitySchema.safeParse("  ");
+    expect(result.success && result.data).toBe(null);
+  });
+
+  it("acepta decimales con coma y rechaza cero", () => {
+    const result = optionalShoppingQuantitySchema.safeParse("2,5");
+    expect(result.success && result.data).toBe(2.5);
+    expect(optionalShoppingQuantitySchema.safeParse("0").success).toBe(false);
+    expect(optionalShoppingQuantitySchema.safeParse("abc").success).toBe(false);
+  });
+});
+
+describe("shoppingNameSchema", () => {
+  it("recorta el nombre y exige al menos un carácter", () => {
+    const result = shoppingNameSchema.safeParse("  Pan de molde ");
+    expect(result.success && result.data).toBe("Pan de molde");
+    expect(shoppingNameSchema.safeParse("   ").success).toBe(false);
+  });
+});
+
+describe("formatShoppingQuantity", () => {
+  it("muestra cantidad y unidad, o nada sin cantidad", () => {
+    expect(formatShoppingQuantity({ quantity: 1.5, unit: "gr" })).toBe("1,5 gr");
+    expect(formatShoppingQuantity({ quantity: null, unit: null })).toBeNull();
+  });
+});
+
+describe("recentShoppingProducts", () => {
+  function line(id: string, foodId: string | null, name: string): ShoppingItem {
+    return { ...item(id, false), foodId, name };
+  }
+
+  it("deja una línea por producto, la más reciente, por alimento o por nombre", () => {
+    const recent = recentShoppingProducts([
+      line("1", "f1", "Leche"),
+      line("2", null, "Pan"),
+      line("3", "f1", "Leche"),
+      line("4", null, "pán "),
+      line("5", null, "Huevos"),
+    ]);
+    expect(recent.map((row) => row.id)).toEqual(["1", "2", "5"]);
+  });
+
+  it("respeta el límite", () => {
+    const rows = Array.from({ length: 5 }, (_, index) => line(String(index), null, `P${index}`));
+    expect(recentShoppingProducts(rows, 2)).toHaveLength(2);
+  });
+});
+
+describe("pendingProductKeys", () => {
+  it("solo cuenta lo que falta por comprar", () => {
+    const keys = pendingProductKeys([
+      { ...item("a", false), foodId: "f1" },
+      { ...item("b", true), name: "Pan" },
+      { ...item("c", false), name: "Huevos" },
+    ]);
+    expect(keys.has(productKey({ foodId: "f1", name: "x" }))).toBe(true);
+    expect(keys.has(productKey({ foodId: null, name: "huevos" }))).toBe(true);
+    expect(keys.has(productKey({ foodId: null, name: "Pan" }))).toBe(false);
+  });
+});
+
+describe("itemFromFood", () => {
+  it("sin cantidad no lleva unidad", () => {
+    expect(itemFromFood({ id: "f1", name: "Arroz" })).toEqual({
+      foodId: "f1",
+      name: "Arroz",
+      quantity: null,
+      unit: null,
+    });
+    expect(itemFromFood({ id: "f1", name: "Arroz" }, 2, "ud").unit).toBe("ud");
   });
 });

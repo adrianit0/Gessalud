@@ -28,6 +28,7 @@ import { StreakDetails } from "@/features/diary/streak-details";
 import { type Habit } from "@/features/habits/api";
 import { habitDays } from "@/features/habits/streak";
 import { HydrationTracker } from "@/features/hydration/hydration-tracker";
+import { ShoppingSummaryCard } from "@/features/shopping/shopping-summary-card";
 import { estimatedSleepMinutes, formatSleepDuration } from "@/features/sleep/duration";
 import { useRegisterPageRefresh, useResource } from "@/features/shared/data-cache";
 import {
@@ -37,6 +38,7 @@ import {
   hydrationSettingsResource,
   milestonesResource,
   profileSettingsResource,
+  shoppingItemsResource,
   sleepLogsResource,
   weightLogsResource,
 } from "@/features/shared/resources";
@@ -53,6 +55,9 @@ export default function DashboardPage() {
   const sleepRes = useResource(sleepLogsResource);
   const hydrationSettingsRes = useResource(hydrationSettingsResource);
   const hydrationLogsRes = useResource(hydrationLogsResource);
+  // Products to buy (It-20): a notice right under the streak. Not part of the
+  // loading gate: the summary never waits for (or fails on) the list.
+  const shoppingRes = useResource(shoppingItemsResource);
   // Nutrition diary (It-8): today's entries from the local database (ADR-007).
   const { db } = useLocalData();
   const localActivityLogs = useActivityLogs();
@@ -82,6 +87,7 @@ export default function DashboardPage() {
       ) : null}
     </>
   ) : null;
+  const shoppingSection = <ShoppingSummaryCard items={shoppingRes.data ?? []} />;
 
   useRegisterPageRefresh(
     weightsRes.refresh,
@@ -92,6 +98,7 @@ export default function DashboardPage() {
     sleepRes.refresh,
     hydrationSettingsRes.refresh,
     hydrationLogsRes.refresh,
+    shoppingRes.refresh,
   );
 
   const resources = [
@@ -165,6 +172,7 @@ export default function DashboardPage() {
     return (
       <div className="flex flex-1 flex-col gap-4 p-4">
         {streakSection}
+        {shoppingSection}
         <HydrationTracker />
         <EmptyState
           icon={LayoutDashboard}
@@ -205,6 +213,7 @@ export default function DashboardPage() {
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
       {streakSection}
+      {shoppingSection}
       {/* Hydration has its own interactive space at the top of the dashboard. */}
       <HydrationTracker />
 
