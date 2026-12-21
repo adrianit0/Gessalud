@@ -7,6 +7,7 @@ import { useState } from "react";
 import { useLocalData, type SyncStatus } from "@/features/diary/local-data-provider";
 import { StreakBadge } from "@/features/diary/streak-badge";
 import { usePageRefresh } from "@/features/shared/data-cache";
+import { FavoritesBar } from "@/features/shared/favorites-bar";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -113,6 +114,7 @@ export function AppHeader() {
           </Link>
         </div>
       </div>
+      <FavoritesBar />
     </header>
   );
 }
