@@ -1,6 +1,6 @@
 "use client";
 
-import { Bike, ChevronRight, Pencil, Plus, Star, Trash2 } from "lucide-react";
+import { Bike, ChevronRight, Dumbbell, Pencil, Plus, Star, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { EmptyState } from "@/components/empty-state";
@@ -105,14 +105,24 @@ export default function ActivityPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 p-4">
-      <Link
-        href="/activity-types"
-        className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-4 text-sm font-medium"
-      >
-        <Bike aria-hidden className="size-4 text-accent" />
-        <span className="flex-1">Mis deportes: duración y kcal</span>
-        <ChevronRight aria-hidden className="size-4 text-muted" />
-      </Link>
+      <div className="grid grid-cols-2 gap-2">
+        <Link
+          href="/activity-types"
+          className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium"
+        >
+          <Bike aria-hidden className="size-4 shrink-0 text-accent" />
+          <span className="flex-1">Mis deportes</span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+        </Link>
+        <Link
+          href="/gym"
+          className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 text-sm font-medium"
+        >
+          <Dumbbell aria-hidden className="size-4 shrink-0 text-accent" />
+          <span className="flex-1">Gimnasio</span>
+          <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
+        </Link>
+      </div>
 
       {editingLog ? (
         <section className="rounded-xl border border-border bg-surface p-4">

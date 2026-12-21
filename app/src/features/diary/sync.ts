@@ -23,6 +23,14 @@ import type {
 } from "@/features/diary/local-db";
 import { pullFoods, pushFoods } from "@/features/foods/api";
 import {
+  pullGymExercises,
+  pullGymRoutines,
+  pullGymWorkouts,
+  pushGymExercises,
+  pushGymRoutines,
+  pushGymWorkouts,
+} from "@/features/gym/api";
+import {
   pullRecipeRatings,
   pullRecipes,
   pushRecipeRatings,
@@ -53,6 +61,11 @@ export const SYNC_ORDER: SyncTable[] = [
   "recipeRatings",
   "activityTypes",
   "activityLogs",
+  // It-19: workouts point to the activity log created on finishing (pushed
+  // just before in the same pass); routines and workouts to exercises.
+  "gymExercises",
+  "gymRoutines",
+  "gymWorkouts",
   "savedMeals",
   "diaryEntries",
   "dayNotes",
@@ -74,6 +87,9 @@ export const serverSyncApi: SyncApi = {
   recipeRatings: { pull: pullRecipeRatings, push: pushRecipeRatings },
   activityTypes: { pull: pullActivityTypes, push: pushActivityTypes },
   activityLogs: { pull: pullActivityLogs, push: pushActivityLogs },
+  gymExercises: { pull: pullGymExercises, push: pushGymExercises },
+  gymRoutines: { pull: pullGymRoutines, push: pushGymRoutines },
+  gymWorkouts: { pull: pullGymWorkouts, push: pushGymWorkouts },
   savedMeals: { pull: pullSavedMeals, push: pushSavedMeals },
   diaryEntries: { pull: pullDiaryEntries, push: pushDiaryEntries },
   dayNotes: { pull: pullDayNotes, push: pushDayNotes },

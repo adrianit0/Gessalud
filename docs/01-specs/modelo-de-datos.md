@@ -198,6 +198,12 @@ Objetivos (It-12, `script-014.sql`): `gessalud_nutrition_goals` — **una fila p
 
 Objetivos calculados (It-13, `script-015.sql`, ADR-008): columna `plan jsonb` (null = sin plan) con las respuestas y el resultado `{age, sex, heightCm, startWeightKg, targetWeightKg, weeks, activity, createdOn, bmr, tdee, dailyDeficit, targetKcal, weeklyLossKg, weeklyLossPercent, zone}`; `kcal` = `plan.targetKcal` (o 2000 sin plan). `weekdays` deja de usarse (la app sube `{}`). La función de upsert guarda también `plan`.
 
+Gimnasio (It-19, `script-017.sql`, ADR-010), tres recursos sincronizables con borrado lógico:
+- `gessalud_gym_exercises`: `user_id?` (null = global, solo lectura; semilla de 63 ejercicios), `name` (1–60 en la app; 70 en SQL por el sufijo ` (2)`), `primary_muscles text[]` (≥ 1) y `secondary_muscles text[]` de la lista cerrada `chest`, `back`, `shoulders`, `biceps`, `triceps`, `forearms`, `abs`, `lower_back`, `glutes`, `quads`, `hamstrings`, `calves`, `adductors`; `equipment?` (`barbell`/`dumbbell`/`machine`/`cable`/`bodyweight`/`other`). Únicos: nombre global, y `(user_id, lower(name))` entre propios vivos. RLS: lectura global o propia; escritura propia.
+- `gessalud_gym_routines`: `name`, `position`, `days jsonb` = `[{ id, name, exercises: [{ id, exerciseId, sets, reps, weightKg }] }]` (la rutina entera es un registro).
+- `gessalud_gym_workouts`: `routine_id?`, `day_id?` (sin FK), copias `routine_name`, `day_name`, `performed_on date`, `duration_minutes` (1–1440), `exercises jsonb` = `[{ exerciseId, exerciseName, replacedExerciseId, planned: { sets, reps, weightKg }, sets: [{ weightKg, reps }] }]` (solo series hechas), `activity_log_id?` (sin FK). **Sin horas** (DG-3).
+- Funciones `gessalud_upsert_gym_exercises` (sufijo si el nombre choca), `_gym_routines` y `_gym_workouts`, LWW por `updated_at`. El entrenamiento **en curso** no está en el servidor: vive solo en el móvil (tabla Dexie `activeWorkout`).
+
 `gessalud_foods` gana en It-8: `brand?`, `serving_size?` (en la unidad del alimento), macros por referencia (igual que `calories_reference`: por 1 ud o por 100 ml/gr) `fat?`, `sat_fat?`, `carbs?`, `sugar?`, `fiber?`, `protein?`, `salt?` e `is_favorite`.
 
 Funciones SQL: `gessalud_upsert_diary_entries(jsonb)` y `gessalud_upsert_day_notes(jsonb)` (`security invoker`; altas, ediciones y borrados lógicos por lotes, idempotentes, con LWW por `updated_at`).

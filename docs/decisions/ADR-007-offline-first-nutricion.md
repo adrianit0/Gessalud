@@ -88,3 +88,7 @@ Cada petición es una invocación de Edge Function, y el plan gratuito de Supaba
 
 - Versión 5 de Dexie: tabla **`scannedProducts`** (clave = código de barras) con el histórico de productos escaneados. **No es un recurso sincronizable** (no está en `SyncTable` ni pasa por la cola): vive solo en el móvil por decisión del propietario (ADR-009, D16-1).
 - `gessalud_foods` gana `barcode` y viaja con la sincronización normal de alimentos (`script-016.sql`).
+
+## Ampliación It-19 (2026-12-21): gimnasio
+
+Detalle en ADR-010. Versión 6 de Dexie con tres recursos sincronizables nuevos (`gymExercises`, `gymRoutines`, `gymWorkouts`, tras `activityLogs` en el orden) y la tabla solo local `activeWorkout` (entrenamiento en curso, fuera de la cola). La pasada completa pasa de 9 a 12 descargas.

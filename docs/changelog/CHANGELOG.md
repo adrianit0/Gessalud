@@ -2,6 +2,28 @@
 
 Formato: una entrada por iteración, la más reciente arriba.
 
+## Iteración 19 — Gimnasio (código 2026-12-21; pendiente aplicar/desplegar y verificar)
+
+> Tareas en `docs/03-tasks/tareas-iteracion-19.md`; especificación `docs/01-specs/gimnasio.md`; ADR-010. Backend: `script-017.sql` y las funciones `gessalud-gym-exercises`, `gessalud-gym-routines` y `gessalud-gym-workouts`.
+
+### Añadido
+- Módulo **Gimnasio** en «Más» (y enlace desde Deporte), con «En curso» cuando hay un entrenamiento abierto.
+- **Ejercicios**: catálogo de 63 ejercicios habituales con grupos musculares y material, búsqueda y filtros; ejercicios propios (crear, editar, borrar).
+- **Mis rutinas**: rutinas ilimitadas con días con nombre propio y sus ejercicios (series, repeticiones, peso); reordenar con ↑ ↓; borrar con deshacer. Una rutina nueva trae un «Día 1».
+- **Entrenar**: rutina y día sugeridos y «Comenzar entrenamiento» con un toque; por ejercicio, objetivo, **«Última vez»** e historial; series con − / + (2,5 kg y 1 repetición) y ✓; añadir y quitar series; **Anterior · Lista · Siguiente** con aviso al pasar un ejercicio incompleto; cronómetro.
+- **Sin conexión y sin perder nada**: el entrenamiento en curso se guarda en el móvil en cada cambio y no hace ninguna petición; si se queda abierto, aviso con **Continuar · Finalizar · Descartar**.
+- **Hacer un ejercicio diferente**: selector filtrado por los músculos del original, misma posición y, si se marca, también en la rutina.
+- **Finalizar** en dos pasos: fecha y duración propuesta (corregida si pasaron más de 3 h desde la última serie), sin guardar horas; opción de actualizar la rutina con los pesos de hoy; y **registro en Deporte** con el formulario de siempre prellenado (deporte de gimnasio, duración, kcal proporcionales de «Mis deportes», cómo terminó sugerido), o «Ahora no» y registrarlo después.
+- Detalle de cada entrenamiento: editar series, fecha y duración; borrar (con deshacer) preguntando si se borra también su actividad.
+- Tests: 415 en total — borrador y series, estados, cómo terminó, duración propuesta, sustitución, pesos de hoy, historial y última vez, sugerencias, filtros, repositorios con Dexie (borrador nunca en la cola, finalizar sin horas, rutinas, nombres repetidos) y componentes de serie y selector.
+
+### Cambiado
+- «Mis deportes» usa un icono nuevo en «Más»; Deporte muestra «Mis deportes» y «Gimnasio» juntos.
+- La pasada completa de sincronización (al abrir la app o con «Actualizar») descarga 12 recursos en vez de 9.
+
+### Pendiente del propietario
+- Aplicar `script-017.sql` (antes de desplegar); desplegar las tres funciones `gessalud-gym-*`; generar la APK y verificar (T19-12).
+
 ## Iteración 18 — Informe de progreso con refuerzo positivo (código 2026-12-19; pendiente verificar)
 
 > Tareas en `docs/03-tasks/tareas-iteracion-18.md`. Sin backend: no hay SQL ni funciones que aplicar.

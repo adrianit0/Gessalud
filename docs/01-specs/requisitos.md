@@ -14,6 +14,7 @@
 | M5 | Salud | Peso, IMC, síntomas, antecedentes opcionales |
 | M6 | Hábitos e hitos | Rachas, recaídas, motivaciones, eventos importantes |
 | M7 | Perfil | Altura, objetivos, unidades, privacidad, exportar/borrar datos |
+| M9 | Gimnasio | Rutinas por días, entrenamiento de fuerza sin conexión (series con peso y repeticiones), sustitución de ejercicios, historial por ejercicio y registro de la sesión en Deporte (It-19, `gimnasio.md`) |
 | M0 | Autenticación | Registro, login, sesión (Edge Functions existentes) |
 
 ## 2. Historias de usuario (selección inicial)
@@ -54,6 +55,18 @@
 ### Deporte (M3)
 - **HU-030**: Como usuaria, quiero registrar una actividad (pádel, senderismo, gimnasio u otra) con duración, intensidad percibida, fatiga y notas.
 - **HU-031**: Como usuaria, quiero ver mi frecuencia semanal de actividad y mi progreso cardiovascular percibido.
+
+### Gimnasio (M9) — It-19 (`docs/01-specs/gimnasio.md`)
+- **HU-100**: Como usuaria, quiero crear, renombrar, reordenar y borrar (con deshacer) rutinas propias; una rutina nueva trae un «Día 1» vacío.
+- **HU-101**: Como usuaria, quiero organizar cada rutina en días con nombre libre, reordenables, y en cada día añadir ejercicios del catálogo con sus series, repeticiones objetivo y peso inicial.
+- **HU-102**: Como usuaria, quiero empezar el entrenamiento con un toque, con la rutina usada la última vez y el día siguiente al último hecho ya elegidos.
+- **HU-103**: Como usuaria, quiero registrar cada serie (peso y repeticiones con − / + y ✓) en menos de 5 segundos viendo el objetivo y lo que hice la última vez, y corregir cualquier serie después, sin perder nada si se cierra la app.
+- **HU-104**: Como usuaria, quiero moverme con Anterior · Lista · Siguiente, ver el estado de cada ejercicio y que se me avise al pasar uno incompleto; y continuar, finalizar o descartar un entrenamiento que dejé abierto.
+- **HU-105**: Como usuaria, quiero sustituir un ejercicio por otro del mismo grupo muscular en la misma posición, y cambiarlo también en la rutina solo si lo marco.
+- **HU-106**: Como usuaria, quiero ver el historial de cada ejercicio (fecha, series, peso, repeticiones y mejor serie), también cuando entró por sustitución.
+- **HU-107**: Como usuaria, quiero confirmar al finalizar la fecha y la duración propuesta (corregida si olvidé finalizar), sin que se guarde ninguna hora.
+- **HU-108**: Como usuaria, quiero registrar la sesión en Deporte con el formulario de siempre prellenado (deporte, duración, kcal, cómo terminó) o dejarlo para después.
+- **HU-109**: Como usuaria, quiero abrir, editar y borrar (con deshacer) un entrenamiento terminado y decidir si se borra también su actividad.
 
 ### Sueño (M4)
 - **HU-040**: Como usuaria, quiero registrar hora de acostarme, hora estimada de dormir, hora de despertar, despertares nocturnos, siestas, ronquidos y calidad subjetiva.
@@ -164,6 +177,19 @@
 - [ ] (It-9) Al registrar una actividad (en Deporte o desde el Diario) indico duración y kcal; las kcal se suman al objetivo del día y los macros crecen en proporción; cómo terminó y la calidad no las cambian.
 - [ ] Puedo registrar actividad con tipo, duración, intensidad (1–10), fatiga y notas.
 - [ ] Veo frecuencia semanal (sesiones y minutos) de las últimas 4 semanas.
+
+### M9 Gimnasio (It-19)
+- [ ] Creo una rutina con tres días con nombre propio, añado ejercicios del catálogo, los reordeno y fijo series, repeticiones y peso (HU-100, HU-101).
+- [ ] Desde «Gimnasio» empiezo el día sugerido con un toque y veo el ejercicio, su objetivo y lo que hice la última vez (HU-102, HU-103).
+- [ ] Registro una serie (peso, repeticiones, ✓) en menos de 5 segundos y puedo corregir cualquier serie después (HU-103).
+- [ ] Navego con Anterior / Lista / Siguiente; pasar un ejercicio incompleto pide confirmación y no borra nada (HU-104).
+- [ ] Sustituyo un ejercicio por otro del mismo grupo muscular sin perder la posición; la rutina solo cambia si lo marco (HU-105).
+- [ ] Cierro la app a mitad del entrenamiento (o en modo avión) y al volver todo sigue ahí; puedo continuar, finalizar o descartar un entrenamiento olvidado (HU-104).
+- [ ] Al finalizar confirmo la fecha y la duración propuesta (corregida si olvidé finalizar a tiempo); no se guarda ninguna hora (HU-107).
+- [ ] Si acepto, se crea **un** registro en Deporte (deporte «Gimnasio», duración, kcal editables, cómo terminó, estrellas, nota) y sus kcal se suman al objetivo del día en el Diario; si no acepto, el entrenamiento queda solo en el historial del gimnasio (HU-108).
+- [ ] El historial de un ejercicio muestra fecha, serie, peso y repeticiones, también de cuando entró por sustitución (HU-106).
+- [ ] Todo funciona sin conexión y se sincroniza al volver la red o con «Actualizar»; durante el entrenamiento no se hace ninguna petición.
+- [ ] RLS comprobada con dos cuentas; tests de la lógica pura (estado de ejercicios, sugerencia de «cómo terminó», duración, historial, última vez) y de los repositorios.
 
 ### M4 Sueño
 - [ ] Puedo registrar un sueño con todos los campos de HU-040.

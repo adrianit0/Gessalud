@@ -4,6 +4,8 @@ import type { SavedMeal } from "@/features/diary/saved-meals";
 import type { NutritionGoals } from "@/features/diary/goals";
 import type { DayNote, DiaryEntry } from "@/features/diary/schemas";
 import type { Food } from "@/features/foods/api";
+import type { GymExercise, GymRoutine, GymWorkout } from "@/features/gym/api";
+import type { ActiveWorkout } from "@/features/gym/active-workout";
 import type { LocalRecipe, RecipeRating } from "@/features/recipes/api";
 import type { ScanRecord } from "@/features/scanner/history";
 
@@ -17,6 +19,9 @@ export interface SyncRecordMap {
   recipeRatings: RecipeRating;
   activityTypes: ActivityType;
   activityLogs: ActivityLog;
+  gymExercises: GymExercise;
+  gymRoutines: GymRoutine;
+  gymWorkouts: GymWorkout;
   savedMeals: SavedMeal;
   diaryEntries: DiaryEntry;
   dayNotes: DayNote;
@@ -88,6 +93,11 @@ export class LocalDb extends Dexie {
   syncState!: Table<SyncStateRow, SyncTable>;
   /** Barcode scan history (It-16): device only, never synced (ADR-009). */
   scannedProducts!: Table<ScanRecord, string>;
+  gymExercises!: Table<GymExercise, string>;
+  gymRoutines!: Table<GymRoutine, string>;
+  gymWorkouts!: Table<GymWorkout, string>;
+  /** Gym workout in progress (It-19): device only, never synced (ADR-010, DG-2). */
+  activeWorkout!: Table<ActiveWorkout, string>;
 
   constructor(name: string) {
     super(name);
@@ -119,6 +129,14 @@ export class LocalDb extends Dexie {
     // It-16: barcode scan history, kept only on the device (not a SyncTable).
     this.version(5).stores({
       scannedProducts: "barcode, lastScannedAt",
+    });
+    // It-19: gym exercises, routines and workouts (synced) and the workout in
+    // progress, kept only on the device (not a SyncTable, ADR-010).
+    this.version(6).stores({
+      gymExercises: "id",
+      gymRoutines: "id",
+      gymWorkouts: "id",
+      activeWorkout: "id",
     });
   }
 }
